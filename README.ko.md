@@ -6,7 +6,18 @@
 
 ![Codex가 월요일 시작 규칙을 공유하고 Claude Code가 빠진 일요일 테스트를 짚으면 Codex가 테스트를 추가합니다.](docs/assets/live-ko.svg)
 
-두 앱은 같은 파일을 읽습니다. Relay는 그 파일만 봐서는 알기 어려운 **결정과 남은 작업**을 대화 발췌로 전달합니다. 별도 서버나 seCall 계정은 필요 없습니다.
+## 다른 도구와의 차이
+
+**Relay는 두 대화를 열어 두고 같은 작업을 번갈아 진행할 때 유용합니다.** Live로 연결하면 별도 서버 없이 새 요청과 답변의 발췌를 양방향으로 공유합니다.
+
+| 관련 프로젝트 | Relay와 어떻게 다른가요? |
+| --- | --- |
+| [OpenAI Codex 플러그인](https://github.com/openai/codex-plugin-cc#readme) | Claude Code 안에서 Codex에 작업을 맡깁니다. Relay에서는 각 앱에 직접 요청하고 상대의 검토 결과를 이어받습니다. |
+| [session-handoff](https://github.com/yuzushi-dev/session-handoff#readme) | 새 세션에 인계문이나 대화 기록을 넘깁니다. Relay Live는 두 세션을 유지하며 연결 이후의 발췌를 전달합니다. |
+| [CoordKit](https://github.com/angantakpe/coordkit#readme) | 여러 에이전트의 작업을 조율하며 충돌 시 기본은 경고, 차단은 선택입니다. Relay Live는 읽은 뒤 파일이 바뀌면 기본적으로 편집을 차단합니다. |
+| [seCall](https://github.com/hang-in/seCall#readme) | 지난 대화를 검색하고 로컬 위키로 정리합니다. Relay는 최근 결정을 상대 대화에 전달하며 seCall 없이도 동작합니다. |
+
+한 달 전 **왜 월요일을 선택했는지** 찾을 때는 seCall을, **방금 정한 월요일 기준으로 다른 앱에 테스트를 맡길 때**는 Relay를 쓸 수 있습니다.
 
 ## 설치
 

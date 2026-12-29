@@ -6,7 +6,18 @@
 
 ![Codex shares the Monday start rule, Claude Code spots a missing Sunday test, and Codex adds the test.](docs/assets/live-en.svg)
 
-Both apps can read the files. Relay carries over **why you made a change and what still needs work**. You don't need a separate server or a seCall account.
+## How Relay compares
+
+**Use Relay when you want to keep both chats open and switch between them.** Pair them with Live to share excerpts of new prompts and replies in both directions. No separate server is required.
+
+| Related tool | How does the workflow differ? |
+| --- | --- |
+| [OpenAI Codex plugin](https://github.com/openai/codex-plugin-cc#readme) | Delegate work to Codex from inside Claude Code. With Relay, you prompt each app directly and pick up the other app's findings. |
+| [session-handoff](https://github.com/yuzushi-dev/session-handoff#readme) | Start a new session with a handoff or migrate supported chat history. Relay Live keeps both sessions open and shares excerpts from the time you connect. |
+| [CoordKit](https://github.com/angantakpe/coordkit#readme) | Coordinate agents with conflict warnings by default and optional blocking. Relay Live blocks stale edits by default if a file changes after an agent reads it. |
+| [seCall](https://github.com/hang-in/seCall#readme) | Search past chats and organize them into a local wiki. Relay passes recent decisions to the other chat and works independently of seCall. |
+
+Use seCall to find **why you chose Monday last month**. Use Relay to ask the other app to **test the Monday rule you just agreed on**.
 
 ## Install
 

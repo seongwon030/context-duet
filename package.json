@@ -1,6 +1,6 @@
 {
   "name": "context-duet",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "description": "Share context between Codex and Claude Code, guard against stale edits, and recover work in the same Git worktree.",
   "license": "MIT",
   "repository": {
@@ -28,6 +28,7 @@
   "files": [
     "LICENSE",
     "install.py",
+    "onboarding.py",
     "relay/SKILL.md",
     "relay/scripts/*.py",
     "README.ko.md",

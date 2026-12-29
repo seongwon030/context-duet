@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install ContextDuet into existing local Claude Code and Codex profiles without trusting hooks."""
+"""Install ContextDuet and review its Codex hooks before granting trust."""
 import argparse
 import hashlib
 import json
@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shlex
 import stat
+import subprocess
 import sys
 import tempfile
 
@@ -178,23 +179,42 @@ RELAY_40 = {
 }
 
 
+V401 = {
+    "SKILL.md": "dae901fa07c022ad1b3c4a6a91281e8d20445456e850f154a60081104f269d8c",
+    "scripts/relay.py": "f7c88795668b9bbbce6800e35223319a27a6fda6abad5ae716c3f40034b52e6e"
+}
+
+
 def current(path):
     if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
         raise ValueError(f"연결된 경로입니다. {path}")
     return path.read_bytes() if path.exists() else None
 
 
+def hook_command(script, agent):
+    return shlex.join([sys.executable, "-I", "-S", "-B", str(script), agent])
+
+
 def register(raw, script, agent, remove):
     config = json.loads(raw)
+    if not isinstance(config, dict) or not isinstance(config.get("hooks", {}), dict):
+        raise TypeError("Expected JSON object")
+    if agent == "claude-code" and config.get("disableAllHooks") is True and not remove:
+        raise ValueError("Claude Code disableAllHooks=true. Check settings.json.")
     hooks = config.setdefault("hooks", {})
-    command = shlex.join([sys.executable, "-I", "-S", "-B", str(script), agent])
+    command = hook_command(script, agent)
+    changed = False
     for event in ("UserPromptSubmit", "Stop", "PostToolUse", "PreToolUse"):
         group = {"hooks": [{"type": "command", "command": command, "timeout": 3}]}
         if event == "PreToolUse":
             group["matcher"] = "^apply_patch$" if agent == "codex" else "^(Edit|Write|MultiEdit|NotebookEdit)$"
         if remove and event not in hooks:
             continue
-        rows = hooks.setdefault(event, [])
+        rows = hooks.get(event, [])
+        if not isinstance(rows, list) or any(
+                not isinstance(r, dict) or not isinstance(r.get("hooks"), list)
+                or any(not isinstance(h, dict) for h in r["hooks"]) for r in rows):
+            raise TypeError("Invalid hook group")
         groups = [group]
         if event == "PreToolUse":
             groups.append(dict(group, matcher="^Bash$"))
@@ -204,8 +224,12 @@ def register(raw, script, agent, remove):
         for entry in groups:
             if remove and entry in rows:
                 rows.remove(entry)
+                changed = True
             elif not remove and entry not in rows:
-                rows.append(entry)
+                hooks.setdefault(event, rows).append(entry)
+                changed = True
+    if not changed:
+        return raw
     return (json.dumps(config, ensure_ascii=False, indent=2) + ("\n" if raw.endswith(b"\n") else "")).encode()
 
 
@@ -218,16 +242,19 @@ def changes(remove):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
                     yield path, existing, new
         path = home/config
         old = current(path)
-        if old is None:
-            raise ValueError(f"기존 프로필 설정이 없습니다. {path}")
-        new = register(old,target/HOOK,agent,remove)
+        if old is None and remove:
+            continue
+        try:
+            new = register(b"{}\n" if old is None else old, target/HOOK, agent, remove)
+        except (json.JSONDecodeError, TypeError, UnicodeError) as exc:
+            raise ValueError(f"Invalid settings · 기존 설정을 보존합니다. {path}") from exc
         if old != new:
             yield path, old, new
 
@@ -242,15 +269,15 @@ def replace(path, before, after):
             raise ValueError(f"동시 변경으로 중단합니다. {path}")
         if before is not None:
             tmp.chmod(stat.S_IMODE(path.stat().st_mode))
-        os.replace(tmp,path)
+            os.replace(tmp, path)
+        else:
+            # If another process created this file, preserve it and roll back.
+            os.link(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=("install","remove-hooks","preview"))
-    action = parser.parse_args().action
+def apply(action):
     pending = list(changes(action=="remove-hooks"))
     done = []
     try:
@@ -267,3 +294,37 @@ if __name__ == "__main__":
                 else:
                     replace(path,after,before)
         raise
+
+def main():
+    import onboarding
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("install", "remove-hooks", "preview", "doctor", "trust", "codex"))
+    parser.add_argument("args", nargs=argparse.REMAINDER, help="Arguments for codex")
+    opts = parser.parse_args()
+    if opts.action == "codex":
+        return onboarding.launch(opts.args)
+    if opts.args:
+        parser.error("Only codex accepts additional arguments")
+    if opts.action in ("preview", "install", "remove-hooks"):
+        apply(opts.action)
+    if opts.action in ("install", "doctor", "trust"):
+        home = Path.home().resolve()/".codex"
+        def verify():
+            if any(changes(False)):
+                raise ValueError("Missing or changed installation. Run preview and install first.")
+            current(home/"config.toml")
+        try:
+            onboarding.review(opts.action, verify, home/"hooks.json",
+                              hook_command(home/"skills"/"relay"/HOOK, "codex"))
+        except (ValueError, RuntimeError, OSError, EOFError, KeyError, TypeError) as exc:
+            print(f"ContextDuet · {exc}", file=sys.stderr)
+            if "/hooks" not in str(exc):
+                print(onboarding.MANUAL, file=sys.stderr)
+            return 0 if opts.action == "install" else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        sys.exit(f"ContextDuet · {exc}")

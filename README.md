@@ -28,18 +28,16 @@ Use seCall to find **why you chose Monday last month**. Use ContextDuet to ask t
 
 You'll need Git, Python 3.9+, and the Codex and Claude Code CLIs under the same macOS account.
 
-**1. Preview the changes in a terminal.** Set up both apps first. Check for `~/.codex/hooks.json` and `~/.claude/settings.json`. If either file is missing, create it with `{}` as its contents. Keep existing settings intact.
-
-With npm, preview the files that will change. Downloading the package alone does not register hooks.
+**1. Preview the changes in a terminal.** Sign in to both apps first. Preview leaves your settings untouched. Install creates missing `~/.codex/hooks.json` and `~/.claude/settings.json` files and keeps existing settings.
 
 ```sh
-npx context-duet@4.0.1 preview
+npx context-duet@4.1.0 preview
 ```
 
 **2. Review the [installer](install.py) and [hook code](relay/scripts/autosave.py), then install.**
 
 ```sh
-npx context-duet@4.0.1 install
+npx context-duet@4.1.0 install
 ```
 
 <details>
@@ -55,7 +53,9 @@ Review the files, then run `python3 install.py install` in the same directory.
 
 </details>
 
-**3. Reopen both apps and check the hooks.** In Codex, open `/hooks`. Review and trust only the five entries that run `relay/scripts/autosave.py` from your installation. Make sure Claude Code has hooks enabled too.
+**3. Review the Codex hooks together.** Check the installation path and the five entries below. Enter `y` to approve them. These hooks run outside the Codex sandbox. The default is no. Other hooks keep their existing trust settings. Reopen both apps.
+
+To approve later, run `npx context-duet@4.1.0 trust`. Check the installation with `npx context-duet@4.1.0 doctor`. If your Codex version cannot check the hooks automatically, open `/hooks` and review only the five entries for this installation’s `relay/scripts/autosave.py`.
 
 <details>
 <summary>Which five hooks should I see?</summary>
@@ -96,6 +96,8 @@ Each app gets new excerpts on its next prompt or after a tool finishes. ContextD
 Each branch pairs one chat per app. If the previous chat is still working, ContextDuet waits. Send another prompt after it finishes to try again.
 
 ## Common commands
+
+**To save a manual handoff in Codex**, start it from the project directory with `npx context-duet@4.1.0 codex`. This adds write access to this worktree’s records directory for that session only. For Live and autosave, start Codex as usual.
 
 Enter one line at a time in chat. Start with `$relay` in Codex or `/relay` in Claude Code and add the command below. For example, save with `$relay send weekly` in Codex, then open it with `/relay resume weekly` in Claude Code.
 

@@ -54,6 +54,14 @@
 
 ## 저장과 복구
 
+Codex에서 수동 저장을 쓸 예정이면 **새 세션을 열기 전** Git 프로젝트 터미널에서 실행하세요. Git 설치본은 `python3 /설치경로/install.py codex`를 사용하세요.
+
+```sh
+npx context-duet@4.1.0 codex
+```
+
+현재 Git 작업 폴더의 `~/.relay/<식별자>`를 찾아 이 Codex 실행에만 `--add-dir`로 추가합니다. 이 폴더에는 인계문 외에 자동 기록, 백업, 보호 설정도 있습니다. 신뢰하는 작업에만 사용하세요. 다른 작업 폴더의 기록이나 전역 설정은 바꾸지 않습니다. 기존 대화에서 저장이 거부됐다면 인계문을 복사한 후 새 세션에 전달하세요.
+
 | 할 일 | Codex | Claude Code |
 | --- | --- | --- |
 | 인계문 저장 | `$relay send weekly` | `/relay send weekly` |
@@ -77,11 +85,13 @@
 
 ## 문제 해결과 훅 제거
 
+`npx context-duet@4.1.0 doctor`는 설치 파일과 두 앱의 등록 상태, Codex의 실제 승인 상태를 확인합니다. Claude Code에서 훅 실행이 허용되는지도 직접 확인하세요. 터미널에서만 `trust`로 승인할 수 있습니다. 설치 파일이 바뀌었거나 훅이 비활성화된 경우 승인하기 전에 설정을 확인하세요. Git 설치본은 `python3 install.py doctor`와 `python3 install.py trust`를 지원합니다.
+
 연결 상태가 표시되지 않으면 두 앱의 작업 폴더와 이름이 같은지, 훅이 승인됐는지, `auto status`가 켜져 있는지 확인하세요. 자동 저장을 직접 껐다면 `auto on`을 실행하고 다시 연결합니다. 전달이 누락되면 중요한 결정은 저장한 인계문으로 확인하세요.
 
 작업 폴더 보호나 전용 쓰기 서비스를 사용 중이라면 [보호를 먼저 해제](protection.ko.md#macos에서-선택적으로-작업-폴더-보호하기)하세요.
 
-npm으로 설치했다면 `npx context-duet@4.0.1 remove-hooks`를 실행하세요. Git으로 설치했다면 저장소 폴더에서 설치할 때와 같은 Python 환경으로 다음 명령을 실행하세요.
+npm으로 설치했다면 `npx context-duet@4.1.0 remove-hooks`를 실행하세요. Git으로 설치했다면 저장소 폴더에서 설치할 때와 같은 Python 환경으로 다음 명령을 실행하세요.
 
 ```sh
 python3 install.py remove-hooks

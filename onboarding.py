@@ -1,0 +1,132 @@
+"""Review only ContextDuet user hooks with the installed Codex app-server."""
+import json
+import os
+from pathlib import Path
+import re
+import select as polling
+import shlex
+import subprocess
+import sys
+import time
+
+EXPECTED = {("preToolUse", "^apply_patch$"), ("preToolUse", "^Bash$"),
+            ("postToolUse", None), ("userPromptSubmit", None), ("stop", None)}
+MANUAL = "Codex /hooks → review only the five relay/scripts/autosave.py entries."
+
+
+def rpc(method, params):
+    """Keep stdin open until the reply. Closing it early can cancel pending RPCs."""
+    init = {"id": 1, "method": "initialize", "params": {
+        "clientInfo": {"name": "contextduet", "version": "1"},
+        "capabilities": {"experimentalApi": True}}}
+    messages = [init, {"method": "initialized", "params": {}},
+                {"id": 2, "method": method, "params": params}]
+    with subprocess.Popen(["codex", "app-server", "--stdio"], cwd=Path.home(),
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL) as process:
+        try:
+            deadline = time.monotonic() + 10
+            buffer = b""
+            for msg in messages:
+                process.stdin.write(json.dumps(msg).encode()+b"\n")
+                process.stdin.flush()
+                if "id" not in msg:
+                    continue
+                while True:
+                    while b"\n" not in buffer:
+                        left = deadline - time.monotonic()
+                        if left <= 0 or not polling.select([process.stdout], [], [], left)[0]:
+                            raise RuntimeError("Codex app-server timed out")
+                        chunk = os.read(process.stdout.fileno(), 65536)
+                        if not chunk or len(buffer) > 8*1024*1024:
+                            raise RuntimeError("No usable reply from Codex app-server")
+                        buffer += chunk
+                    line, buffer = buffer.split(b"\n", 1)
+                    reply = json.loads(line)
+                    if reply.get("id") == msg["id"]:
+                        if "error" in reply:
+                            raise RuntimeError("Codex rejected " + method)
+                        break
+            return reply["result"]
+        finally:
+            process.stdin.close()
+            try:
+                process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                process.kill()
+
+
+def select(hooks, cfg, command):
+    rows = [h for h in hooks if h.get("sourcePath") == str(cfg) and h.get("command") == command]
+    pairs = {(h.get("eventName"), h.get("matcher")) for h in rows}
+    if len(rows) != 5 or pairs != EXPECTED or len({h["key"] for h in rows}) != 5:
+        raise ValueError("Expected five distinct ContextDuet user hooks")
+    for h in rows:
+        if (h.get("source") != "user" or h.get("handlerType") != "command"
+                or h.get("isManaged") is not False or h.get("enabled") is not True
+                or h.get("async") or h.get("timeoutSec") != 3 or h.get("pluginId")
+                or h.get("trustStatus") not in ("trusted", "untrusted", "modified")
+                or not h["key"].startswith(str(cfg)+":")
+                or not re.fullmatch(r"sha256:[0-9a-f]{64}", h.get("currentHash", ""))):
+            raise ValueError("Unexpected or disabled ContextDuet hook")
+    return rows
+
+
+def persist(state):
+    # Upsert only the keys returned by Codex, leaving other hook decisions alone.
+    rpc("config/batchWrite", {"edits": [{"keyPath": "hooks.state",
+        "mergeStrategy": "upsert", "value": state}]})
+
+
+def confirm(pending, check, ask):
+    if ask("Trust these ContextDuet hooks outside the sandbox? 승인 [y/N] ").strip().lower() not in ("y", "yes"):
+        return False
+    if check() != pending:
+        raise ValueError("Hooks changed during review. Run trust again.")
+    persist(pending)
+    return True
+
+
+def review(action, verify, cfg, command):
+    interactive = sys.stdin.isatty() and sys.stdout.isatty()
+    if action == "install" and not interactive:
+        print("Installed. Run npx context-duet@4.1.0 trust in a terminal or use " + MANUAL)
+        return
+    if action == "trust" and not interactive:
+        raise ValueError("Interactive terminal required. " + MANUAL)
+
+    def inspect(display=False):
+        verify()
+        entries = rpc("hooks/list", {"cwds": [str(Path.home().resolve())]})["data"]
+        if len(entries) != 1 or entries[0].get("errors"):
+            raise ValueError("Check Codex hook configuration")
+        rows = select(entries[0]["hooks"], cfg, command)
+        if display:
+            print("Claude Code: 5/5 registered in settings.json")
+            print("Codex user hooks ·", cfg)
+            print(command)
+            for row in rows:
+                print(" ", row["eventName"], row.get("matcher") or "*", "3s", row["trustStatus"])
+        return {h["key"]: {"trusted_hash": h["currentHash"]}
+                for h in rows if h["trustStatus"] != "trusted"}
+
+    pending = inspect(True)
+    if pending and action != "doctor":
+        if confirm(pending, inspect, input):
+            pending = inspect()
+    if pending:
+        raise ValueError(f"Codex: {len(pending)} pending. " + MANUAL)
+    print("Codex: 5/5 trusted. Reopen existing sessions. 기존 대화는 다시 여세요.")
+
+
+def launch(args):
+    """Only the current worktree's private state is added for this process."""
+    if any(a.startswith(("-C", "--cd", "--add-dir")) for a in args):
+        raise ValueError("Run in the target Git worktree without --cd or --add-dir.")
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "relay/scripts"))
+    import relay
+    root = relay.repository()
+    store = relay.storage(root, create=True)
+    print("ContextDuet · Codex session write access ·", shlex.quote(str(store)),
+          file=sys.stderr, flush=True)
+    os.execvp("codex", ["codex", "--add-dir", str(store), *args])

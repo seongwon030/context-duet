@@ -54,6 +54,14 @@ Each agent receives new excerpts at its next ordinary prompt or after a tool fin
 
 ## Save and recover
 
+If you plan to save a handoff from Codex, run this **before starting the session** in your Git worktree. For a Git install, use `python3 /path/to/install.py codex`.
+
+```sh
+npx context-duet@4.1.0 codex
+```
+
+The launcher passes this worktree’s `~/.relay/<id>` to Codex via `--add-dir` for this run only. That directory also contains checkpoints, backups and protection settings. Use this with trusted work. Other worktrees and global settings are unchanged. If a save failed in an existing chat, copy the handoff into the new session.
+
 | Action | Codex | Claude Code |
 | --- | --- | --- |
 | Save a handoff | `$relay send weekly` | `/relay send weekly` |
@@ -77,11 +85,13 @@ Each agent receives new excerpts at its next ordinary prompt or after a tool fin
 
 ## Troubleshooting and removal
 
+`npx context-duet@4.1.0 doctor` checks installed files, hook registration in both apps and Codex trust. Also check that Claude Code allows hooks to run. Approval with `trust` requires an interactive terminal. Review any changed files or disabled hooks first. Git installs support `python3 install.py doctor` and `python3 install.py trust`.
+
 If a chat shows no connection status, check the worktree, matching names, hook approvals and `auto status`. If you previously disabled autosave, run `auto on` before pairing. If delivery is missing, verify important decisions with a saved handoff.
 
 If worktree protection or the writer service is active, [turn it off first](protection.md#optional-worktree-protection-on-macos).
 
-For npm installs, run `npx context-duet@4.0.1 remove-hooks`. For a Git checkout, run the command below in the checkout with the same Python interpreter you installed with.
+For npm installs, run `npx context-duet@4.1.0 remove-hooks`. For a Git checkout, run the command below in the checkout with the same Python interpreter you installed with.
 
 ```sh
 python3 install.py remove-hooks

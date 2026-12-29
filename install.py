@@ -1,0 +1,108 @@
+"""Install Relay into existing local Claude Code and Codex profiles without trusting hooks."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shlex
+import stat
+import sys
+import tempfile
+
+SOURCE = Path(__file__).resolve().parent / "relay"
+V1 = {
+    "SKILL.md": "7d6f3614d162eefcef81042133137f0d517d945f51f6549ac84373daf0f8bf14",
+    "scripts/relay.py": "dd4fe3bc6cf651ac6f9b62e1b3a5ae20251d8731ad6cae73a1561e6fa6909079",
+    "scripts/repo_state.py": "ed8ee8b37af9dc2fc03193afbb711a27dce86624c42bd141180bf3a22da59efe",
+}
+HOOK = "scripts/autosave.py"
+V2 = {
+    "SKILL.md": "cb74ec5e41dc30cc7353f96c4d5739952e217108a13398136f0dde46c97c5278",
+    HOOK: "e78adb3c14c7ac9b3652c3ca2f84d0398182cac80b91e2972037e5479d8edb8f",
+    "scripts/relay.py": "ec1cae06df569abdc1204f1fa51563cb42aefc1d4ca384dddef97037ba236f4e",
+    "scripts/repo_state.py": "bfb9b3cc1f93fcb86928c8958457686cff0956d0e485fa42d0ae2d5f78d29f06",
+}
+
+
+def current(path):
+    if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
+        raise ValueError(f"연결된 경로입니다. {path}")
+    return path.read_bytes() if path.exists() else None
+
+
+def register(raw, script, agent, remove):
+    config = json.loads(raw)
+    hooks = config.setdefault("hooks", {})
+    command = shlex.join([sys.executable, "-I", "-S", "-B", str(script), agent])
+    group = {"hooks": [{"type": "command", "command": command, "timeout": 3}]}
+    for event in ("UserPromptSubmit", "Stop", "PostToolUse"):
+        if remove and event not in hooks:
+            continue
+        rows = hooks.setdefault(event, [])
+        if remove:
+            if group in rows:
+                rows.remove(group)
+        elif group not in rows:
+            if any(str(script) in h.get("command","") for row in rows for h in row["hooks"]):
+                raise ValueError(f"기존 Relay 훅을 확인하세요. {event}")
+            rows.append(group)
+    return (json.dumps(config, ensure_ascii=False, indent=2) + ("\n" if raw.endswith(b"\n") else "")).encode()
+
+
+def changes(remove):
+    for name, config, agent in [(".codex","hooks.json","codex"),(".claude","settings.json","claude-code")]:
+        home = Path.home().resolve()/name
+        target = home/"skills"/"relay"
+        if not remove:
+            for rel in ("scripts/live.py", HOOK, *V1):
+                path = target/rel
+                existing = current(path)
+                new = (SOURCE/rel).read_bytes()
+                if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in (V1.get(rel), V2.get(rel)):
+                    raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
+                if existing != new:
+                    yield path, existing, new
+        path = home/config
+        old = current(path)
+        if old is None:
+            raise ValueError(f"기존 프로필 설정이 없습니다. {path}")
+        new = register(old,target/HOOK,agent,remove)
+        if old != new:
+            yield path, old, new
+
+
+def replace(path, before, after):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
+        tmp = Path(f.name)
+        f.write(after)
+    try:
+        if current(path) != before:
+            raise ValueError(f"동시 변경으로 중단합니다. {path}")
+        if before is not None:
+            tmp.chmod(stat.S_IMODE(path.stat().st_mode))
+        os.replace(tmp,path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action",choices=("install","remove-hooks","preview"))
+    action = parser.parse_args().action
+    pending = list(changes(action=="remove-hooks"))
+    done = []
+    try:
+        for path, before, after in pending:
+            if action != "preview":
+                replace(path,before,after)
+                done.append((path,before,after))
+            print(action,path)
+    except Exception:
+        for path, before, after in reversed(done):
+            if current(path)==after:
+                if before is None:
+                    path.unlink()
+                else:
+                    replace(path,after,before)
+        raise

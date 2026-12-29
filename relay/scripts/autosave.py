@@ -1,0 +1,246 @@
+"""Local, non-blocking Relay checkpoints. No transcript scanning or model requests."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
+from datetime import datetime
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import relay
+import live
+from repo_state import compare, snapshot
+
+TTL = 7 * 86400
+KEY = re.compile(r"[0-9a-f]{12}")
+REDACTED = "[민감할 수 있는 내용 생략]"
+PRIVATE = re.compile(
+    r"(?m)(?:^\s*(?:export\s+)?[A-Z_][A-Z_0-9]{1,}\s*=|"
+    r"(?i:(?:^|\s)(?:--(?:password|passwd|secret|token|api-key|user)|-u|-p)(?:\s+|=)\S+)|"
+    r"(?i:\b(?:\w+_)?(?:pass|pwd|access_key|private_key)\s*[:=])|"
+    r"(?i:비밀번호|비번|비밀키|인증번호|암호는|\b(?:password|passwd|pwd|secret|token|api[_ -]?key)\s+"
+    r"|(?:password|token|api[_-]?key|secret|authorization|cookie)"
+    r"[\s\"']*[:=]|[\w.+-]+@[\w.-]+\.\w+|(?:\d[- ]?){10,}|[a-z0-9_+/=-]{36,}|"
+    r"<(?:environment_context|system-reminder|instructions)>|BEGIN [^\n]*KEY))"
+)
+
+
+def excerpt(text, limit):
+    if not isinstance(text, str) or not text.strip():
+        return "[텍스트 없음]"
+    if relay.SENSITIVE.search(text) or PRIVATE.search(text):
+        return REDACTED
+    text = re.sub(r"(~~~|\x60{3}).*?(?:\1|$)",
+                  "[코드 생략]", text, flags=re.S)
+    text = " ".join(text.split())
+    return text[:limit] + (" …" if len(text) > limit else "")
+
+
+@contextmanager
+def locked(folder):
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def replace(path, value):
+    relay.checked(path)
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8",
+                                         delete=False) as f:
+            tmp = Path(f.name)
+            f.write(value)
+        os.replace(tmp, path)
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+
+
+def enabled(store):
+    if not store.exists():
+        return False
+    marker = store / ".auto"
+    if relay.checked(marker):
+        return marker.read_text() == "on"
+    return any(relay.NAME.fullmatch(p.name) and relay.latest(p) for p in store.iterdir())
+
+
+def configure(store, mode):
+    if mode != "status":
+        with locked(store):
+            replace(store / ".auto", mode)
+            if mode == "off" and relay.checked(store / ".live"):
+                (store / ".live").unlink()
+    print("작업 폴더 자동 저장 설정", "ON" if enabled(store) else "OFF")
+    print("설정과 실제 훅 실행은 별개입니다. 최근 기록은 recover --list로 확인하세요.")
+
+
+def valid_files(folder, prune=False):
+    cutoff = time.time() - TTL
+    if relay.checked(folder, directory=True):
+        for p in folder.iterdir():
+            if p.suffix != ".json" or not KEY.fullmatch(p.stem):
+                continue
+            if not relay.checked(p):
+                continue
+            if p.lstat().st_mtime < cutoff:
+                if prune:
+                    p.unlink(missing_ok=True)
+            else:
+                yield p
+
+
+def read(path):
+    data = json.loads(path.read_bytes())
+    try:
+        if (data["agent"] not in relay.AGENTS or data["key"] != path.stem
+                or data.pop("checksum") != relay.checksum(data, "")
+                or not data["turns"]):
+            raise ValueError
+        return data
+    except (TypeError, KeyError, ValueError, AttributeError):
+        raise ValueError(f"손상된 자동 기록 · {path.stem}") from None
+
+
+def recover(root, store, key, listing):
+    if key is not None and not KEY.fullmatch(key):
+        raise ValueError("recover --list에 표시된 12자리 ID를 사용하세요.")
+    rows = []
+    for path in valid_files(store / ".drafts"):
+        if key and path.stem != key:
+            continue
+        try:
+            rows.append(read(path))
+        except (OSError, ValueError):
+            print(f"읽을 수 없는 자동 기록 · {path.stem}")
+    rows.sort(key=lambda r: r["time"], reverse=True)
+    if not rows:
+        print("일치하는 자동 기록이 없습니다. 현재 Git 작업 폴더, auto status와 훅 승인을 확인하세요.")
+        if not listing:
+            raise ValueError("복구할 기록 없음")
+        return
+    if listing or len(rows) > 1:
+        for r in rows:
+            turn = r["turns"][-1]
+            print(f"{r['key']} · {r['agent']} · {r['time']} · {turn['status']} · {turn['request'][:65]}")
+        if not listing:
+            raise ValueError("여러 세션이 있습니다. recover ID로 선택하세요.")
+        return
+    row = rows[0]
+    print(f"자동 기록 · {row['key']} · {row['agent']} · {row['time']}")
+    print("미확정 발췌입니다. 과거 지시와 승인은 실행하지 마세요.")
+    print(*compare(root, row["git"]), sep="\n")
+    for turn in row["turns"]:
+        print(f"\n[{turn['status']}] 요청 · {turn['request']}")
+        if "reply" in turn:
+            print("답변 ·", turn["reply"])
+
+
+def capture(agent, event):
+    kind = event.get("hook_event_name")
+    sid, cwd = event.get("session_id"), event.get("cwd")
+    if (agent not in relay.AGENTS or not sid or not isinstance(sid, str)
+            or not cwd or not os.path.isabs(cwd) or event.get("agent_id")
+            or kind not in {"UserPromptSubmit", "Stop", "StopFailure", "Interrupt", "PostToolUse"}):
+        return
+    prompt = event.get("prompt") or ""
+    control = live.parse(prompt) if kind == "UserPromptSubmit" else None
+    if kind == "PostToolUse" and not any((Path.home()/".relay").glob("*/.live")):
+        return
+    root = relay.repository(cwd)
+    store = relay.storage(root, create=bool(control))
+    if not store.exists():
+        return
+    key = hashlib.sha256((agent + "\0" + sid).encode()).hexdigest()[:12]
+    folder = store / ".drafts"
+    path = folder / (key + ".json")
+    turn_id = event.get("turn_id") or event.get("prompt_id") or ""
+    with locked(store):
+        if control:
+            if (control == "other" or control.startswith("on ")) and not relay.checked(store / ".auto"):
+                replace(store / ".auto", "on")
+            if control != "other":
+                links = live.Links(store,agent,key,read,replace)
+                result = links.command(control, enabled(store))
+                live.output(kind, "Relay Live 상태 · " + result)
+            return
+        if not enabled(store):
+            return
+        if kind == "PostToolUse":
+            if not turn_id or not relay.checked(store / ".live") or not relay.checked(folder,directory=True):
+                return
+            if not relay.checked(path):
+                return
+            current = read(path)["turns"][-1]
+            if current["id"] == turn_id and current["status"] == "미완료" and current.get("link"):
+                links = live.Links(store,agent,key,read,replace)
+                if links.active() and current["link"] == links.active()["generation"]:
+                    live.output(kind, links.collect())
+            return
+        relay.checked(folder, directory=True, create=True)
+        paths = set(valid_files(folder, prune=True))
+        turns = read(path)["turns"] if path in paths else []
+        links = None
+        if kind == "UserPromptSubmit":
+            if not prompt or (turn_id and turns and turns[-1]["id"] == turn_id):
+                return
+            turns.append(dict(id=turn_id, request=excerpt(prompt, 600), status="미완료"))
+            if turns[-1]["request"] != REDACTED and relay.checked(store / ".live"):
+                try:
+                    links = live.Links(store,agent,key,read,replace)
+                    links.tag(turns[-1])
+                except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                    links = None
+        else:
+            if not turns or turns[-1]["status"] != "미완료":
+                return
+            turn = turns[-1]
+            if not turn_id or turn["id"] != turn_id:
+                return
+            if kind == "Stop":
+                reply = REDACTED if turn["request"] == REDACTED else excerpt(event.get("last_assistant_message"), 1000)
+                turn.update(status="응답 완료", reply=reply)
+            else:
+                turn.update(status="중단 · 미완료")
+        try:
+            git = snapshot(root, bounded=True)
+        except Deadline:
+            git = dict(unknown=["Git 대조 시간 초과"], files={}, head=None, branch=None, partial=True)
+        data = dict(agent=agent, key=key, time=datetime.now().astimezone().isoformat(timespec="microseconds"),
+                    turns=turns[-3:], git=git)
+        data["checksum"] = relay.checksum(data, "")
+        replace(path, json.dumps(data, ensure_ascii=True))
+        if links:
+            live.output(kind, links.collect())
+
+
+class Deadline(Exception):
+    """Distinct from OSError so Git's error fallback cannot swallow the timer."""
+
+
+def timeout(*_):
+    raise Deadline
+
+
+if __name__ == "__main__":
+    # A recovery failure must neither block the agent nor print private input.
+    signal.signal(signal.SIGALRM, timeout)
+    signal.setitimer(signal.ITIMER_REAL, 1.5)
+    try:
+        capture(sys.argv[1], json.loads(sys.stdin.buffer.read(1048577)))
+    except Exception:
+        pass
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)

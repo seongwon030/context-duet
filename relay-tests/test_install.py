@@ -1,0 +1,34 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+class InstallerTests(unittest.TestCase):
+    def test_add_twice_then_remove(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            cli = Path(__file__).resolve().parents[1] / "install.py"
+            env = dict(os.environ,HOME=d)
+            original = {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo existing"}]}],
+                                "PostToolUse":[{"hooks":[{"type":"command","command":"echo other"}]}],
+                                "UserPromptSubmit": []},"untouched":"keep"}
+            targets = [home/".codex/hooks.json",home/".claude/settings.json"]
+            for p in targets:
+                p.parent.mkdir()
+                p.write_text(json.dumps(original,indent=2))
+            for action in ("install","install","remove-hooks"):
+                p = subprocess.run([sys.executable,"-B",str(cli),action],env=env,capture_output=True,text=True)
+                self.assertEqual(p.returncode,0,p.stderr)
+                for path in targets:
+                    data=json.loads(path.read_text())
+                    if action=="install":
+                        for event in ("Stop","UserPromptSubmit","PostToolUse"):
+                            group=data["hooks"][event].pop()
+                            self.assertIn("autosave.py",group["hooks"][0]["command"])
+                        self.assertTrue((path.parent/"skills/relay/scripts/autosave.py").exists())
+                        self.assertTrue((path.parent/"skills/relay/scripts/live.py").exists())
+                    self.assertEqual(data,original)

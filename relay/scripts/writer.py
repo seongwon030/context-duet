@@ -52,7 +52,7 @@ def rpc(store, state, op, **message):
                 sock.connect(".writer-" + generation)
             except PermissionError as exc:
                 raise ValueError("로컬 서비스 연결 권한 없음 · 요청을 보내지 않았습니다. "
-                                 "터미널에서 상태를 확인하고 해당 Relay 명령만 개별 승인하세요.") from exc
+                                 "터미널에서 상태를 확인하고 해당 ContextDuet 명령만 개별 승인하세요.") from exc
         finally:
             os.fchdir(cwd)
             os.close(cwd)
@@ -83,7 +83,7 @@ def authorize(root, store, state, action, digest="-"):
     helper = Path(service.__file__).resolve()
     source = helper.read_bytes()
     if helper.is_relative_to(root) or backups.digest(source) != HELPER:
-        raise ValueError("작업 폴더 외부의 검증된 Relay 설치본이 필요합니다.")
+        raise ValueError("작업 폴더 외부의 검증된 ContextDuet 설치본이 필요합니다.")
     source = source.decode()
     command = shlex.join(["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "LANG=en_US.UTF-8",
                           "/usr/bin/python3", "-I", "-S", "-B", "-c", source,
@@ -92,7 +92,7 @@ def authorize(root, store, state, action, digest="-"):
               "do shell script (item 1 of argv) with prompt (item 2 of argv) "
               "with administrator privileges\nend run")
     result = subprocess.run(["/usr/bin/osascript", "-e", script, "cd / && " + command,
-                             f"Relay writer {action}\n{root}"], capture_output=True)
+                             f"ContextDuet writer {action}\n{root}"], capture_output=True)
     if result.returncode:
         reason = result.stderr.decode(errors="replace").strip().splitlines()
         raise ValueError("관리자 인증 또는 쓰기 서비스 오류 · " + (reason[-1][:200] if reason else "취소"))
@@ -195,7 +195,7 @@ def stop(root, store, state, recover):
 def run(root, store, action):
     from autosave import locked
     if not store.exists():
-        print("Relay service OFF")
+        print("ContextDuet service OFF")
         return
     with locked(store):
         state = protect.load(store)
@@ -211,6 +211,6 @@ def run(root, store, action):
         if state:
             protect.active(root, store)
             rpc(store, state, "status")
-            print("Relay service ON · uid", state["uid"])
+            print("ContextDuet service ON · uid", state["uid"])
         else:
-            print("Relay service OFF")
+            print("ContextDuet service OFF")

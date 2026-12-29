@@ -1,4 +1,4 @@
-"""Install Relay into existing local Claude Code and Codex profiles without trusting hooks."""
+"""Install ContextDuet into existing local Claude Code and Codex profiles without trusting hooks."""
 import argparse
 import hashlib
 import json
@@ -154,6 +154,28 @@ V39 = {
     "scripts/writer_service.py": "70c16c0c03f157709579fe933890245a770d42ee794c9bfdd1bbde4484df61ec"
 }
 
+# Last release under the Relay name, before the ContextDuet rebrand.
+RELAY_40 = {
+    "SKILL.md": "0b12b8613b94b31c507e03bc7d23add411364852a252016b38fb6cdea98a6e4c",
+    "scripts/auto_isolate.py": "0ad527cfba17b41a6c311ebcdc1aa95d6d6b41dd9a120864ccdd771c398807c4",
+    "scripts/autosave.py": "b5c26f304bb9685f477c865c2ba4f4380a69a95e5074a39088836255fadc71e7",
+    "scripts/backups.py": "4bb7184b6e0bb25fdd55ddb5ab56871aebc0e5819737c0941223342a29f2ec9a",
+    "scripts/conflicts.py": "eeb7d7115e17bc4780b3d0267c646b7778d59a1780626c1b417396ec1ce04566",
+    "scripts/guard.py": "50fa56da2e2a9a6980e51e2fd47985342752faa4054e51c199080fb96e59cfbc",
+    "scripts/isolate.py": "cc70de6286b13f4f785877343773e64548d1130a71b7156b8c6ec7cbbc0d8e82",
+    "scripts/live.py": "2a2261360c1ed168a02924a29119b0acd1490eecf7b52fd1d449dac70099379c",
+    "scripts/protect.py": "0105f7073c8646a460279b793bf6b3b26a37e1f9be10c609f22e37c8b7e04961",
+    "scripts/relay.py": "057732c03a2a2dce4997070787a66c60cc94e9751f20ce813c3c2905e7f94314",
+    "scripts/repo_state.py": "ad58a63c194c8dd39ca6c83f058e76c536b40784de37745691b2e90df76e13c0",
+    "scripts/safety.py": "0e8100626e8f42443ff8c611ce2866dae42c8761a01f14d38818dcc5fcb65fe8",
+    "scripts/script_targets.py": "64ef334a79e171eca972884d1e78a56ab6f482330172dab05f8c0426132572b2",
+    "scripts/shell_targets.py": "19ae6c6b14dadd3b1bd7507557d62e4e042f4a9e7e5491a334bd2654b20e7b2d",
+    "scripts/snapshots.py": "775f106074103f9f50ef505ad2fa2b2e68562995a7a37b4100173c68c567d10f",
+    "scripts/transaction.py": "80298cf787afed9f99a03840639bd8375787a352463837d88e16f24d7e442177",
+    "scripts/writer.py": "c5fb7671d905ec87fa0e769b6fbca8d6df71e511400cf6b95539b47e459294d2",
+    "scripts/writer_service.py": "70c16c0c03f157709579fe933890245a770d42ee794c9bfdd1bbde4484df61ec"
+}
+
 
 def current(path):
     if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
@@ -177,7 +199,7 @@ def register(raw, script, agent, remove):
             groups.append(dict(group, matcher="^Bash$"))
         if not remove and any(row not in groups and str(script) in hook.get("command", "")
                               for row in rows for hook in row["hooks"]):
-            raise ValueError(f"기존 Relay 훅을 확인하세요. {event}")
+            raise ValueError(f"기존 ContextDuet 훅을 확인하세요. {event}")
         for entry in groups:
             if remove and entry in rows:
                 rows.remove(entry)
@@ -195,7 +217,7 @@ def changes(remove):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:

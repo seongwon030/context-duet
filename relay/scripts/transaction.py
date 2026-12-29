@@ -162,7 +162,7 @@ def run(root, store, action):
     with locked(store):
         doc = protect.load(store, LOG)
         if not doc:
-            print("Relay transaction clean")
+            print("ContextDuet transaction clean")
         elif action == "status":
             print("pending", len(doc["entries"]))
         else:

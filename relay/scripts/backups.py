@@ -1,4 +1,4 @@
-"""Private, bounded text versions. Caller holds the Relay worktree lock."""
+"""Private, bounded text versions. Caller holds the ContextDuet worktree lock."""
 from datetime import datetime
 import hashlib
 import json

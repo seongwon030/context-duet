@@ -213,7 +213,7 @@ def publish(root, store, refresh, copy, before, after):
         links, turn, job = refresh()
         changes = plan(links, turn, job, copy, before, after)
     if not changes:
-        print("Relay · 격리 실행 완료 · 반영 0 개", flush=True)
+        print("ContextDuet · 격리 실행 완료 · 반영 0 개", flush=True)
         return
     # A Stop or another edit must still reach the hook while tests run.
     verify = safety.validate(root, store, changes)
@@ -245,8 +245,8 @@ def publish(root, store, refresh, copy, before, after):
         transaction.commit(root, store, changes, complete, job["scope"], verify)
     for name, (old, _, _) in changes.items():
         if old != before.source.get(name):
-            print("Relay · 3-way 병합", conflicts.display(name), flush=True)
-    print("Relay · 격리 실행 완료 · 반영", len(changes), "개", flush=True)
+            print("ContextDuet · 3-way 병합", conflicts.display(name), flush=True)
+    print("ContextDuet · 격리 실행 완료 · 반영", len(changes), "개", flush=True)
 
 
 def main(agent, key, nonce, *argv):
@@ -261,7 +261,7 @@ def main(agent, key, nonce, *argv):
                 [isolate.SANDBOX, "-p", "(version 1)(allow default)(deny network*)(deny file-write*)",
                  "/usr/bin/true"], timeout=3, capture_output=True).returncode:
             command = shlex.join([*runner(), agent, key, nonce, *argv])
-            raise ValueError("중첩 격리 불가. 원본을 실행하지 마세요. 이 일회용 Relay 명령만 "
+            raise ValueError("중첩 격리 불가. 원본을 실행하지 마세요. 이 일회용 ContextDuet 명령만 "
                              "개별 실행 승인을 요청하세요. 영구 규칙 금지.\n" + command)
         del links.active()["jobs"][nonce]
         links.save()
@@ -289,5 +289,5 @@ if __name__ == "__main__":
     try:
         main(*sys.argv[1:])
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-        print(f"Relay · {exc}", file=sys.stderr)
+        print(f"ContextDuet · {exc}", file=sys.stderr)
         sys.exit(1)

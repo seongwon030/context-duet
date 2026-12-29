@@ -1,4 +1,4 @@
-"""Read-only Git checks for Relay. Retain metadata and hashes, never file bodies."""
+"""Read-only Git checks for ContextDuet. Retain metadata and hashes, never file bodies."""
 import hashlib
 import json
 import os

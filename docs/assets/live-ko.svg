@@ -1,5 +1,5 @@
 <svg viewBox="0 0 800 348" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="live-ko-title live-ko-desc">
-  <title id="live-ko-title">Relay Live</title>
+  <title id="live-ko-title">ContextDuet Live</title>
   <desc id="live-ko-desc">Codex에서 정한 시작일을 Claude Code가 확인하고, 빠진 일요일 테스트를 Codex가 추가합니다.</desc>
   <defs>
     <marker id="open" viewBox="0 0 12 12" markerWidth="9" markerHeight="9" refX="10" refY="6" orient="auto">
@@ -16,8 +16,8 @@
     <g aria-hidden="true" fill="none" stroke="#e89a5c" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
       <path d="M28 28 H54 L46 20 M54 36 H28 L36 44"/>
     </g>
-    <text x="68" y="41" font-size="26" font-weight="700" letter-spacing="-.8">Relay</text>
-    <text x="148" y="39" font-size="16" font-weight="600" fill="#e89a5c" letter-spacing="2">LIVE</text>
+    <text x="68" y="41" font-size="26" font-weight="700" letter-spacing="-.8">ContextDuet</text>
+    <text x="244" y="39" font-size="16" font-weight="600" fill="#e89a5c" letter-spacing="2">LIVE</text>
     <g stroke="#c8c3b8" stroke-width="1.8" fill="none" aria-hidden="true">
       <circle cx="596" cy="24" r="3"/><circle cx="596" cy="40" r="3"/><circle cx="608" cy="24" r="3"/>
       <path d="M596 27 V37 M608 27 C608 34 596 30 596 37"/>

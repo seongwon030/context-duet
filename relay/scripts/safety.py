@@ -160,7 +160,7 @@ def validate(root, store, changes):
         if config and config["scope"] == backups.scope(root):
             args = SimpleNamespace(runtime="/bin/sh",arguments=["-c",shlex.join(config["argv"])])
             isolate.launch(root, base, copy, "/bin/sh", args, quiet=True)
-            print("Relay · 프로젝트 테스트 통과",flush=True)
+            print("ContextDuet · 프로젝트 테스트 통과",flush=True)
     def verify():
         if snapshots.boundary(root) != stamp or protect.load(store, CONFIG) != config:
             raise ValueError("충돌 · 검사 중 프로젝트 변경")
@@ -181,4 +181,4 @@ def configure(root, store, args):
         elif args.action == "off":
             (store/CONFIG).unlink(missing_ok=True)
         data = protect.load(store, CONFIG)
-        print("Relay verify", "ON" if data and data["scope"] == backups.scope(root) else "OFF")
+        print("ContextDuet verify", "ON" if data and data["scope"] == backups.scope(root) else "OFF")

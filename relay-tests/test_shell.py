@@ -30,7 +30,7 @@ class ShellTests(unittest.TestCase):
         self.assertIn(hook.get("permissionDecision"), (None, "deny"))
         if hook.get("permissionDecision"):
             self.assertFalse(post)
-            self.assertIn("Relay guard", hook["permissionDecisionReason"])
+            self.assertIn("ContextDuet guard", hook["permissionDecisionReason"])
             self.assertNotIn("PRIVATE_BODY", str(hook))
             return True
         return False

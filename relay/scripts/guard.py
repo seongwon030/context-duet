@@ -21,7 +21,7 @@ MISSING = "missing"
 
 
 def deny(reason):
-    text = "Relay guard · 덮어쓰기 차단 · " + reason
+    text = "ContextDuet guard · 덮어쓰기 차단 · " + reason
     print(json.dumps({"systemMessage": text, "hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
         "permissionDecisionReason": text}}, ensure_ascii=False), flush=True)

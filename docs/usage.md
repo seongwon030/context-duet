@@ -1,6 +1,6 @@
 # Pairing and handoffs
 
-[← Relay](../README.md) · **English** · [한국어](usage.ko.md)
+[← ContextDuet](../README.md) · **English** · [한국어](usage.ko.md)
 
 Type one command at a time **in the chat**. Start with `$relay` in Codex or `/relay` in Claude Code. For file rollback, see [file protection and recovery](protection.md).
 
@@ -36,7 +36,7 @@ For example, enable it in Codex and say “We decided the weekly chart starts on
 
 Named pairing works independently, takes precedence and does not carry over to a new chat. To replace a named chat, disconnect and pair again or use a new name.
 
-Open **the same project folder** in both apps. A second clone or another Git worktree has its own Relay state. Enter each command on its own line **in the chat**.
+Open **the same project folder** in both apps. A second clone or another Git worktree has its own ContextDuet state. Enter each command on its own line **in the chat**.
 
 | | Codex | Claude Code |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ The first chat waits. The second confirms the connection. Now try these prompts 
 2. **Claude Code** — “Review the chart Codex just added. Improve the labels and tell me which edge cases still need tests.”
 3. **Codex** — “Read the updated files and add the missing tests. Keep Claude’s label changes.”
 
-Each agent receives new excerpts at its next ordinary prompt or after a tool finishes, even during an ongoing turn. Relay does not wake an idle agent or replay pre-connection messages. Let one agent finish editing a file before the other takes over.
+Each agent receives new excerpts at its next ordinary prompt or after a tool finishes, even during an ongoing turn. ContextDuet does not wake an idle agent or replay pre-connection messages. Let one agent finish editing a file before the other takes over.
 
 ## Save and recover
 
@@ -70,7 +70,7 @@ Each agent receives new excerpts at its next ordinary prompt or after a tool fin
 
 ## Privacy and limits
 
-- Relay stores data under `~/.relay/`, outside the project, with owner-only permissions and no additional encryption. Autosave can start when you first use Relay in a worktree. It covers ordinary turns in that worktree, including unpaired sessions. **Enabling project pairing opts future chats into sharing.**
+- ContextDuet stores data under `~/.relay/`, outside the project, with owner-only permissions and no additional encryption. Autosave can start when you first use ContextDuet in a worktree. It covers ordinary turns in that worktree, including unpaired sessions. **Enabling project pairing opts future chats into sharing.**
 - Autosave retains the latest three turns per session, up to 600 characters per request and 1,000 per reply, plus Git state. Inactive checkpoints drop out of the list after seven days and are pruned on a later save. Named handoffs persist separately.
 - Live shares up to 400 characters per request and 600 per reply from those recent turns. **Excerpts become part of the receiving AI service’s input.** Tool output is not forwarded directly, but replies can quote it. Sensitive-text filters can miss secrets.
 - `live off` ends the pair. `auto off` also stops checkpointing and disconnects all pairs in this worktree. Neither erases saved data or messages already received.
@@ -79,7 +79,7 @@ Each agent receives new excerpts at its next ordinary prompt or after a tool fin
 
 If a chat shows no connection status, check the worktree, matching names, hook approvals and `auto status`. If you previously disabled autosave, run `auto on` before pairing. If delivery is missing, verify important decisions with a saved handoff.
 
-If worktree protection or the writer service is active, [turn it off first](protection.md#optional-worktree-protection-on-macos). In the Relay checkout, use the Python interpreter you installed with.
+If worktree protection or the writer service is active, [turn it off first](protection.md#optional-worktree-protection-on-macos). In the ContextDuet checkout, use the Python interpreter you installed with.
 
 ```sh
 python3 install.py remove-hooks

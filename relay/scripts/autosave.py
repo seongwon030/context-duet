@@ -1,4 +1,4 @@
-"""Local, non-blocking Relay checkpoints. No transcript scanning or model requests."""
+"""Local, non-blocking ContextDuet checkpoints. No transcript scanning or model requests."""
 import fcntl
 import hashlib
 import json
@@ -197,7 +197,7 @@ def capture(agent, event):
             if control != "other":
                 links = live.Links(store, agent, key, read, replace, root)
                 result = links.command(control, enabled(store))
-                live.output(kind, "Relay Live 상태 · " + result)
+                live.output(kind, "ContextDuet Live 상태 · " + result)
             return
         if not enabled(store):
             return

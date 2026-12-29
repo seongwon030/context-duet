@@ -1,4 +1,4 @@
-"""Relay 4.0 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
+"""ContextDuet 4.0 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
 import argparse
 from datetime import datetime
 import difflib
@@ -303,5 +303,5 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-        print(f"Relay · {exc}", file=sys.stderr)
+        print(f"ContextDuet · {exc}", file=sys.stderr)
         sys.exit(1)

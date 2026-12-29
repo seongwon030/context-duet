@@ -1,33 +1,36 @@
-# Relay
+# ContextDuet
 
 [English](README.md) · **한국어** · [설치](#설치) · [첫 연결](#첫-연결) · [명령어](docs/usage.ko.md) · [파일 보호](docs/protection.ko.md)
 
-**Codex에서 구현하고, Claude Code에서 검토하고, 다시 Codex에서 이어가세요.** Relay는 두 앱이 같은 Git 작업 폴더에서 최근 대화의 핵심 내용을 주고받게 해 주는 로컬 플러그인입니다.
+**Codex에서 구현하고, Claude Code에서 검토하고, 다시 Codex에서 이어가세요.** ContextDuet은 같은 Git 작업 폴더에서 두 앱이 최근 대화의 일부를 주고받도록 연결하는 로컬 플러그인입니다.
 
 ![Codex가 월요일 시작 규칙을 공유하고 Claude Code가 빠진 일요일 테스트를 짚으면 Codex가 테스트를 추가합니다.](docs/assets/live-ko.svg)
 
 ## 다른 도구와의 차이
 
-**Relay는 두 대화를 열어 두고 같은 작업을 번갈아 진행할 때 유용합니다.** Live로 연결하면 별도 서버 없이 새 요청과 답변의 발췌를 양방향으로 공유합니다.
+**ContextDuet은 두 대화를 열어 두고 같은 작업을 번갈아 진행할 때 유용합니다.** Live로 연결하면 별도 서버 없이 새 요청과 답변의 발췌를 양방향으로 공유합니다.
 
-| 관련 프로젝트 | Relay와 어떻게 다른가요? |
+| 관련 프로젝트 | ContextDuet과 어떻게 다른가요? |
 | --- | --- |
-| [OpenAI Codex 플러그인](https://github.com/openai/codex-plugin-cc#readme) | Claude Code 안에서 Codex에 작업을 맡깁니다. Relay에서는 각 앱에 직접 요청하고 상대의 검토 결과를 이어받습니다. |
-| [session-handoff](https://github.com/yuzushi-dev/session-handoff#readme) | 새 세션에 인계문이나 대화 기록을 넘깁니다. Relay Live는 두 세션을 유지하며 연결 이후의 발췌를 전달합니다. |
-| [CoordKit](https://github.com/angantakpe/coordkit#readme) | 여러 에이전트의 작업을 조율하며 충돌 시 기본은 경고, 차단은 선택입니다. Relay Live는 읽은 뒤 파일이 바뀌면 기본적으로 편집을 차단합니다. |
-| [seCall](https://github.com/hang-in/seCall#readme) | 지난 대화를 검색하고 로컬 위키로 정리합니다. Relay는 최근 결정을 상대 대화에 전달하며 seCall 없이도 동작합니다. |
+| [ContextRelay](https://github.com/alber70g/contextrelay#readme) | 로컬 데몬과 MCP를 통해 두 에이전트가 서로 작업을 요청하고 처리 상태를 기록합니다. ContextDuet은 상대 앱이 새 요청을 받거나 도구 실행을 마칠 때 훅으로 대화 발췌를 전달합니다. 대기 중인 앱은 깨우지 않습니다. |
+| [OpenAI Codex 플러그인](https://github.com/openai/codex-plugin-cc#readme) | Claude Code 안에서 Codex에 작업을 맡깁니다. ContextDuet에서는 각 앱에 직접 요청하고 상대의 검토 결과를 이어받습니다. |
+| [session-handoff](https://github.com/yuzushi-dev/session-handoff#readme) | 새 세션에 인계문이나 대화 기록을 넘깁니다. ContextDuet Live는 두 세션을 유지하며 연결 이후의 발췌를 전달합니다. |
+| [CoordKit](https://github.com/angantakpe/coordkit#readme) | 여러 에이전트의 작업을 조율하며 충돌 시 기본은 경고, 차단은 선택입니다. ContextDuet Live는 읽은 뒤 파일이 바뀌면 기본적으로 편집을 차단합니다. |
+| [seCall](https://github.com/hang-in/seCall#readme) | 지난 대화를 검색하고 로컬 위키로 정리합니다. ContextDuet은 최근 결정을 상대 대화에 전달하며 seCall 없이도 동작합니다. |
 
-한 달 전 **왜 월요일을 선택했는지** 찾을 때는 seCall을, **방금 정한 월요일 기준으로 다른 앱에 테스트를 맡길 때**는 Relay를 쓸 수 있습니다.
+한 달 전 **왜 월요일을 선택했는지** 찾을 때는 seCall을, **방금 정한 월요일 기준으로 다른 앱에 테스트를 맡길 때**는 ContextDuet을 쓸 수 있습니다.
 
 ## 설치
+
+> 기존 Relay 사용자는 `$relay`와 `/relay` 명령을 그대로 사용할 수 있습니다. `~/.relay/`에 저장한 인계 기록과 백업도 옮길 필요가 없습니다.
 
 같은 macOS 사용자 계정에 Git, Python 3.9 이상, Codex CLI와 Claude Code CLI가 필요합니다.
 
 **1. 터미널에서 설치할 파일을 확인하세요.** 두 앱의 초기 설정을 먼저 마치세요. `~/.codex/hooks.json`과 `~/.claude/settings.json` 중 없는 파일만 내용이 `{}`인 파일로 만드세요. 기존 설정은 유지하세요.
 
 ```sh
-git clone https://github.com/seongwon030/relay.git
-cd relay
+git clone https://github.com/seongwon030/context-duet.git
+cd context-duet
 python3 install.py preview
 ```
 
@@ -95,7 +98,7 @@ $relay live auto on
 
 Live의 기본 모드인 **guard**는 한 앱이 파일을 읽은 뒤 다른 앱이 수정하면 이전 버전을 기준으로 한 편집을 차단합니다. 차단되면 최신 파일 전체를 다시 읽고 상대 변경을 유지한 채 필요한 부분만 수정하세요.
 
-![Codex가 파일을 읽은 뒤 Claude Code가 시작일을 월요일로 바꿉니다. Relay가 오래된 편집을 차단하고 Codex가 다시 읽어 월요일 설정을 유지합니다.](docs/assets/guard-ko.gif)
+![Codex가 파일을 읽은 뒤 Claude Code가 시작일을 월요일로 바꿉니다. ContextDuet이 오래된 편집을 차단하고 Codex가 다시 읽어 월요일 설정을 유지합니다.](docs/assets/guard-ko.gif)
 
 동작을 설명하기 위해 만든 예시입니다. Codex는 단독 `cat 파일경로`, Claude Code는 전체 `Read`로 최신 버전을 확인합니다.
 
@@ -103,7 +106,7 @@ Live의 기본 모드인 **guard**는 한 앱이 파일을 읽은 뒤 다른 앱
 
 ## 기록과 개인정보
 
-Relay는 `~/.relay/`에 기록을 암호화 없이 저장합니다. Relay를 사용한 작업 폴더에서는 **연결하지 않은 대화도 자동 저장**될 수 있습니다. 민감한 내용은 입력하지 마세요.
+ContextDuet은 `~/.relay/`에 기록을 암호화 없이 저장합니다. ContextDuet을 사용한 작업 폴더에서는 **연결하지 않은 대화도 자동 저장**될 수 있습니다. 민감한 내용은 입력하지 마세요.
 
 - [자동 연결과 자동 저장의 차이 · 보관 기간 · 훅 제거](docs/usage.ko.md)
 - [덮어쓰기 방지 · 백업 · 프로젝트 스냅샷](docs/protection.ko.md)

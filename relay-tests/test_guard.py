@@ -31,7 +31,7 @@ class GuardTests(unittest.TestCase):
             self.assertFalse(post)
             self.assertEqual(decision["permissionDecision"], "deny")
             self.assertEqual(decision["hookEventName"], "PreToolUse")
-            self.assertIn("Relay", decision["permissionDecisionReason"])
+            self.assertIn("ContextDuet guard", decision["permissionDecisionReason"])
             self.assertNotIn("PRIVATE_PATCH", str(r))
             return decision["permissionDecisionReason"]
         return ""

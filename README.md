@@ -1,33 +1,36 @@
-# Relay
+# ContextDuet
 
 **English** · [한국어](README.ko.md) · [Install](#install) · [Connect your chats](#connect-your-chats) · [Commands](docs/usage.md) · [File protection](docs/protection.md)
 
-**Build in Codex, review in Claude Code, then pick up where you left off in Codex.** Relay is a local plugin that shares short conversation excerpts between the two apps in the same Git worktree.
+**Build in Codex, review in Claude Code, then pick up where you left off in Codex.** ContextDuet is a local plugin that shares short conversation excerpts between the two apps in the same Git worktree.
 
 ![Codex shares the Monday start rule, Claude Code spots a missing Sunday test, and Codex adds the test.](docs/assets/live-en.svg)
 
-## How Relay compares
+## How ContextDuet compares
 
-**Use Relay when you want to keep both chats open and switch between them.** Pair them with Live to share excerpts of new prompts and replies in both directions. No separate server is required.
+**Use ContextDuet when you want to keep both chats open and switch between them.** Pair them with Live to share excerpts of new prompts and replies in both directions. No separate server is required.
 
 | Related tool | How does the workflow differ? |
 | --- | --- |
-| [OpenAI Codex plugin](https://github.com/openai/codex-plugin-cc#readme) | Delegate work to Codex from inside Claude Code. With Relay, you prompt each app directly and pick up the other app's findings. |
-| [session-handoff](https://github.com/yuzushi-dev/session-handoff#readme) | Start a new session with a handoff or migrate supported chat history. Relay Live keeps both sessions open and shares excerpts from the time you connect. |
-| [CoordKit](https://github.com/angantakpe/coordkit#readme) | Coordinate agents with conflict warnings by default and optional blocking. Relay Live blocks stale edits by default if a file changes after an agent reads it. |
-| [seCall](https://github.com/hang-in/seCall#readme) | Search past chats and organize them into a local wiki. Relay passes recent decisions to the other chat and works independently of seCall. |
+| [ContextRelay](https://github.com/alber70g/contextrelay#readme) | Agents use MCP and a local daemon to request work from each other and track handoffs. ContextDuet hooks deliver excerpts on the next prompt or after a tool finishes. An idle chat stays idle. |
+| [OpenAI Codex plugin](https://github.com/openai/codex-plugin-cc#readme) | Delegate work to Codex from inside Claude Code. With ContextDuet, you prompt each app directly and pick up the other app's findings. |
+| [session-handoff](https://github.com/yuzushi-dev/session-handoff#readme) | Start a new session with a handoff or migrate supported chat history. ContextDuet Live keeps both sessions open and shares excerpts from the time you connect. |
+| [CoordKit](https://github.com/angantakpe/coordkit#readme) | Coordinate agents with conflict warnings by default and optional blocking. ContextDuet Live blocks stale edits by default if a file changes after an agent reads it. |
+| [seCall](https://github.com/hang-in/seCall#readme) | Search past chats and organize them into a local wiki. ContextDuet passes recent decisions to the other chat and works independently of seCall. |
 
-Use seCall to find **why you chose Monday last month**. Use Relay to ask the other app to **test the Monday rule you just agreed on**.
+Use seCall to find **why you chose Monday last month**. Use ContextDuet to ask the other app to **test the Monday rule you just agreed on**.
 
 ## Install
+
+> Already using Relay? ContextDuet keeps the `$relay` and `/relay` commands and reads existing handoffs and backups from `~/.relay/`.
 
 You'll need Git, Python 3.9+, and the Codex and Claude Code CLIs under the same macOS account.
 
 **1. Preview the changes in a terminal.** Set up both apps first. Check for `~/.codex/hooks.json` and `~/.claude/settings.json`. If either file is missing, create it with `{}` as its contents. Keep existing settings intact.
 
 ```sh
-git clone https://github.com/seongwon030/relay.git
-cd relay
+git clone https://github.com/seongwon030/context-duet.git
+cd context-duet
 python3 install.py preview
 ```
 
@@ -65,7 +68,7 @@ Enable pairing **once in either chat**. In Claude Code, use `/relay live auto on
 $relay live auto on
 ```
 
-Check that Relay reports automatic pairing is on. Try these prompts in order, waiting for each app to finish before switching.
+Check that ContextDuet reports automatic pairing is on. Try these prompts in order, waiting for each app to finish before switching.
 
 | Step | Chat | Example prompt |
 | --- | --- | --- |
@@ -73,9 +76,9 @@ Check that Relay reports automatic pairing is on. Try these prompts in order, wa
 | 2 | Claude Code | Review the new chart. Are we missing any tests around the start of a new week? |
 | 3 | Codex | Add the tests the review identified. |
 
-Each app gets new excerpts on its next prompt or after a tool finishes. Relay doesn't wake an idle app.
+Each app gets new excerpts on its next prompt or after a tool finishes. ContextDuet doesn't wake an idle app.
 
-Each branch pairs one chat per app. If the previous chat is still working, Relay waits. Send another prompt after it finishes to try again.
+Each branch pairs one chat per app. If the previous chat is still working, ContextDuet waits. Send another prompt after it finishes to try again.
 
 ## Common commands
 
@@ -93,9 +96,9 @@ Enter one line at a time in chat. Start with `$relay` in Codex or `/relay` in Cl
 
 ## When both apps edit the same file
 
-Live uses **guard** by default. If one app reads a file and the other changes it, Relay blocks the stale edit. Read the entire file again and apply just the intended change, keeping the other app's work.
+Live uses **guard** by default. If one app reads a file and the other changes it, ContextDuet blocks the stale edit. Read the entire file again and apply just the intended change, keeping the other app's work.
 
-![Codex reads a file, Claude Code switches the start day to Monday, and Relay blocks the stale edit. Codex reads again and keeps Monday.](docs/assets/guard-en.gif)
+![Codex reads a file, Claude Code switches the start day to Monday, and ContextDuet blocks the stale edit. Codex reads again and keeps Monday.](docs/assets/guard-en.gif)
 
 This is an illustrated example. Codex can refresh its view with a standalone `cat path/to/file` command. Claude Code can use a full `Read`.
 
@@ -103,7 +106,7 @@ Default hooks can't stop external terminal writes or guarantee that a new edit p
 
 ## Storage and privacy
 
-Relay stores unencrypted data under `~/.relay/`. Once you use Relay in a worktree, autosave may include **unpaired chats** there. Keep sensitive information out of your prompts.
+ContextDuet stores unencrypted data under `~/.relay/`. Once you use ContextDuet in a worktree, autosave may include **unpaired chats** there. Keep sensitive information out of your prompts.
 
 - [Pairing vs. autosave, retention and hook removal](docs/usage.md)
 - [Edit protection, backups and project snapshots](docs/protection.md)

@@ -138,7 +138,7 @@ def activate(root, store):
     if sys.platform != "darwin" or root in (Path.home(), Path("/")):
         raise ValueError("macOS의 별도 Git 작업 폴더에서만 지원합니다.")
     if root.stat().st_dev != store.stat().st_dev:
-        raise ValueError("보호 작업 폴더와 Relay 저장소가 같은 볼륨이어야 합니다.")
+        raise ValueError("보호 작업 폴더와 ContextDuet 저장소가 같은 볼륨이어야 합니다.")
     generation = secrets.token_hex(12)
     data = dict(scope=backups.scope(root), generation=generation, phase="starting", locks=inventory(root))
     baseline = snapshots.boundary(root)
@@ -332,7 +332,7 @@ def run(root, store, args):
     from autosave import locked
     if not store.exists():
         if args.action in ("status","off"):
-            print("Relay protect OFF")
+            print("ContextDuet protect OFF")
             return
         raise ValueError("먼저 protect on을 실행하세요.")
     with locked(store):
@@ -342,23 +342,23 @@ def run(root, store, args):
                 raise ValueError("전용 서비스는 service stop으로 해제하세요.")
             import writer
             writer.rpc(store, active(root, store), "status")
-            print("Relay protect ON · service")
+            print("ContextDuet protect ON · service")
             return
         if args.action == "off":
             if data:
                 release(root, store, data)
-            print("Relay protect OFF")
+            print("ContextDuet protect OFF")
             return
         if args.action == "on" and not data:
             data = activate(root, store)
         if args.action != "run":
             if not data:
-                print("Relay protect OFF")
+                print("ContextDuet protect OFF")
                 return
             active(root, store)
             if inventory(root, checking=True, known=data["locks"]) != data["locks"]:
                 raise ValueError("잠금 불일치 · protect off로 해제 후 다시 확인하세요.")
-            print("Relay protect ON · 잠금", len(data["locks"]), "개 · 작업 폴더 전체 연결에 적용")
+            print("ContextDuet protect ON · 잠금", len(data["locks"]), "개 · 작업 폴더 전체 연결에 적용")
             return
         generation = active(root, store)["generation"]
     terminal(root, store, args, generation)

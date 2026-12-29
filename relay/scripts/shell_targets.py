@@ -3,9 +3,8 @@ from pathlib import Path
 import re
 import shlex
 
-
-class Unresolved(ValueError):
-    """A recognized write whose paths cannot safely be inferred."""
+import script_targets
+from script_targets import Unresolved
 
 
 # Keep quoted operators as arguments. shlex alone loses that distinction.
@@ -26,7 +25,7 @@ def _operands(args, values=()):
     return paths
 
 
-def _command(words, cwd, depth):
+def _command(words, cwd, depth, root, stdin):
     while words and (words[0] in ("command", "builtin", "sudo", "env", "exec", "if", "then", "else", "do", "!")
                      or re.match(r"^[A-Za-z_]\w*=", words[0])):
         words = words[1:]
@@ -37,7 +36,7 @@ def _command(words, cwd, depth):
     if tool in ("sh", "bash", "zsh", "dash") and args and re.fullmatch("-[a-z]*c", args[0]):
         if depth or len(args) < 2:
             raise Unresolved
-        return parse(args[1], cwd, depth+1)
+        return parse(args[1], cwd, depth+1, root)
     if tool in ("tee", "rm", "unlink", "touch", "truncate"):
         return _operands(args, ("-s", "--size", "-r", "--reference", "-t", "-d") if tool in ("touch","truncate") else ())
     if tool in ("cp", "mv"):
@@ -87,14 +86,15 @@ def _command(words, cwd, depth):
             return _operands(args[1:])
         if "-C" in args and set(args) & {"restore", "checkout", "rm"}:
             raise Unresolved
-    return []
+    return script_targets.inspect(tool, args, cwd, root, stdin)
 
 
-def parse(command, cwd, depth=0):
-    """Return direct operands. Scripts and arbitrary child processes are opaque."""
+def parse(command, cwd, depth=0, root=None):
+    """Return direct shell operands and statically visible script targets."""
     if not command:
         return []
     cwd = Path(cwd)
+    root = root or cwd
     words, paths = [], []
     redirect = ""
     heredocs = []
@@ -119,19 +119,26 @@ def parse(command, cwd, depth=0):
                 raise Unresolved
             if words and words[0] in ("cd", "pushd", "popd"):
                 changed_dir = True
-            paths.extend(_command(words, cwd, depth))
-            words = []
+            stdin = None
+            if heredocs and raw != "\n" and words and (
+                    script_targets.PYTHON.fullmatch(Path(words[0]).name) or Path(words[0]).name in script_targets.NODE):
+                raise Unresolved
             if raw == "\n" and heredocs:
                 for delim, strip in heredocs:
+                    body = []
                     while pos < len(command):
                         end = command.index("\n", pos)
                         line = command[pos:end]
                         pos = end + 1
                         if (line.lstrip("\t") if strip else line) == delim:
                             break
+                        body.append(line.lstrip("\t") if strip else line)
                     else:
                         raise Unresolved
+                    stdin = "\n".join(body)
                 heredocs.clear()
+            paths.extend(_command(words, cwd, depth, root, stdin))
+            words = []
             continue
         if raw.startswith("#") and not redirect:
             pos = command.index("\n", token.start())

@@ -202,7 +202,7 @@ def capture(agent, event):
                     try:
                         if event.get("tool_name") == "Bash":
                             command = event.get("tool_input", {}).get("command", "")
-                            paths = shell_targets.parse(command, cwd)
+                            paths = shell_targets.parse(command, cwd, root=root)
                             if paths:
                                 event = dict(event, tool_name="RelayShell", tool_input={"paths": paths})
                             elif kind == "PreToolUse":

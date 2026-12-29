@@ -59,6 +59,19 @@ V33 = {
 }
 
 
+V34 = {
+    "SKILL.md": "5e4038fc38460e58ff2390e2532ec7d5df49fd684aaf590f26a5e58389206614",
+    "scripts/autosave.py": "a5414c7b2dcc926de66ead14f6da333e378045f6ee5da97f9640ec62e2d4ccd4",
+    "scripts/backups.py": "bc7f24dc34ab92c931565c2771ca5778c94f5f3b8f6c78c525713f99f043ab1b",
+    "scripts/conflicts.py": "eeb7d7115e17bc4780b3d0267c646b7778d59a1780626c1b417396ec1ce04566",
+    "scripts/guard.py": "88850e4cf529df152a0502e412b52e53be9d89800088c6527ded9ea59b2c2ca9",
+    "scripts/live.py": "4718e4260c82b89087107791ddc9fa8dc3d6d2c3f996021b9a2b664a5525d893",
+    "scripts/relay.py": "c3f9f56cac2d49eb15dff0f754b01652124d97c7968746aa52460473ccc8c8d1",
+    "scripts/repo_state.py": "bfb9b3cc1f93fcb86928c8958457686cff0956d0e485fa42d0ae2d5f78d29f06",
+    "scripts/shell_targets.py": "5b31baa5e9ef10616e362da5149508ec907f4738313d3883f2dad1f3161e0d13"
+}
+
+
 def current(path):
     if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
         raise ValueError(f"연결된 경로입니다. {path}")
@@ -95,11 +108,11 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
+            for rel in ("scripts/script_targets.py", "scripts/isolate.py", "scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:

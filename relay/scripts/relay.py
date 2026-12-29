@@ -1,4 +1,4 @@
-"""Relay 3.4 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
+"""Relay 3.5 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
 import argparse
 from datetime import datetime
 import difflib
@@ -198,6 +198,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="cmd", required=True)
     commands.add_parser("list")
+    preview = commands.add_parser("isolate")
+    preview.add_argument("runtime", choices=("python3", "python", "node"))
+    preview.add_argument("arguments", nargs=argparse.REMAINDER)
     commands.add_parser("backup").add_argument("path")
     restore = commands.add_parser("restore")
     restore.add_argument("path")
@@ -216,6 +219,9 @@ def main():
         command.add_argument("name", nargs="?")
     args = parser.parse_args()
     root = repository()
+    if args.cmd == "isolate":
+        import isolate
+        return isolate.run(root, args)
     create = args.cmd == "send" or (args.cmd == "auto" and args.mode != "status")
     store = storage(root, create)
     if args.cmd in ("backup", "restore"):

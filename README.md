@@ -77,7 +77,7 @@ After a denial, wait for any ongoing edit to finish. Ask Claude Code to use a fu
 | Only warn about overlap | `$relay live mode warn` | `/relay live mode warn` |
 | Restore protection | `$relay live mode guard` | `/relay live mode guard` |
 
-- Coverage is limited to the same Git worktree and branch. Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. Upgrading from 3.3 preserves the four existing registrations. Review the new Relay `^Bash$` entry in Codex `/hooks`.
+- Coverage is limited to the same Git worktree and branch. Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. Upgrading from 3.4 keeps all five registrations. From 3.3, review the new Relay `^Bash$` entry in Codex `/hooks`.
 - This is a hook check, not a filesystem lock. Unrecognized shell writes, external editors, unlinked turns, subagents, sensitive prompts excluded from sharing, missed hooks and oversized events (about 16 MiB) can bypass it. Split patches above 256 targets or 32 MiB of file data. A verified read requires the full text of a file up to 8 MiB. If a file was deleted, stop and confirm before recreating it.
 - Pending edits last up to 90 seconds. Overlap warnings last up to 10 minutes or until turn end. Guard keeps up to 1,024 recent path and inode records per Live connection across turns, with fingerprints and session identifiers. After that limit, read unrecognized existing files before editing. Notices may include short relative paths. Guard metadata contains no file contents or patch bodies. Local file backups are stored separately.
 
@@ -85,7 +85,7 @@ After a denial, wait for any ongoing edit to finish. Ask Claude Code to use a fu
 
 Both features run automatically in Live. With both agents connected, guard checks common shell writes before execution. It recognizes literal targets in `>`, `>>`, `tee`, `sed -i`, `cp`, `mv`, `rm`, and file operations such as `git restore -- path` or `git checkout -- path`. Guard may reject a recognized write if a variable, wildcard, directory or earlier `cd` makes the destination uncertain. Use one explicit path per command. In `warn` mode, backups still run.
 
-Relay parses a subset of shell syntax. Scripts, indirect writes, complex commands, branch switches and external terminals can escape detection. After a missed write you can recover a version **only if it was saved earlier**.
+Relay parses a subset of shell syntax. Unrecognized scripts, indirect writes, complex commands, branch switches and external terminals can escape detection. After a missed write you can recover a version **only if it was saved earlier**.
 
 | In the same worktree and branch | Codex | Claude Code |
 | --- | --- | --- |
@@ -102,6 +102,27 @@ python3 -B ~/.codex/skills/relay/scripts/relay.py restore --expect CURRENT -- sr
 Relay snapshots eligible files before and after detected edits on Live turns, including the first active auto member. Read-only commands do not create versions. The latest five distinct contents per path are kept under `~/.relay/<worktree>/.backups` (up to 512 versions and 64 MiB per worktree). Backups are unencrypted, owner-only local copies, separate from chat excerpts. Turning off Live stops new snapshots and leaves saved copies in place.
 
 Only regular UTF-8 text files up to 1 MiB qualify. Git-ignored paths, binary data, common secret filenames, detected credentials and hard links are excluded. Filters can miss secrets. Avoid Live for sensitive work. Backups restore contents only. They are not a Git history or a guarantee against concurrent external writes.
+
+## Python and Node script protection
+
+Live checks scripts by default. If Claude Code saved a file after Codex read it and Codex then runs `python3 update.py`, guard rejects the whole command before execution when a detected target is stale. This works in both directions. Detected writes use the same automatic backup rules as other edits.
+
+- Hooks inspect Python syntax trees and JavaScript tokens without executing the code. They support directly invoked UTF-8 files inside the worktree, `python3 -c`, `node -e`, and simple here-documents. Source limit is 128 KiB.
+- Examples include Python `open` in write mode, `Path.write_text`, `write_bytes`, Node `writeFileSync`, `appendFile`, and `fs.promises.writeFile`. Guard can reject a recognized write when its target is uncertain. Even inactive branches can trigger checks.
+- This is partial static analysis. Imported modules, aliases, dynamic code, child processes, scripts outside the worktree, `python -m`, and `npm run` may escape inspection. Missed writes may have no new backup.
+
+### Optional isolated preview
+
+Use this to preview a trusted script. Each request runs once in a disposable copy, shows script output and added, changed or deleted regular files, then discards the copy. **Changes are never applied automatically.**
+
+| Runtime | Codex | Claude Code |
+| --- | --- | --- |
+| Python | `$relay isolate python3 tools/update.py` | `/relay isolate python3 tools/update.py` |
+| Node | `$relay isolate node tools/update.js` | `/relay isolate node tools/update.js` |
+
+From a terminal, try `python3 -B ~/.codex/skills/relay/scripts/relay.py isolate python3 tools/update.py`. The preview uses macOS `sandbox-exec` to restrict writes outside the temporary folder and network access. It stops if unavailable or nested isolation is denied. Scripts can read external files and print output. Only run trusted code.
+
+The copy includes tracked files and non-ignored untracked files in the current worktree. It skips `.git`, links, and common sensitive filenames. Limits are 10,000 files, 128 MiB and 60 seconds. A limited environment and missing ignored dependencies or configuration can change the result.
 
 ## Save and recover
 

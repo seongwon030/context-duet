@@ -85,6 +85,8 @@ The launcher passes this worktree’s `~/.relay/<id>` to Codex via `--add-dir` f
 
 ## Troubleshooting and removal
 
+Setup supports the default profile locations. If `CODEX_HOME` or `CLAUDE_CONFIG_DIR` points elsewhere, setup stops before changing the wrong profile.
+
 `npx context-duet@4.1.0 doctor` checks installed files, hook registration in both apps and Codex trust. Also check that Claude Code allows hooks to run. Approval with `trust` requires an interactive terminal. Review any changed files or disabled hooks first. Git installs support `python3 install.py doctor` and `python3 install.py trust`.
 
 If a chat shows no connection status, check the worktree, matching names, hook approvals and `auto status`. If you previously disabled autosave, run `auto on` before pairing. If delivery is missing, verify important decisions with a saved handoff.

@@ -295,6 +295,7 @@ def apply(action):
                     replace(path,after,before)
         raise
 
+
 def main():
     import onboarding
     parser = argparse.ArgumentParser(description=__doc__)
@@ -305,6 +306,10 @@ def main():
         return onboarding.launch(opts.args)
     if opts.args:
         parser.error("Only codex accepts additional arguments")
+    for key, default in (("CODEX_HOME", ".codex"), ("CLAUDE_CONFIG_DIR", ".claude")):
+        override = os.environ.get(key)
+        if override and Path(override).expanduser().resolve() != Path.home().resolve()/default:
+            raise ValueError(f"Custom {key} is not supported. Expected ~/{default}.")
     if opts.action in ("preview", "install", "remove-hooks"):
         apply(opts.action)
     if opts.action in ("install", "doctor", "trust"):
@@ -318,7 +323,7 @@ def main():
                               hook_command(home/"skills"/"relay"/HOOK, "codex"))
         except (ValueError, RuntimeError, OSError, EOFError, KeyError, TypeError) as exc:
             print(f"ContextDuet · {exc}", file=sys.stderr)
-            if "/hooks" not in str(exc):
+            if isinstance(exc, onboarding.Unsupported):
                 print(onboarding.MANUAL, file=sys.stderr)
             return 0 if opts.action == "install" else 1
 

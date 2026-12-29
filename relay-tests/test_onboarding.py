@@ -39,7 +39,7 @@ class FirstRun(unittest.TestCase):
             self.assertEqual(sum(map(len, json.loads(f.read_text())["hooks"].values())), 5)
         self.assertFalse((self.home/".codex/config.toml").exists())
         self.assertEqual(self.cli("preview"), "")
-        self.assertIn("/hooks", self.cli("trust", ok=False))
+        self.assertIn("terminal", self.cli("trust", ok=False))
         self.cli("remove-hooks")
         for f in self.files:
             self.assertFalse(any(json.loads(f.read_text())["hooks"].values()))
@@ -135,3 +135,37 @@ class FirstRun(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 runpy.run_path(str(script), run_name="__main__")
             self.assertIn("npx context-duet", err.getvalue())
+
+    def test_wrong_profile_never_reports_success_or_installs_elsewhere(self):
+        for key in ["CODEX_HOME", "CLAUDE_CONFIG_DIR"]:
+            self.env[key] = str(self.home/"other")
+            self.assertIn(key, self.cli("install", ok=False))
+            self.assertFalse(any(self.home.iterdir()))
+            del self.env[key]
+
+    def test_changed_installation_does_not_suggest_manual_trust(self):
+        self.cli("install")
+        script = self.home/".codex/skills/relay/scripts/autosave.py"
+        script.write_text("# local changes")
+        msg = self.cli("doctor",ok=False)
+        self.assertNotIn("Codex /hooks",msg)
+        self.assertIn("autosave.py",msg)
+
+    def test_project_npm_bin_not_used_by_doctor_or_launcher(self):
+        self.cli("install")
+        repo = self.home/"project"
+        local = repo/"node_modules/.bin"
+        local.mkdir(parents=True)
+        subprocess.run(["git","init","-q"],cwd=repo,check=True)
+        shadow = local/"codex"
+        shadow.write_text('#!/bin/sh\ntouch "$HOME/wrong-cli"\n')
+        shadow.chmod(0o700)
+        real = self.home/"codex"
+        real.write_text('#!/bin/sh\ntouch "$HOME/good-cli"\n')
+        real.chmod(0o700)
+        self.env["PATH"] = os.pathsep.join([str(local),str(self.home),self.env["PATH"]])
+        for action in ["doctor","codex"]:
+            self.cli(action,ok=action=="codex",cwd=repo)
+            self.assertFalse((self.home/"wrong-cli").exists())
+            self.assertTrue((self.home/"good-cli").exists())
+            (self.home/"good-cli").unlink()

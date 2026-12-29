@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import select as polling
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -14,6 +15,25 @@ EXPECTED = {("preToolUse", "^apply_patch$"), ("preToolUse", "^Bash$"),
 MANUAL = "Codex /hooks → review only the five relay/scripts/autosave.py entries."
 
 
+class Unsupported(RuntimeError):
+    """The local CLI cannot provide the hooks API."""
+
+
+def codex_path():
+    # npx prepends project and ancestor node_modules/.bin directories. Do
+    # not run project tools when inspecting or writing the user's trust.
+    paths = []
+    for part in os.get_exec_path():
+        folder = Path(part)
+        if folder.is_absolute() and folder.parts[-2:] != ("node_modules", ".bin"):
+            paths.append(part)
+    os.environ["PATH"] = os.pathsep.join(paths)
+    exe = shutil.which("codex") if paths else None
+    if not exe:
+        raise Unsupported("Codex CLI not found on the user PATH")
+    return exe
+
+
 def rpc(method, params):
     """Keep stdin open until the reply. Closing it early can cancel pending RPCs."""
     init = {"id": 1, "method": "initialize", "params": {
@@ -21,7 +41,7 @@ def rpc(method, params):
         "capabilities": {"experimentalApi": True}}}
     messages = [init, {"method": "initialized", "params": {}},
                 {"id": 2, "method": method, "params": params}]
-    with subprocess.Popen(["codex", "app-server", "--stdio"], cwd=Path.home(),
+    with subprocess.Popen([codex_path(), "app-server", "--stdio"], cwd=Path.home(),
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL) as process:
         try:
@@ -45,6 +65,8 @@ def rpc(method, params):
                     reply = json.loads(line)
                     if reply.get("id") == msg["id"]:
                         if "error" in reply:
+                            if reply["error"].get("code") == -32601:
+                                raise Unsupported("Codex does not support " + method)
                             raise RuntimeError("Codex rejected " + method)
                         break
             return reply["result"]
@@ -90,10 +112,10 @@ def confirm(pending, check, ask):
 def review(action, verify, cfg, command):
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     if action == "install" and not interactive:
-        print("Installed. Run npx context-duet@4.1.0 trust in a terminal or use " + MANUAL)
+        print("Installed. Run npx context-duet@4.1.0 trust in a terminal.")
         return
     if action == "trust" and not interactive:
-        raise ValueError("Interactive terminal required. " + MANUAL)
+        raise ValueError("Interactive terminal required. Run npx context-duet@4.1.0 trust.")
 
     def inspect(display=False):
         verify()
@@ -123,10 +145,11 @@ def launch(args):
     """Only the current worktree's private state is added for this process."""
     if any(a.startswith(("-C", "--cd", "--add-dir")) for a in args):
         raise ValueError("Run in the target Git worktree without --cd or --add-dir.")
+    exe = codex_path()
     sys.path.insert(0, str(Path(__file__).resolve().parent / "relay/scripts"))
     import relay
     root = relay.repository()
     store = relay.storage(root, create=True)
     print("ContextDuet · Codex session write access ·", shlex.quote(str(store)),
           file=sys.stderr, flush=True)
-    os.execvp("codex", ["codex", "--add-dir", str(store), *args])
+    os.execv(exe, [exe, "--add-dir", str(store), *args])

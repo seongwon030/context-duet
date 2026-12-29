@@ -187,22 +187,49 @@ def capture(agent, event):
         if not enabled(store):
             return
         if kind in ("PreToolUse", "PostToolUse"):
-            if not turn_id or not relay.checked(store / ".live") or not relay.checked(folder,directory=True):
+            if not relay.checked(store / ".live"):
                 return
-            if not relay.checked(path):
-                return
-            data = read(path)
-            current = data["turns"][-1]
-            if current["id"] == turn_id and current["status"] == "미완료" and current.get("link"):
-                links = live.Links(store, agent, key, read, replace, root)
+            links = live.Links(store, agent, key, read, replace, root)
+            room = links.active()
+            strict = room and room.get("mode") == "strict"
+            current = None
+            if turn_id and relay.checked(folder, directory=True) and relay.checked(path):
+                data = read(path)
+                latest = data["turns"][-1]
+                if latest["id"] == turn_id and latest["status"] == "미완료":
+                    current = latest if latest.get("link") else None
+                    if current and current.get("branch_id") and current["branch_id"] != links.branch:
+                        old = (links.project or {}).get("branches", {}).get(current["branch_id"], {})
+                        if old.get("mode") == "strict" and old.get("generation") == current["link"]:
+                            current["strict_stopped"] = True
+                    if latest.get("strict_stopped"):
+                        if latest.pop("link", None):
+                            data["checksum"] = relay.checksum(data, "")
+                            replace(path, json.dumps(data, ensure_ascii=True))
+                        if kind == "PreToolUse":
+                            guard.deny("strict · 브랜치가 바뀌었습니다. 새 요청으로 다시 시작하세요.")
+                        return
+            if strict and kind == "PreToolUse":
+                linked = current and current["link"] == room["generation"] and (
+                    not current.get("branch_id") or current["branch_id"] == links.branch)
+                if event.get("tool_name") == "Bash":
+                    try:
+                        auto_isolate.strict_shell(links, current if linked else None, event)
+                    except Exception:
+                        guard.deny("strict · 연결 또는 격리 명령을 확인할 수 없습니다. 직접 실행하지 마세요.")
+                    return
+                if not linked:
+                    guard.deny("strict · 현재 요청의 연결을 확인할 수 없습니다.")
+                    return
+            if current:
                 if current.get("branch_id") and current["branch_id"] != links.branch:
                     # Switching back before Stop must not re-enable this turn.
                     current.pop("link")
                     data["checksum"] = relay.checksum(data, "")
                     replace(path, json.dumps(data, ensure_ascii=True))
-                elif links.active() and current["link"] == links.active()["generation"]:
+                elif room and current["link"] == room["generation"]:
                     try:
-                        if event.get("tool_name") == "Bash":
+                        if event.get("tool_name") == "Bash" and not strict:
                             command = event.get("tool_input", {}).get("command", "")
                             try:
                                 paths = shell_targets.parse(command, cwd, root=root,
@@ -294,9 +321,22 @@ def hook_lock(store, kind, path, turn_id):
     try:
         with locked(store):
             yield
-    except Deadline:
-        # During a long publish the last atomically saved draft is still readable.
-        if kind == "PreToolUse" and turn_id and relay.checked(store / ".live") and relay.checked(path):
+    except Exception as exc:
+        # Even while the lock is busy, the last atomically saved membership is
+        # available. Do not rely on a valid draft to reject a strict edit.
+        if kind != "PreToolUse" or not (store / ".live").exists():
+            raise
+        try:
+            if not relay.checked(store / ".live"):
+                raise ValueError
+            state = json.loads((store / ".live").read_bytes())
+            rooms = [*state["rooms"].values(), *state.get("project", {}).get("branches", {}).values()]
+            strict = any(r.get("mode") == "strict" and path.stem in r["members"].values() for r in rooms)
+        except (ValueError, OSError, TypeError, KeyError, AttributeError):
+            strict = True
+        if strict:
+            guard.deny("strict · 연결 상태를 확인할 수 없습니다. 작업을 중단했습니다.")
+        elif isinstance(exc, Deadline) and turn_id and relay.checked(path):
             turn = read(path)["turns"][-1]
             if turn.get("link") and turn["id"] == turn_id and turn["status"] == "미완료":
                 guard.deny("다른 편집의 반영이 끝난 후 다시 시도하세요.")

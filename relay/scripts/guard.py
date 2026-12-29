@@ -137,7 +137,8 @@ def _blocked(links, turn, record, current, call, now):
 
 def enforcing(links):
     room = links.active()
-    return room and links.peer in room["members"] and room.get("mode", "guard") == "guard"
+    return room and (room.get("mode") == "strict" or
+                     (links.peer in room["members"] and room.get("mode", "guard") == "guard"))
 
 
 def check(links, turn, event):

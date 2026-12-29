@@ -80,6 +80,8 @@ def files(root, names, dest=None, strict=False):
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as out:
                 out.write(data)
+                if info.st_mode & stat.S_IXUSR:
+                    os.fchmod(out.fileno(), 0o700)
         result[str(name)] = hashlib.sha256(data).digest()
     return result
 
@@ -107,6 +109,17 @@ def execute(root, args, entry=None, expected=None):
             raise ValueError("실행할 스크립트가 바뀌었거나 사본에서 제외됐습니다.")
         env = dict(HOME=str(base), TMPDIR=str(base), PATH="/usr/bin:/bin", LANG="en_US.UTF-8",
                    PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1")
+        if args.runtime == "/bin/sh":
+            # No inherited startup scripts, package tokens or project PATH entries.
+            dirs = []
+            for name in ("python3", "node", "npm"):
+                tool = shutil.which(name)
+                if tool and os.path.isabs(tool) and not Path(tool).resolve().is_relative_to(root):
+                    parent = Path(tool).parent.resolve()
+                    if not parent.is_relative_to(root) and str(parent) not in dirs:
+                        dirs.append(str(parent))
+            env["PATH"] = os.pathsep.join([*dirs, env["PATH"]])
+            env["npm_config_update_notifier"] = "false"
         cmd = [SANDBOX, "-D", "WORK="+str(base), "-p", PROFILE,
                str(Path(executable).absolute()), *args.arguments]
         with subprocess.Popen(cmd, cwd=copy / relative, env=env, start_new_session=True,
@@ -122,6 +135,9 @@ def execute(root, args, entry=None, expected=None):
             raise ValueError(f"격리 실행 실패 ({rc}). 원본에서 재시도하지 않았습니다.")
         outputs = checked_tree(copy) if expected else (p.relative_to(copy) for p in copy.rglob("*"))
         after = files(copy, outputs, strict=bool(expected))
+        if (args.runtime == "/bin/sh" and before.keys() - after.keys()
+                and any(p != copy for p in base.iterdir())):
+            raise ValueError("사본 외부에 결과가 있어 원본 삭제를 보류합니다.")
         yield copy, before, after
 
 

@@ -14,7 +14,8 @@ from repo_state import git
 
 LIFETIME = 24 * 3600
 PEER = {"codex": "claude-code", "claude-code": "codex"}
-HELP = "live auto on|status|off · live on 이름 · live status · live off · live mode guard|warn|status"
+HELP = "live auto on|status|off · live on 이름 · live status · live off · live mode guard|strict|warn|status"
+MODES = {"guard": "오래된 편집 차단", "strict": "셸 기본 격리 및 오래된 편집 차단", "warn": "경고만 표시"}
 CONTROL = re.compile(r"^(?:[$/]relay|\[\$relay\]\([^\n]*/relay/SKILL\.md\))(?=\s|$)", re.I)
 
 
@@ -34,7 +35,7 @@ def parse(prompt):
         return "off"
     if len(parts) == 3 and parts[1] == "auto" and parts[2] in ("on", "off", "status"):
         return "auto " + parts[2]
-    if len(parts) == 3 and parts[1] == "mode" and parts[2] in ("guard", "warn", "status"):
+    if len(parts) == 3 and parts[1] == "mode" and (parts[2] in MODES or parts[2] == "status"):
         return "mode " + parts[2]
     if len(parts) == 3 and parts[1] == "on" and relay.NAME.fullmatch(parts[2]):
         return "on " + parts[2]
@@ -207,11 +208,14 @@ class Links:
             if not room:
                 return "현재 대화에 Live 연결이 없습니다. 연결 후 일반 요청을 먼저 보내세요."
             mode = action.split()[1]
-            if mode != "status":
+            if mode != "status" and mode != room.get("mode", "guard"):
                 room["mode"] = mode
+                room["policy"] = secrets.token_hex(8)
+                room.pop("jobs", None)
                 self.save()
-            return ("현재 연결 양쪽 · " + ("warn · 경고만 표시" if room.get("mode") == "warn"
-                                             else "guard · 오래된 편집 차단"))
+            mode = room.get("mode", "guard")
+            target = "현재 연결 양쪽" if self.active() else "상대 연결 대기 · 연결 후 적용"
+            return f"{target} · {mode} · {MODES[mode]}"
         if action == "status" and not self.name and self.project is not None:
             return self.project_command("auto status", enabled)
         if action == "off":

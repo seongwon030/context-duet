@@ -1,4 +1,4 @@
-"""Relay 3.6 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
+"""Relay 3.7 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
 import argparse
 from datetime import datetime
 import difflib
@@ -13,6 +13,9 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+
+if __name__ == "__main__" and sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from repo_state import compare, snapshot
 

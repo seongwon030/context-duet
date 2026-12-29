@@ -20,10 +20,91 @@ import guard
 import isolate
 import live
 import relay
+import script_targets
 
 
 def signature(argv):
     return backups.digest(json.dumps(argv).encode())
+
+
+def runner():
+    return [sys.executable, "-I", "-S", "-B", str(Path(__file__).resolve())]
+
+
+def rewrite(links, event, command):
+    output = dict(hookEventName="PreToolUse",
+                  updatedInput=dict(event["tool_input"], command=command))
+    if links.agent == "codex":
+        # Required by Codex's rewrite protocol. Never approve a PermissionRequest.
+        output["permissionDecision"] = "allow"
+    print(json.dumps({"hookSpecificOutput": output}), flush=True)
+
+
+def management(words, payload):
+    """Rebuild only the installed CLI's own operations, with isolated Python."""
+    cli = str(Path(__file__).resolve().with_name("relay.py"))
+    pinned = [sys.executable, "-I", "-S", "-B", cli]
+    if words[:3] != ["python3", "-B", cli] and words[:5] != pinned:
+        return None
+    args = words[words.index(cli)+1:]
+    if not args:
+        return None
+    verb = args[0]
+    if verb == "backup":
+        valid = len(args) == 3 and args[1] == "--"
+    elif verb == "restore":
+        valid = (len(args) == 6 and args[1] == "--expect" and args[3] == "--"
+                 and re.fullmatch("missing|[a-f0-9]{64}", args[2]) and re.fullmatch("[a-f0-9]{64}", args[5]))
+    elif verb == "isolate":
+        valid = len(args) >= 3 and args[1] in ("python3", "python", "node")
+    elif verb == "send":
+        valid = bool(payload)
+    else:
+        valid = verb in ("list", "resume", "recover", "auto")
+    if valid and (not payload or verb == "send"):
+        return shlex.join(pinned + args) + payload
+
+
+def strict_shell(links, turn, event):
+    """Default to isolation. Never infer read-only behavior from a command prefix."""
+    command = event["tool_input"]["command"]
+    if not command.strip() or "\0" in command or len(command.encode()) > script_targets.LIMIT:
+        raise ValueError("격리할 명령을 확인하세요.")
+    line, payload = command, ""
+    # Only accept the skill's quoted, non-expanding JSON here-document.
+    if "relay.py" in command and " <<'RELAY_JSON'\n" in command:
+        header, _, body = command.partition(" <<'RELAY_JSON'\n")
+        if body.rstrip().endswith("\nRELAY_JSON"):
+            value = json.loads(body.rstrip().removesuffix("\nRELAY_JSON"))
+            if isinstance(value, dict):
+                line = header
+                payload = " <<'RELAY_JSON'\n" + json.dumps(value) + "\nRELAY_JSON"
+    try:
+        words = shlex.split(line)
+    except ValueError:
+        words = []
+    canonical = bool(words) and shlex.join(words) == line
+    # Re-quote alternate literal spellings. Never pass the raw shell text through.
+    if words and (canonical or re.fullmatch(r"""[\w /.,:@%+='"-]+""", line)):
+        if not payload and (words in (["pwd"], ["/bin/pwd"], ["ls"], ["/bin/ls"]) or
+                            (words[0] in ("cat", "/bin/cat") and
+                             (len(words) == 2 or (len(words) == 3 and words[1] == "--"))
+                             and not words[-1].startswith("-"))):
+            safe = shlex.join(["/bin/" + Path(words[0]).name, *words[1:]])
+        else:
+            safe = management(words, payload)
+        if safe:
+            if safe != command:
+                rewrite(links, event, safe)
+            return
+    if not turn:
+        raise ValueError("현재 요청의 Live 연결을 확인할 수 없습니다.")
+    if canonical and not payload and words[:5] == runner():
+        if len(words) != 11 or words[5:7] != [links.agent, links.key]:
+            raise ValueError("격리 명령이 바뀌었습니다.")
+        context(links.root, links.store, links.agent, links.key, words[7], words[8:], cwd=event["cwd"])
+        return
+    route(links, turn, event, script_targets.Isolate(["/bin/sh", "-c", command], None, command))
 
 
 def route(links, turn, event, request):
@@ -36,23 +117,17 @@ def route(links, turn, event, request):
         raise ValueError("격리 실행 불가")
     nonce = secrets.token_hex(12)
     jobs[nonce] = dict(agent=links.agent, key=links.key, event=turn["event"], expires=now+300,
+                       mode=room.get("mode", "guard"), policy=room.get("policy"),
                        cwd=backups.digest(os.fsencode(Path(event["cwd"]).resolve())),
                        scope=backups.scope(links.root), args=signature(argv),
                        entry=backups.digest(os.fsencode(entry)) if entry else None,
                        source=backups.digest(source.encode()))
     room["jobs"] = jobs
     links.save()
-    command = shlex.join([sys.executable, "-I", "-S", "-B", str(Path(__file__).resolve()),
-                          links.agent, links.key, nonce, *argv])
-    output = dict(hookEventName="PreToolUse",
-                  updatedInput=dict(event["tool_input"], command=command))
-    if links.agent == "codex":
-        # Required by Codex's rewrite protocol. Never approve a PermissionRequest.
-        output["permissionDecision"] = "allow"
-    print(json.dumps({"hookSpecificOutput": output}), flush=True)
+    rewrite(links, event, shlex.join([*runner(), links.agent, links.key, nonce, *argv]))
 
 
-def context(root, store, agent, key, nonce, argv, claimed=None):
+def context(root, store, agent, key, nonce, argv, claimed=None, cwd=None):
     from autosave import read, replace, enabled
     if agent not in live.PEER or not re.fullmatch("[a-f0-9]{12}",key) or not enabled(store):
         raise ValueError("유효하지 않은 실행 요청")
@@ -61,11 +136,12 @@ def context(root, store, agent, key, nonce, argv, claimed=None):
     job = claimed or (room.get("jobs", {}).get(nonce) if room else None)
     draft = links.draft(key, agent)
     turn = draft["turns"][-1] if draft else {}
-    if (not job or not room or room.get("mode", "guard") != "guard"
+    if (not job or not room or room.get("mode", "guard") not in ("guard", "strict")
+            or room.get("mode", "guard") != job.get("mode", "guard") or room.get("policy") != job.get("policy")
             or job["agent"] != agent or job["key"] != key or job["expires"] <= time.time()
             or turn.get("event") != job["event"] or turn.get("status") != "미완료"
             or turn.get("link") != room["generation"] or job["args"] != signature(argv)
-            or job["cwd"] != backups.digest(os.fsencode(Path.cwd()))
+            or job["cwd"] != backups.digest(os.fsencode(Path(cwd).resolve() if cwd else Path.cwd()))
             or job["scope"] != backups.scope(root)):
         raise ValueError("연결, 요청 또는 실행 인자가 바뀌었습니다. 반영 중단")
     return links, turn, job
@@ -169,8 +245,7 @@ def main(agent, key, nonce, *argv):
         if agent == "codex" and subprocess.run(
                 [isolate.SANDBOX, "-p", "(version 1)(allow default)(deny network*)(deny file-write*)",
                  "/usr/bin/true"], timeout=3, capture_output=True).returncode:
-            command = shlex.join([sys.executable, "-I", "-S", "-B", str(Path(__file__).resolve()),
-                                  agent, key, nonce, *argv])
+            command = shlex.join([*runner(), agent, key, nonce, *argv])
             raise ValueError("중첩 격리 불가. 원본을 실행하지 마세요. 이 일회용 Relay 명령만 "
                              "개별 실행 승인을 요청하세요. 영구 규칙 금지.\n" + command)
         del links.active()["jobs"][nonce]

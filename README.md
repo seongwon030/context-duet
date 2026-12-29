@@ -74,18 +74,29 @@ After a denial, wait for any ongoing edit to finish. Ask Claude Code to use a fu
 | Current Live connection, both apps | Codex | Claude Code |
 | --- | --- | --- |
 | Check mode | `$relay live mode status` | `/relay live mode status` |
+| Isolate shell commands by default | `$relay live mode strict` | `/relay live mode strict` |
 | Only warn about overlap | `$relay live mode warn` | `/relay live mode warn` |
 | Restore protection | `$relay live mode guard` | `/relay live mode guard` |
 
-- Coverage is limited to the same Git worktree and branch. Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. Upgrading from 3.4 or 3.5 keeps all five registrations. From 3.3, review the new Relay `^Bash$` entry in Codex `/hooks`.
+- Coverage is limited to the same Git worktree and branch. Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. Upgrading from 3.4, 3.5 or 3.6 keeps all five registrations. From 3.3, review the new Relay `^Bash$` entry in Codex `/hooks`.
 - This is a hook check, not a filesystem lock. Unrecognized shell writes, external editors, unlinked turns, subagents, sensitive prompts excluded from sharing, missed hooks and oversized events (about 16 MiB) can bypass it. Split patches above 256 targets or 32 MiB of file data. A verified read requires the full text of a file up to 8 MiB. If a file was deleted, stop and confirm before recreating it.
 - Pending edits last up to 90 seconds. Overlap warnings last up to 10 minutes or until turn end. Guard keeps up to 1,024 recent path and inode records per Live connection across turns, with fingerprints and session identifiers. After that limit, read unrecognized existing files before editing. Notices may include short relative paths. Guard metadata contains no file contents or patch bodies. Local file backups are stored separately.
+
+## Strict mode for indirect writes
+
+Use `live mode strict` in either connected chat after joining Live. For project pairing send an ordinary request first. Check `live mode status` for **strict**. Both apps use the setting for this Live connection. A new connection starts in `guard`. Use `live mode guard` to switch back. Switching modes invalidates outstanding isolation requests.
+
+For example, `python3 -m entry` can import a module that overwrites a file. An `npm run build` script can do the same several calls later. Strict routes both through a temporary copy, even if Relay cannot predict which files they will change. The runner compares the actual changes, checks for conflicts and backs up eligible files before applying them. One conflict holds the entire batch. Use the backup and restore commands below to recover an earlier version. Native edit tools retain stale-file checks.
+
+- Only a small set of standalone reads such as `cat file.txt`, `pwd` and `ls` go directly to system binaries. Relay also recognizes its own checked CLI operations (including backup and restore) and exact one-use runner retries. Redirections, pipelines, project executables and unknown commands run inside the copy via `/bin/sh -c`. The shell's final exit code determines success. Run independent changes separately. Only file contents are published. Permission changes are discarded. Deletions are held if the run also leaves output outside the temporary project.
+- The same macOS isolation, trust, permission and file limits described below apply. Review the actual runner and arguments before approving a one-time execution. There is no direct fallback if isolation fails. Network access is restricted, and the copy excludes Git metadata and ignored dependencies. Git commands, shell-specific syntax and builds may fail. Scripts can still read external files. Use only trusted code.
+- Strict applies to the active Live connection and hooked commands. An existing strict member without a valid linked turn may be blocked. Send an ordinary request without sensitive content. External terminals, other tools, inactive sessions and missing hooks remain outside this protection.
 
 ## Shell protection and file backups
 
 Both features run automatically in Live. With both agents connected, guard checks common shell writes before execution. It recognizes literal targets in `>`, `>>`, `tee`, `sed -i`, `cp`, `mv`, `rm`, and file operations such as `git restore -- path` or `git checkout -- path`. Guard may reject a recognized write if a variable, wildcard, directory or earlier `cd` makes the destination uncertain. Use one explicit path per command. In `warn` mode, backups still run.
 
-Relay parses a subset of shell syntax. Unrecognized scripts, indirect writes, complex commands, branch switches and external terminals can escape detection. After a missed write you can recover a version **only if it was saved earlier**.
+In guard mode Relay parses a subset of shell syntax. Unrecognized scripts, indirect writes, complex commands, branch switches and external terminals can escape detection. After a missed write you can recover a version **only if it was saved earlier**.
 
 | In the same worktree and branch | Codex | Claude Code |
 | --- | --- | --- |

@@ -87,6 +87,22 @@ V35 = {
 }
 
 
+V36 = {
+    "SKILL.md": "444657be595dadf85a391184612fc47d61f3e303753167377f5bd2b8f0896584",
+    "scripts/auto_isolate.py": "9329c8954b11543c361000372646230eab91b7fdaeabc7a59791dda8231d513f",
+    "scripts/autosave.py": "4823b6eaa7e3820406a60e9b266a156331be666e49037dc89c20b9f727dbbe98",
+    "scripts/backups.py": "bc7f24dc34ab92c931565c2771ca5778c94f5f3b8f6c78c525713f99f043ab1b",
+    "scripts/conflicts.py": "eeb7d7115e17bc4780b3d0267c646b7778d59a1780626c1b417396ec1ce04566",
+    "scripts/guard.py": "88850e4cf529df152a0502e412b52e53be9d89800088c6527ded9ea59b2c2ca9",
+    "scripts/isolate.py": "f69645059d11e3c2ad86e786c89bcb7055fae552fa72cfa97f27091492876a7e",
+    "scripts/live.py": "4718e4260c82b89087107791ddc9fa8dc3d6d2c3f996021b9a2b664a5525d893",
+    "scripts/relay.py": "03a76f4e6c9ed3b3e407c6c78a924baf0c9f25efbd99d4a81b8497faee4c84f2",
+    "scripts/repo_state.py": "bfb9b3cc1f93fcb86928c8958457686cff0956d0e485fa42d0ae2d5f78d29f06",
+    "scripts/script_targets.py": "64ef334a79e171eca972884d1e78a56ab6f482330172dab05f8c0426132572b2",
+    "scripts/shell_targets.py": "19ae6c6b14dadd3b1bd7507557d62e4e042f4a9e7e5491a334bd2654b20e7b2d"
+}
+
+
 def current(path):
     if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
         raise ValueError(f"연결된 경로입니다. {path}")
@@ -127,7 +143,7 @@ def changes(remove):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:

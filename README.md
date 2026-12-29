@@ -84,14 +84,9 @@ Enter one line at a time in chat. Start with `$relay` in Codex or `/relay` in Cl
 
 Live uses **guard** by default. If one app reads a file and the other changes it, Relay blocks the stale edit. Read the entire file again and apply just the intended change, keeping the other app's work.
 
-<details>
-<summary>GIF example · What if Codex tries to overwrite Claude Code's edit?</summary>
-
 ![Codex reads a file, Claude Code switches the start day to Monday, and Relay blocks the stale edit. Codex reads again and keeps Monday.](docs/assets/guard-en.gif)
 
 This is an illustrated example. Codex can refresh its view with a standalone `cat path/to/file` command. Claude Code can use a full `Read`.
-
-</details>
 
 Default hooks can't stop external terminal writes or guarantee that a new edit preserves the other app's intent. [Compare protection modes](docs/protection.md), including shell isolation and the optional macOS writer service.
 

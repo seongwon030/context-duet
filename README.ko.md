@@ -84,14 +84,9 @@ $relay live auto on
 
 Live의 기본 모드인 **guard**는 한 앱이 파일을 읽은 뒤 다른 앱이 수정하면 이전 버전을 기준으로 한 편집을 차단합니다. 차단되면 최신 파일 전체를 다시 읽고 상대 변경을 유지한 채 필요한 부분만 수정하세요.
 
-<details>
-<summary>GIF 예시 · Claude Code가 수정한 줄을 Codex가 덮어쓰려 하면?</summary>
-
 ![Codex가 파일을 읽은 뒤 Claude Code가 시작일을 월요일로 바꿉니다. Relay가 오래된 편집을 차단하고 Codex가 다시 읽어 월요일 설정을 유지합니다.](docs/assets/guard-ko.gif)
 
 동작을 설명하기 위해 만든 예시입니다. Codex는 단독 `cat 파일경로`, Claude Code는 전체 `Read`로 최신 버전을 확인합니다.
-
-</details>
 
 기본 훅은 외부 터미널의 쓰기나 다시 읽은 뒤의 잘못된 편집까지 막지 못합니다. [보호 모드 비교](docs/protection.ko.md)에서 셸 격리와 macOS 전용 쓰기 서비스의 차이를 확인하세요.
 

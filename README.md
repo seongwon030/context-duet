@@ -4,7 +4,7 @@
 
 Switch between **Codex** and **Claude Code** without retyping what you decided, what changed, or what still needs testing.
 
-Relay is a local plugin built from a shared skill and three hooks. Both agents work in the same Git worktree. Relay passes short excerpts or a saved handoff between them. It needs no server, extra model, or seCall account.
+Relay is a local plugin built from a shared skill and four hooks. Both agents work in the same Git worktree. Relay passes short excerpts or a saved handoff between them. It needs no server, extra model, or seCall account.
 
 | When you want to… | Use | What the other agent gets |
 | --- | --- | --- |
@@ -25,8 +25,8 @@ Tested on macOS with Git, Python 3.9+ and both CLIs under one local account. The
    python3 install.py preview
    ```
 
-3. Review the [installer](install.py) and [hook code](relay/scripts/autosave.py), then run `python3 install.py install`. It copies the skill into each app’s user profile and registers three hooks.
-4. Reopen both apps. In Codex, open `/hooks` and review the entries pointing to `relay/scripts/autosave.py` for `UserPromptSubmit`, `Stop`, and `PostToolUse`. Trust those entries if the commands match your installation. Check that Claude Code has hooks enabled too.
+3. Review the [installer](install.py) and [hook code](relay/scripts/autosave.py), then run `python3 install.py install`. It copies the skill into each app’s user profile and registers four hooks.
+4. Reopen both apps. In Codex, open `/hooks` and review the entries pointing to `relay/scripts/autosave.py` for `UserPromptSubmit`, `Stop`, `PreToolUse`, and `PostToolUse`. Trust those entries if the commands match your installation. Check that Claude Code has hooks enabled too.
 
 ## Pair new chats automatically
 
@@ -64,6 +64,16 @@ The first chat waits. The second confirms the connection. Now try these prompts 
 3. **Codex** — “Read the updated files and add the missing tests. Keep Claude’s label changes.”
 
 Each agent receives new excerpts at its next ordinary prompt or after a tool finishes, even during an ongoing turn. Relay does not wake an idle agent, replay pre-connection messages, or prevent concurrent edits. Let one agent finish editing a file before the other takes over.
+
+## Same-file warnings
+
+When two Live partners edit the same file in the same worktree and branch, Relay warns about possible overlap. This works with both named and automatic pairs. After upgrading from 3.1, review and approve the new Relay `PreToolUse` entry in Codex `/hooks`.
+
+The second editor gets a warning through the pre-edit hook. The first gets a notice on the next tool callback or at turn end. The host controls when messages appear. Warnings are in Korean. They never block or undo an edit. Even changes to different lines can overlap at the file level. Re-read the file and diff before editing further.
+
+- Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit` and `NotebookEdit`, up to 256 target paths per call. Shell commands, external editors, unpaired chats, subagents and prompts excluded by sensitive-text filters are outside its coverage.
+- An edit intent counts for 90 seconds and a post-edit record for up to 10 minutes. The claim ends when the turn finishes. A cancelled edit can briefly trigger a warning.
+- Conflict metadata uses file identifiers and expiry times. Queued notices may include short relative paths. The detector stores no patch bodies or tool output.
 
 ## Save and recover
 

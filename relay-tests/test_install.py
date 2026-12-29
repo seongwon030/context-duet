@@ -15,7 +15,7 @@ class InstallerTests(unittest.TestCase):
             env = dict(os.environ,HOME=d)
             original = {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo existing"}]}],
                                 "PostToolUse":[{"hooks":[{"type":"command","command":"echo other"}]}],
-                                "UserPromptSubmit": []},"untouched":"keep"}
+                                "PreToolUse": [], "UserPromptSubmit": []},"untouched":"keep"}
             targets = [home/".codex/hooks.json",home/".claude/settings.json"]
             for p in targets:
                 p.parent.mkdir()
@@ -26,8 +26,11 @@ class InstallerTests(unittest.TestCase):
                 for path in targets:
                     data=json.loads(path.read_text())
                     if action=="install":
-                        for event in ("Stop","UserPromptSubmit","PostToolUse"):
+                        for event in ("Stop","UserPromptSubmit","PostToolUse","PreToolUse"):
                             group=data["hooks"][event].pop()
+                            if event == "PreToolUse":
+                                self.assertIn("matcher",group)
+                                self.assertTrue((path.parent/"skills/relay/scripts/conflicts.py").is_file())
                             self.assertIn("autosave.py",group["hooks"][0]["command"])
                         self.assertTrue((path.parent/"skills/relay/scripts/autosave.py").exists())
                         self.assertTrue((path.parent/"skills/relay/scripts/live.py").exists())

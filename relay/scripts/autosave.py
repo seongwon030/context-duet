@@ -18,6 +18,7 @@ if __name__ == "__main__":
 
 import relay
 import live
+import conflicts
 from repo_state import compare, snapshot
 
 TTL = 7 * 86400
@@ -154,11 +155,13 @@ def capture(agent, event):
     sid, cwd = event.get("session_id"), event.get("cwd")
     if (agent not in relay.AGENTS or not sid or not isinstance(sid, str)
             or not cwd or not os.path.isabs(cwd) or event.get("agent_id")
-            or kind not in {"UserPromptSubmit", "Stop", "StopFailure", "Interrupt", "PostToolUse"}):
+            or kind not in {"UserPromptSubmit", "Stop", "StopFailure", "Interrupt", "PreToolUse", "PostToolUse"}):
         return
     prompt = event.get("prompt") or ""
     control = live.parse(prompt) if kind == "UserPromptSubmit" else None
-    if kind == "PostToolUse" and not any((Path.home()/".relay").glob("*/.live")):
+    if kind == "PreToolUse" and event.get("tool_name") not in conflicts.TOOLS:
+        return
+    if kind in ("PreToolUse", "PostToolUse") and not any((Path.home()/".relay").glob("*/.live")):
         return
     root = relay.repository(cwd)
     store = relay.storage(root, create=bool(control))
@@ -179,7 +182,7 @@ def capture(agent, event):
             return
         if not enabled(store):
             return
-        if kind == "PostToolUse":
+        if kind in ("PreToolUse", "PostToolUse"):
             if not turn_id or not relay.checked(store / ".live") or not relay.checked(folder,directory=True):
                 return
             if not relay.checked(path):
@@ -194,7 +197,8 @@ def capture(agent, event):
                     data["checksum"] = relay.checksum(data, "")
                     replace(path, json.dumps(data, ensure_ascii=True))
                 elif links.active() and current["link"] == links.active()["generation"]:
-                    live.output(kind, links.collect())
+                    warning = conflicts.check(links, current, event)
+                    live.output(kind, links.collect() if kind == "PostToolUse" else "", warning)
             return
         relay.checked(folder, directory=True, create=True)
         paths = set(valid_files(folder, prune=True))
@@ -238,6 +242,11 @@ def capture(agent, event):
         replace(path, json.dumps(data, ensure_ascii=True))
         if links:
             live.output(kind, links.collect())
+        elif kind in ("Stop", "StopFailure", "Interrupt") and turns[-1].get("link") and relay.checked(store / ".live"):
+            links = live.Links(store, agent, key, read, replace, root)
+            notice = conflicts.check(links, turns[-1], event)
+            if notice and kind == "Stop":
+                print(json.dumps({"systemMessage": notice}, ensure_ascii=False), flush=True)
 
 
 class Deadline(Exception):

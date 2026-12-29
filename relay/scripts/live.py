@@ -39,10 +39,13 @@ def parse(prompt):
     return "invalid"
 
 
-def output(kind, text):
-    if text:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName":kind, "additionalContext":text}},
-                         ensure_ascii=False), flush=True)
+def output(kind, text, warning=""):
+    if text or warning:
+        context = "\n".join(filter(None, (warning, text)))
+        result = {"hookSpecificOutput": {"hookEventName":kind, "additionalContext":context}}
+        if warning:
+            result["systemMessage"] = warning
+        print(json.dumps(result, ensure_ascii=False), flush=True)
 
 
 def branch_id(root):

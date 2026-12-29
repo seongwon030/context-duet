@@ -12,7 +12,7 @@ class LiveTests(base.unittest.TestCase):
     call = base.RelayTests.call
     send = base.RelayTests.send
 
-    def fire(self, agent, text="", kind="UserPromptSubmit", turn="1", session=None, cwd=None, **extra):
+    def fire(self, agent, text="", kind="UserPromptSubmit", turn="1", session=None, cwd=None, raw=False, **extra):
         agent = "claude-code" if agent == "cl" else "codex"
         data = dict(session_id=session or agent, cwd=str(cwd or self.root), hook_event_name=kind)
         data["prompt_id" if agent=="claude-code" else "turn_id"]=turn
@@ -25,6 +25,8 @@ class LiveTests(base.unittest.TestCase):
                            cwd=self.home,env=self.env,input=json.dumps(data),text=True,
                            capture_output=True,timeout=4)
         self.assertEqual((p.returncode,p.stderr),(0,""))
+        if raw:
+            return json.loads(p.stdout) if p.stdout else {}
         if not p.stdout:
             return ""
         obj=json.loads(p.stdout)

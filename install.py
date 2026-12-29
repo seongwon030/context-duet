@@ -30,6 +30,14 @@ V3 = {
 }
 
 
+V31 = {
+    "SKILL.md": "e2617e6ec354c77b43f2868881b8c407fd2a1debbe77c645cce662abe8740f33",
+    HOOK: "f6daf3626a33d615fbb54f5e284eab687304960876edebc0777293fd70d41c01",
+    "scripts/live.py": "f4055bdf40a2cfc979386ceffd6c5967c1417df682dbade41c56e0cab84da204",
+    "scripts/relay.py": "bdfebf606fc7707a52e7cdc5d2701d7818f2fc5c08e748df414b832a610e7fc9",
+}
+
+
 def current(path):
     if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
         raise ValueError(f"연결된 경로입니다. {path}")
@@ -40,8 +48,10 @@ def register(raw, script, agent, remove):
     config = json.loads(raw)
     hooks = config.setdefault("hooks", {})
     command = shlex.join([sys.executable, "-I", "-S", "-B", str(script), agent])
-    group = {"hooks": [{"type": "command", "command": command, "timeout": 3}]}
-    for event in ("UserPromptSubmit", "Stop", "PostToolUse"):
+    for event in ("UserPromptSubmit", "Stop", "PostToolUse", "PreToolUse"):
+        group = {"hooks": [{"type": "command", "command": command, "timeout": 3}]}
+        if event == "PreToolUse":
+            group["matcher"] = "^apply_patch$" if agent == "codex" else "^(Edit|Write|MultiEdit|NotebookEdit)$"
         if remove and event not in hooks:
             continue
         rows = hooks.setdefault(event, [])
@@ -60,11 +70,11 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/live.py", HOOK, *V1):
+            for rel in ("scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:

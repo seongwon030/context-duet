@@ -29,6 +29,9 @@ class InstallerTests(unittest.TestCase):
                         for event in ("Stop","UserPromptSubmit","PostToolUse","PreToolUse"):
                             group=data["hooks"][event].pop()
                             if event == "PreToolUse":
+                                self.assertEqual(group["matcher"], "^Bash$")
+                                self.assertTrue((path.parent/"skills/relay/scripts/backups.py").is_file())
+                                group=data["hooks"][event].pop()
                                 self.assertIn("matcher",group)
                                 self.assertTrue((path.parent/"skills/relay/scripts/conflicts.py").is_file())
                             self.assertIn("autosave.py",group["hooks"][0]["command"])

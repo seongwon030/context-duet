@@ -12,7 +12,7 @@ import relay
 INTENT = 90
 RECENT = 600
 MAX_FILES = 256
-TOOLS = {"apply_patch", "Edit", "Write", "MultiEdit", "NotebookEdit"}
+TOOLS = {"apply_patch", "Edit", "Write", "MultiEdit", "NotebookEdit", "RelayShell"}
 HEADER = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.M)
 
 
@@ -21,7 +21,9 @@ def targets(event):
     tool, args = event.get("tool_name"), event.get("tool_input")
     if not isinstance(args, dict) or tool not in TOOLS:
         return
-    if tool == "apply_patch":
+    if tool == "RelayShell":
+        yield from args["paths"]
+    elif tool == "apply_patch":
         patch = args.get("command") or args.get("patch") or args.get("input")
         if isinstance(patch, str) and patch.strip().startswith("*** Begin Patch"):
             for match in HEADER.finditer(patch):

@@ -4,7 +4,7 @@
 
 Switch between **Codex** and **Claude Code** without retyping what you decided, what changed, or what still needs testing.
 
-Relay is a local plugin built from a shared skill and four hooks. Both agents work in the same Git worktree. Relay passes short excerpts or a saved handoff between them. It needs no server, extra model, or seCall account.
+Relay is a local plugin built from a shared skill and five hook entries. Both agents work in the same Git worktree. Relay passes short excerpts or a saved handoff between them. It needs no server, extra model, or seCall account.
 
 | When you want to… | Use | What the other agent gets |
 | --- | --- | --- |
@@ -25,8 +25,8 @@ Tested on macOS with Git, Python 3.9+ and both CLIs under one local account. The
    python3 install.py preview
    ```
 
-3. Review the [installer](install.py) and [hook code](relay/scripts/autosave.py), then run `python3 install.py install`. It copies the skill into each app’s user profile and registers four hooks.
-4. Reopen both apps. In Codex, open `/hooks` and review the entries pointing to `relay/scripts/autosave.py` for `UserPromptSubmit`, `Stop`, `PreToolUse`, and `PostToolUse`. Trust those entries if the commands match your installation. Check that Claude Code has hooks enabled too.
+3. Review the [installer](install.py) and [hook code](relay/scripts/autosave.py), then run `python3 install.py install`. It copies the skill into each app’s user profile and registers five hook entries.
+4. Reopen both apps. In Codex, open `/hooks` and review the entries pointing to `relay/scripts/autosave.py` for `UserPromptSubmit`, `Stop`, `PreToolUse`, and `PostToolUse`. There are two `PreToolUse` entries, one for native edits and one for `^Bash$`. Trust those entries if the commands match your installation. Check that Claude Code has hooks enabled too.
 
 ## Pair new chats automatically
 
@@ -77,9 +77,31 @@ After a denial, wait for any ongoing edit to finish. Ask Claude Code to use a fu
 | Only warn about overlap | `$relay live mode warn` | `/relay live mode warn` |
 | Restore protection | `$relay live mode guard` | `/relay live mode guard` |
 
-- Coverage is limited to the same Git worktree and branch. Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. From 3.1, approve Relay’s new `PreToolUse` hook in Codex `/hooks`. From 3.2, the four hook registrations stay unchanged.
-- This is a hook check, not a filesystem lock. Shell writes, external editors, unlinked turns, subagents, sensitive prompts excluded from sharing, missed hooks and oversized events (about 16 MiB) can bypass it. Split patches above 256 targets or 32 MiB of file data. A verified read requires the full text of a file up to 8 MiB. If a file was deleted, stop and confirm before recreating it.
-- Pending edits last up to 90 seconds. Overlap warnings last up to 10 minutes or until turn end. Guard keeps up to 1,024 recent path and inode records per Live connection across turns, with fingerprints and session identifiers. After that limit, read unrecognized existing files before editing. Notices may include short relative paths. Guard does not save file contents or patch bodies.
+- Coverage is limited to the same Git worktree and branch. Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. Upgrading from 3.3 preserves the four existing registrations. Review the new Relay `^Bash$` entry in Codex `/hooks`.
+- This is a hook check, not a filesystem lock. Unrecognized shell writes, external editors, unlinked turns, subagents, sensitive prompts excluded from sharing, missed hooks and oversized events (about 16 MiB) can bypass it. Split patches above 256 targets or 32 MiB of file data. A verified read requires the full text of a file up to 8 MiB. If a file was deleted, stop and confirm before recreating it.
+- Pending edits last up to 90 seconds. Overlap warnings last up to 10 minutes or until turn end. Guard keeps up to 1,024 recent path and inode records per Live connection across turns, with fingerprints and session identifiers. After that limit, read unrecognized existing files before editing. Notices may include short relative paths. Guard metadata contains no file contents or patch bodies. Local file backups are stored separately.
+
+## Shell protection and file backups
+
+Both features run automatically in Live. With both agents connected, guard checks common shell writes before execution. It recognizes literal targets in `>`, `>>`, `tee`, `sed -i`, `cp`, `mv`, `rm`, and file operations such as `git restore -- path` or `git checkout -- path`. Guard may reject a recognized write if a variable, wildcard, directory or earlier `cd` makes the destination uncertain. Use one explicit path per command. In `warn` mode, backups still run.
+
+Relay parses a subset of shell syntax. Scripts, indirect writes, complex commands, branch switches and external terminals can escape detection. After a missed write you can recover a version **only if it was saved earlier**.
+
+| In the same worktree and branch | Codex | Claude Code |
+| --- | --- | --- |
+| List versions | `$relay backup src/Home.tsx` | `/relay backup src/Home.tsx` |
+| Restore a selected version | `$relay restore src/Home.tsx <version>` | `/relay restore src/Home.tsx <version>` |
+
+Choose the full hash from a `backup` row. The `current` row shows the current hash or `missing`. Restoration replaces the entire file and saves its previous contents first. A pending edit, a changed current hash or a damaged backup stops restoration. Existing permission bits are retained. A recreated file is private (0600). For the CLI, run the following with your own path and hashes. Claude Code uses `~/.claude` in place of `~/.codex`.
+
+```sh
+python3 -B ~/.codex/skills/relay/scripts/relay.py backup -- src/Home.tsx
+python3 -B ~/.codex/skills/relay/scripts/relay.py restore --expect CURRENT -- src/Home.tsx VERSION
+```
+
+Relay snapshots eligible files before and after detected edits on Live turns, including the first active auto member. Read-only commands do not create versions. The latest five distinct contents per path are kept under `~/.relay/<worktree>/.backups` (up to 512 versions and 64 MiB per worktree). Backups are unencrypted, owner-only local copies, separate from chat excerpts. Turning off Live stops new snapshots and leaves saved copies in place.
+
+Only regular UTF-8 text files up to 1 MiB qualify. Git-ignored paths, binary data, common secret filenames, detected credentials and hard links are excluded. Filters can miss secrets. Avoid Live for sensitive work. Backups restore contents only. They are not a Git history or a guarantee against concurrent external writes.
 
 ## Save and recover
 

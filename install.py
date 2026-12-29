@@ -48,6 +48,17 @@ V32 = {
 }
 
 
+V33 = {
+    "SKILL.md": "e0f4b023abb2c78e49845ec1217d44da2cf21e3912c92dd26b18add399d99208",
+    "scripts/autosave.py": "5f484618e8ae8d71244f4088adcb2cbd48c080702c84f5663e617d62430b09c5",
+    "scripts/conflicts.py": "f7515d01507d123cf58b518baa00866b7db4b7bd594ce4d5e544963484df94c5",
+    "scripts/guard.py": "0729f82dc3ee70aa2a70c35a60fe32dfd626fd1ff83864e2e8cd72c4464a4d3c",
+    "scripts/live.py": "4718e4260c82b89087107791ddc9fa8dc3d6d2c3f996021b9a2b664a5525d893",
+    "scripts/relay.py": "c21741388cfdbe477d27ccecabdf3317e5ec92e8ed20114bd8f81d3bf33de4fd",
+    "scripts/repo_state.py": "bfb9b3cc1f93fcb86928c8958457686cff0956d0e485fa42d0ae2d5f78d29f06"
+}
+
+
 def current(path):
     if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
         raise ValueError(f"연결된 경로입니다. {path}")
@@ -65,13 +76,17 @@ def register(raw, script, agent, remove):
         if remove and event not in hooks:
             continue
         rows = hooks.setdefault(event, [])
-        if remove:
-            if group in rows:
-                rows.remove(group)
-        elif group not in rows:
-            if any(str(script) in h.get("command","") for row in rows for h in row["hooks"]):
-                raise ValueError(f"기존 Relay 훅을 확인하세요. {event}")
-            rows.append(group)
+        groups = [group]
+        if event == "PreToolUse":
+            groups.append(dict(group, matcher="^Bash$"))
+        if not remove and any(row not in groups and str(script) in hook.get("command", "")
+                              for row in rows for hook in row["hooks"]):
+            raise ValueError(f"기존 Relay 훅을 확인하세요. {event}")
+        for entry in groups:
+            if remove and entry in rows:
+                rows.remove(entry)
+            elif not remove and entry not in rows:
+                rows.append(entry)
     return (json.dumps(config, ensure_ascii=False, indent=2) + ("\n" if raw.endswith(b"\n") else "")).encode()
 
 
@@ -80,11 +95,11 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
+            for rel in ("scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:

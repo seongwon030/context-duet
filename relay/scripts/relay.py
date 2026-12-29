@@ -1,4 +1,4 @@
-"""Relay 3.3 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
+"""Relay 3.4 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
 import argparse
 from datetime import datetime
 import difflib
@@ -198,6 +198,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="cmd", required=True)
     commands.add_parser("list")
+    commands.add_parser("backup").add_argument("path")
+    restore = commands.add_parser("restore")
+    restore.add_argument("path")
+    restore.add_argument("version")
+    restore.add_argument("--expect", required=True)
     auto = commands.add_parser("auto")
     auto.add_argument("mode", choices=("on","off","status"), default="status", nargs="?")
     recovery = commands.add_parser("recover")
@@ -213,6 +218,9 @@ def main():
     root = repository()
     create = args.cmd == "send" or (args.cmd == "auto" and args.mode != "status")
     store = storage(root, create)
+    if args.cmd in ("backup", "restore"):
+        import backups
+        return backups.run(root, store, args)
     if args.cmd in ("recover", "auto"):
         from autosave import configure, recover
         if args.cmd == "auto":

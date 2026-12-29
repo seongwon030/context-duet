@@ -20,6 +20,7 @@ import relay
 import live
 import conflicts
 import guard
+import shell_targets
 from repo_state import compare, snapshot
 
 TTL = 7 * 86400
@@ -160,7 +161,7 @@ def capture(agent, event):
         return
     prompt = event.get("prompt") or ""
     control = live.parse(prompt) if kind == "UserPromptSubmit" else None
-    if kind == "PreToolUse" and event.get("tool_name") not in conflicts.TOOLS:
+    if kind == "PreToolUse" and event.get("tool_name") not in conflicts.TOOLS | {"Bash"}:
         return
     if kind in ("PreToolUse", "PostToolUse") and not any((Path.home()/".relay").glob("*/.live")):
         return
@@ -199,7 +200,19 @@ def capture(agent, event):
                     replace(path, json.dumps(data, ensure_ascii=True))
                 elif links.active() and current["link"] == links.active()["generation"]:
                     try:
+                        if event.get("tool_name") == "Bash":
+                            command = event.get("tool_input", {}).get("command", "")
+                            paths = shell_targets.parse(command, cwd)
+                            if paths:
+                                event = dict(event, tool_name="RelayShell", tool_input={"paths": paths})
+                            elif kind == "PreToolUse":
+                                return
                         reason = guard.check(links, current, event)
+                    except shell_targets.Unresolved:
+                        if kind == "PreToolUse" and guard.enforcing(links):
+                            guard.deny("셸 쓰기 대상을 확정할 수 없습니다. 단일 파일 경로를 명시해 따로 실행하세요.")
+                            return
+                        reason = ""
                     except (Deadline, OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
                         if kind == "PreToolUse" and guard.enforcing(links):
                             guard.deny("파일 상태를 확인할 수 없습니다. 대상과 크기를 확인하세요.")

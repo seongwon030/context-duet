@@ -5,11 +5,13 @@ hashed names, content fingerprints and session/tool identifiers here.
 """
 import hashlib
 import json
+from pathlib import Path
 import re
 import shlex
 import time
 
 import conflicts
+import backups
 import live
 from repo_state import fingerprint
 
@@ -162,6 +164,7 @@ def check(links, turn, event):
     now = time.time()
     budget = [32 * 1024 * 1024]
     updates = {}
+    snapshots = {}
     for i, name in enumerate(conflicts.targets(event)):
         if i >= conflicts.MAX_FILES:
             if enforce:
@@ -171,6 +174,13 @@ def check(links, turn, event):
         if not target:
             continue
         current = _snapshot(links.root, target[2], budget)
+        # The worktree itself can have a system alias (/var → /private/var).
+        # Only accept the literal path underneath that root for backups.
+        original = Path(event["cwd"]) / name
+        relative = Path(target[2]).parts
+        if (".." not in original.parts and original.parts[-len(relative):] == relative
+                and original.parents[len(relative)-1].resolve() == links.root):
+            snapshots[target[2]] = current
         if enforce and room.get("guard_overflow") and current != MISSING and not any(
                 key in files for key in _keys(scope, target)):
             return f"{conflicts.display(target[2])} · 이전 기록이 만료됐습니다. 전체 파일을 Read 또는 cat으로 다시 읽으세요."
@@ -201,7 +211,11 @@ def check(links, turn, event):
                 updates[key] = {k: v for k, v in record.items() if k != "pending"}
     # Publish the batch only once every target passed.
     if updates:
+        if pre:
+            backups.capture(links, snapshots)
         for key, record in updates.items():
             _put(room, key, record)
         links.save()
+        if not pre:
+            backups.capture(links, snapshots)
     return ""

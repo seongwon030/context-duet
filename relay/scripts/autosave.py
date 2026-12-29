@@ -23,6 +23,7 @@ import guard
 import shell_targets
 import script_targets
 import auto_isolate
+import protect
 from repo_state import compare, snapshot
 
 TTL = 7 * 86400
@@ -165,7 +166,8 @@ def capture(agent, event):
     control = live.parse(prompt) if kind == "UserPromptSubmit" else None
     if kind == "PreToolUse" and event.get("tool_name") not in conflicts.TOOLS | {"Bash"}:
         return
-    if kind in ("PreToolUse", "PostToolUse") and not any((Path.home()/".relay").glob("*/.live")):
+    if kind in ("PreToolUse", "PostToolUse") and not any(
+            any((Path.home()/".relay").glob("*/"+marker)) for marker in (".live", protect.MARK)):
         return
     root = relay.repository(cwd)
     store = relay.storage(root, create=bool(control))
@@ -176,6 +178,16 @@ def capture(agent, event):
     path = folder / (key + ".json")
     turn_id = event.get("turn_id") or event.get("prompt_id") or ""
     with hook_lock(store, kind, path, turn_id):
+        if (store / protect.MARK).exists():
+            try:
+                protect.hook(root, store, agent, key, event, turn_id)
+            except Exception:
+                if kind == "PreToolUse":
+                    guard.deny("보호 모드 · 격리 또는 연결 확인 실패. 원본에서 직접 실행하지 마세요.")
+            if kind in ("PreToolUse","PostToolUse"):
+                if kind == "PostToolUse" and (store / ".live").exists():
+                    live.output(kind, live.Links(store, agent, key, read, replace, root).collect())
+                return
         if control:
             if (control in ("other", "auto on") or control.startswith("on ")) and not relay.checked(store / ".auto"):
                 replace(store / ".auto", "on")
@@ -324,6 +336,9 @@ def hook_lock(store, kind, path, turn_id):
     except Exception as exc:
         # Even while the lock is busy, the last atomically saved membership is
         # available. Do not rely on a valid draft to reject a strict edit.
+        if kind == "PreToolUse" and (store / protect.MARK).exists():
+            guard.deny("보호 상태 확인 실패. 다시 시도하세요.")
+            raise
         if kind != "PreToolUse" or not (store / ".live").exists():
             raise
         try:

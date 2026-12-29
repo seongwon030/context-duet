@@ -209,5 +209,16 @@ def run(root, store, args):
             if scope(root) != identity or read_file(root, name) != (before, mode):
                 raise ValueError("복구 중 파일이 변경되었습니다.")
 
-        atomic(root / name, data, mode, validate, create_only=before is None)
+        import protect
+        if relay.checked(store / protect.MARK):
+            import conflicts
+            import guard
+            # Invalidate observations before publishing. If the disk write
+            # fails, a fresh read is safer than leaving a stale permission.
+            room = protect.Links(root, store, "restore", "restore").active()
+            room.setdefault("guard_files", {})
+            for k in guard._keys(identity, conflicts.identify(root, root, name)):
+                guard._put(room, k, {"writer":"restore"})
+            protect.save(store, room, protect.ROOM)
+        protect.apply(root, store, name, data, mode, validate, create_only=before is None)
         print("복구 완료", args.version)

@@ -19,6 +19,7 @@ import conflicts
 import guard
 import isolate
 import live
+import protect
 import relay
 import script_targets
 
@@ -57,6 +58,8 @@ def management(words, payload):
                  and re.fullmatch("missing|[a-f0-9]{64}", args[2]) and re.fullmatch("[a-f0-9]{64}", args[5]))
     elif verb == "isolate":
         valid = len(args) >= 3 and args[1] in ("python3", "python", "node")
+    elif verb == "protect":
+        valid = args == ["protect", "status"]
     elif verb == "send":
         valid = bool(payload)
     else:
@@ -129,9 +132,14 @@ def route(links, turn, event, request):
 
 def context(root, store, agent, key, nonce, argv, claimed=None, cwd=None):
     from autosave import read, replace, enabled
-    if agent not in live.PEER or not re.fullmatch("[a-f0-9]{12}",key) or not enabled(store):
+    if agent not in live.PEER or not re.fullmatch("[a-f0-9]{12}",key):
         raise ValueError("유효하지 않은 실행 요청")
-    links = live.Links(store, agent, key, read, replace, root)
+    if relay.checked(store / protect.MARK):
+        links = protect.Links(root, store, agent, key)
+    elif enabled(store):
+        links = live.Links(store, agent, key, read, replace, root)
+    else:
+        raise ValueError("유효하지 않은 실행 요청")
     room = links.active()
     job = claimed or (room.get("jobs", {}).get(nonce) if room else None)
     draft = links.draft(key, agent)
@@ -194,11 +202,7 @@ def publish(links, turn, job, copy, before, after):
             def validate():
                 if backups.scope(root) != job["scope"] or check_file(root, name, before.get(name)) != (old, mode):
                     raise ValueError("충돌 · 파일 또는 브랜치가 변경됐습니다.")
-            if new is None:
-                validate()
-                (root / name).unlink()
-            else:
-                backups.atomic(root / name, new, mode, validate, create_only=old is None)
+            protect.apply(root, store, name, new, mode, validate, create_only=old is None)
             applied.append(name)
         for name, (_, new, _) in changes.items():
             check_file(root, name, after.get(name))
@@ -221,11 +225,7 @@ def publish(links, turn, job, copy, before, after):
                     data, current_mode = check_file(root, name, after.get(name))
                     if backups.scope(root) != job["scope"] or (data is not None and current_mode != mode):
                         raise ValueError("복원 대상이 변경됐습니다.")
-                if old is None:
-                    validate_rollback()
-                    (root / name).unlink()
-                else:
-                    backups.atomic(root / name, old, mode, validate_rollback, create_only=new is None)
+                protect.apply(root, store, name, old, mode, validate_rollback, create_only=new is None)
             except (OSError, ValueError):
                 failed = True
         if failed:

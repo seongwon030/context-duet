@@ -78,7 +78,7 @@ After a denial, wait for any ongoing edit to finish. Ask Claude Code to use a fu
 | Only warn about overlap | `$relay live mode warn` | `/relay live mode warn` |
 | Restore protection | `$relay live mode guard` | `/relay live mode guard` |
 
-- Coverage is limited to the same Git worktree and branch. Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. Upgrading from 3.4, 3.5 or 3.6 keeps all five registrations. From 3.3, review the new Relay `^Bash$` entry in Codex `/hooks`.
+- Coverage is limited to the same Git worktree and branch. Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. Upgrading from 3.4, 3.5, 3.6 or 3.7 keeps all five registrations. From 3.3, review the new Relay `^Bash$` entry in Codex `/hooks`.
 - This is a hook check, not a filesystem lock. Unrecognized shell writes, external editors, unlinked turns, subagents, sensitive prompts excluded from sharing, missed hooks and oversized events (about 16 MiB) can bypass it. Split patches above 256 targets or 32 MiB of file data. A verified read requires the full text of a file up to 8 MiB. If a file was deleted, stop and confirm before recreating it.
 - Pending edits last up to 90 seconds. Overlap warnings last up to 10 minutes or until turn end. Guard keeps up to 1,024 recent path and inode records per Live connection across turns, with fingerprints and session identifiers. After that limit, read unrecognized existing files before editing. Notices may include short relative paths. Guard metadata contains no file contents or patch bodies. Local file backups are stored separately.
 
@@ -91,6 +91,25 @@ For example, `python3 -m entry` can import a module that overwrites a file. An `
 - Only a small set of standalone reads such as `cat file.txt`, `pwd` and `ls` go directly to system binaries. Relay also recognizes its own checked CLI operations (including backup and restore) and exact one-use runner retries. Redirections, pipelines, project executables and unknown commands run inside the copy via `/bin/sh -c`. The shell's final exit code determines success. Run independent changes separately. Only file contents are published. Permission changes are discarded. Deletions are held if the run also leaves output outside the temporary project.
 - The same macOS isolation, trust, permission and file limits described below apply. Review the actual runner and arguments before approving a one-time execution. There is no direct fallback if isolation fails. Network access is restricted, and the copy excludes Git metadata and ignored dependencies. Git commands, shell-specific syntax and builds may fail. Scripts can still read external files. Use only trusted code.
 - Strict applies to the active Live connection and hooked commands. An existing strict member without a valid linked turn may be blocked. Send an ordinary request without sensitive content. External terminals, other tools, inactive sessions and missing hooks remain outside this protection.
+
+## Optional worktree protection on macOS
+
+Run the following from a **separate terminal** in the Git worktree you want to protect. Protection is off by default. It works without enabling Live or sharing prompts. Save open documents and stop existing writes first. Use the command that matches your project in place of the Python example.
+
+```sh
+relay_cli() { python3 -I -S -B "$HOME/.codex/skills/relay/scripts/relay.py" "$@"; }
+relay_cli protect on
+relay_cli protect status
+relay_cli protect run -- python3 -m entry
+relay_cli backup -- src/Home.tsx
+```
+
+While enabled, ordinary writes, replacements and renames of locked originals fail, including in editors and terminals. Both agents use isolated Bash commands even outside Live. Native edit tools are blocked. The terminal uses `protect run --` followed by an executable and arguments. Each invocation runs in its own disposable copy, with the isolation limits below. The hook and terminal share version checks and backups.
+
+- If another writer changed a file, inspect its current contents before deciding whether to replace it. For the terminal, copy its current hash from `backup` and use `relay_cli protect run --expect src/Home.tsx CURRENT -- python3 -m entry`. Repeat `--expect PATH HASH` for each affected path. The command runs in the copy and the hash is checked before publishing. Use `relay_cli restore --expect CURRENT -- src/Home.tsx VERSION` for an explicit restore. Changes are never merged line by line.
+- Run **`relay_cli protect off`** in that same worktree before moving the project, changing branches, removing hooks, editing ignore rules or deleting Relay state. Protection survives process exit and Live disconnection. If interrupted, check `protect status`, use `protect off` to release recorded locks, and verify the files and backups before resuming. Keep the private lock journal under `~/.relay` intact. It records relative paths and file identities.
+- The macOS user-immutable flag locks the worktree root, tracked and non-ignored regular files and their parent directories. Git metadata, ignored files and unrelated directories are outside the file inventory. Creating files inside locked directories is restricted. Existing locks, links, submodules, other owners, an unsupported filesystem, over 20,000 entries or a Relay store on another volume can prevent activation. Avoid projects with special metadata. Publication replaces file contents and can lose extended attributes or ACLs.
+- This protects against accidental overwrites. Owners can clear user flags. Relay briefly unlocks the target and its parent during publication and recovery. A concurrent external process can race this interval. Scripts run only in the copy, never during that interval. Use trusted code and approve only the specific rewritten command if macOS disallows nested isolation.
 
 ## Shell protection and file backups
 

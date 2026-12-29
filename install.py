@@ -103,6 +103,22 @@ V36 = {
 }
 
 
+V37 = {
+    "SKILL.md": "4cc5072b421f4838f930637bad0cabab7889bf7685a5552045079b4af97f15e2",
+    "scripts/auto_isolate.py": "aa4a6f9b114088c9eb1da5ea542a022a6b3e25675cc171ac7ca8ea0f27bc2877",
+    "scripts/autosave.py": "a861907431496cd3e10349a58c24ddb81e51bac5e6ae50e8b7ff642e449a4809",
+    "scripts/backups.py": "bc7f24dc34ab92c931565c2771ca5778c94f5f3b8f6c78c525713f99f043ab1b",
+    "scripts/conflicts.py": "eeb7d7115e17bc4780b3d0267c646b7778d59a1780626c1b417396ec1ce04566",
+    "scripts/guard.py": "59e09b651e400f2c7b59897088d38b13d18865ea89f51845f40015d933eaed20",
+    "scripts/isolate.py": "723e6ec2fc46a1e1ed07f214d7e69cb53fbad8d88d7382eaa0419514f2c3b3f3",
+    "scripts/live.py": "2a2261360c1ed168a02924a29119b0acd1490eecf7b52fd1d449dac70099379c",
+    "scripts/relay.py": "bcf3a5b0f70bceac752c808d5cf274c43aaf578327c9a1e1951b4a94eb4ea4e2",
+    "scripts/repo_state.py": "bfb9b3cc1f93fcb86928c8958457686cff0956d0e485fa42d0ae2d5f78d29f06",
+    "scripts/script_targets.py": "64ef334a79e171eca972884d1e78a56ab6f482330172dab05f8c0426132572b2",
+    "scripts/shell_targets.py": "19ae6c6b14dadd3b1bd7507557d62e4e042f4a9e7e5491a334bd2654b20e7b2d"
+}
+
+
 def current(path):
     if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
         raise ValueError(f"연결된 경로입니다. {path}")
@@ -139,11 +155,11 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/auto_isolate.py", "scripts/script_targets.py", "scripts/isolate.py", "scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
+            for rel in ("scripts/protect.py", "scripts/auto_isolate.py", "scripts/script_targets.py", "scripts/isolate.py", "scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:

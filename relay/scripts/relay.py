@@ -1,4 +1,4 @@
-"""ContextDuet 4.1 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
+"""ContextDuet 4.2 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
 import argparse
 from datetime import datetime
 import difflib
@@ -102,8 +102,9 @@ def read(folder, version):
         raise ValueError(f"인계 기록이 손상됐거나 버전이 다릅니다. {path}") from None
 
 
-def draft():
-    raw = sys.stdin.read(24001)
+def draft(raw=None):
+    if raw is None:
+        raw = sys.stdin.read(24001)
     if len(raw) > 24000:
         raise ValueError("인계문을 24,000자 이내로 줄이세요.")
     data = json.loads(raw)
@@ -156,8 +157,8 @@ def publish(folder, base, record):
             conflict(folder, base, latest(folder))
 
 
-def send(args, root, store):
-    goal, body = draft()
+def send(args, root, store, raw=None):
+    goal, body = draft(raw)
     name = args.name or "task-" + secrets.token_hex(4)
     folder = store / name
     checked(folder, directory=True, create=True)
@@ -278,6 +279,10 @@ def main():
         if args.cmd == "auto":
             return configure(store, args.mode)
         return recover(root, store, args.key, args.list)
+    return manual(args, root, store)
+
+
+def manual(args, root, store, raw=None):
     if getattr(args, "name", None):
         args.name = unicodedata.normalize("NFC", args.name)
         if not NAME.fullmatch(args.name):
@@ -285,7 +290,7 @@ def main():
     elif getattr(args, "name", None) == "":
         raise ValueError("작업 이름이 비었습니다.")
     if args.cmd == "send":
-        return send(args, root, store)
+        return send(args, root, store, raw)
     if args.cmd == "resume" and args.name:
         return resume(root, store, args.name)
     rows = catalog(store)
@@ -305,6 +310,6 @@ if __name__ == "__main__":
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"ContextDuet · {exc}", file=sys.stderr)
         if isinstance(exc, PermissionError) and sys.argv[1:2] == ["send"] and "codex" in sys.argv:
-            print("인계 폴더 쓰기가 차단됐다면 프로젝트에서 npx context-duet@4.1.0 codex 로 "
+            print("인계 폴더 쓰기가 차단됐다면 프로젝트에서 npx context-duet@4.2.0 codex 로 "
                   "새로 실행한 뒤 다시 저장하세요. 기존 대화는 자동 복구되지 않습니다.", file=sys.stderr)
         sys.exit(1)

@@ -31,13 +31,13 @@
 **1. 터미널에서 설치 내용을 확인하세요.** 두 앱에 먼저 로그인하세요. 미리보기는 설정을 쓰지 않습니다. 설치할 때 `~/.codex/hooks.json`과 `~/.claude/settings.json`이 없으면 자동으로 만들고, 기존 설정은 유지합니다.
 
 ```sh
-npx context-duet@4.1.0 preview
+npx context-duet@4.2.0 preview
 ```
 
 **2. [설치 프로그램](install.py)과 [훅 코드](relay/scripts/autosave.py)를 확인한 뒤 설치하세요.**
 
 ```sh
-npx context-duet@4.1.0 install
+npx context-duet@4.2.0 install
 ```
 
 <details>
@@ -53,9 +53,11 @@ python3 install.py preview
 
 </details>
 
-**3. 설치 화면에서 Codex 훅을 한 번에 검토하세요.** 아래 5개와 설치 경로가 맞으면 `y`를 입력하세요. 이 훅은 Codex 샌드박스 밖에서 실행됩니다. 기본값은 거절이며 다른 훅의 승인 상태는 유지됩니다. 두 앱을 다시 여세요.
+**3. 설치 화면에서 Codex 훅을 한 번에 검토하세요.** 아래 5개와 설치 경로가 맞으면 `y`를 입력하세요. 이 훅은 Codex 샌드박스 밖에서 실행됩니다. 기본값은 거절이며 다른 훅의 승인 상태는 유지됩니다.
 
-나중에 승인하려면 `npx context-duet@4.1.0 trust`를 실행하세요. 설치 상태는 `npx context-duet@4.1.0 doctor`로 확인할 수 있습니다. 자동 확인을 지원하지 않는 Codex에서는 `/hooks`를 열고 이 설치본의 `relay/scripts/autosave.py` 항목만 승인하세요.
+**4. Codex 앱에서 인계하려면** 두 번째 질문에서 `y`를 입력하세요. 로컬 `contextduet` MCP가 한 번 등록됩니다. 설치를 마치고 같은 Git 작업 폴더에서 두 앱의 새 대화를 여세요. 건너뛰었다면 `npx context-duet@4.2.0 mcp-install`로 등록할 수 있습니다.
+
+나중에 승인하려면 `npx context-duet@4.2.0 trust`를 실행하세요. 설치 상태는 `npx context-duet@4.2.0 doctor`로 확인할 수 있습니다. 자동 확인을 지원하지 않는 Codex에서는 `/hooks`를 열고 이 설치본의 `relay/scripts/autosave.py` 항목만 승인하세요.
 
 <details>
 <summary>승인할 훅 5개 확인하기</summary>
@@ -97,7 +99,7 @@ $relay live auto on
 
 ## 자주 쓰는 명령
 
-**Codex에서 수동으로 인계할 때**는 프로젝트 터미널에서 `npx context-duet@4.1.0 codex`로 시작하세요. 해당 작업 폴더의 기록 디렉터리만 이번 세션의 쓰기 범위에 추가합니다. Live와 자동 저장에는 일반 `codex`로 충분합니다.
+**수동 인계** · MCP 등록 후 평소처럼 Codex 앱을 열고 `$relay send weekly`를 입력하세요. Claude Code에서 `/relay resume weekly`로 이어받고 `/relay send weekly`로 돌려주세요. Codex 앱에서 `$relay resume weekly`로 최신 판을 읽습니다.
 
 채팅창에 한 줄씩 입력하세요. Codex에서는 `$relay`, Claude Code에서는 `/relay` 뒤에 아래 명령을 붙입니다. 예를 들어 Codex에서 `$relay send weekly`로 저장하고 Claude Code에서 `/relay resume weekly`로 이어받을 수 있습니다.
 

@@ -179,6 +179,7 @@ RELAY_40 = {
 }
 
 
+V410 = {'scripts/relay.py': '601feeb0fed8ef55a92361410d1423c1e00abf94d4ea82eed793c98c782ecb7d', 'SKILL.md': '73464408a88b24b1065c96cf3acab3194a13389dfd9ea69e56bee5234b75f83f'}
 V401 = {
     "SKILL.md": "dae901fa07c022ad1b3c4a6a91281e8d20445456e850f154a60081104f269d8c",
     "scripts/relay.py": "f7c88795668b9bbbce6800e35223319a27a6fda6abad5ae716c3f40034b52e6e"
@@ -238,11 +239,11 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/safety.py", "scripts/snapshots.py", "scripts/transaction.py", "scripts/writer_service.py", "scripts/writer.py", "scripts/protect.py", "scripts/auto_isolate.py", "scripts/script_targets.py", "scripts/isolate.py", "scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
+            for rel in ("scripts/duet_mcp.py", "scripts/safety.py", "scripts/snapshots.py", "scripts/transaction.py", "scripts/writer_service.py", "scripts/writer.py", "scripts/protect.py", "scripts/auto_isolate.py", "scripts/script_targets.py", "scripts/isolate.py", "scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -299,7 +300,7 @@ def apply(action):
 def main():
     import onboarding
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("install", "remove-hooks", "preview", "doctor", "trust", "codex"))
+    parser.add_argument("action", choices=("install", "remove-hooks", "preview", "doctor", "trust", "codex", "mcp-install", "mcp-remove"))
     parser.add_argument("args", nargs=argparse.REMAINDER, help="Arguments for codex")
     opts = parser.parse_args()
     if opts.action == "codex":
@@ -312,20 +313,36 @@ def main():
             raise ValueError(f"Custom {key} is not supported. Expected ~/{default}.")
     if opts.action in ("preview", "install", "remove-hooks"):
         apply(opts.action)
-    if opts.action in ("install", "doctor", "trust"):
+    if opts.action in ("install", "doctor", "trust", "mcp-install", "mcp-remove"):
         home = Path.home().resolve()/".codex"
         def verify():
             if any(changes(False)):
                 raise ValueError("Missing or changed installation. Run preview and install first.")
             current(home/"config.toml")
-        try:
-            onboarding.review(opts.action, verify, home/"hooks.json",
-                              hook_command(home/"skills"/"relay"/HOOK, "codex"))
-        except (ValueError, RuntimeError, OSError, EOFError, KeyError, TypeError) as exc:
-            print(f"ContextDuet · {exc}", file=sys.stderr)
-            if isinstance(exc, onboarding.Unsupported):
-                print(onboarding.MANUAL, file=sys.stderr)
-            return 0 if opts.action == "install" else 1
+        script = home/"skills"/"relay"/"scripts"/"duet_mcp.py"
+        errors = (ValueError, RuntimeError, OSError, EOFError, KeyError, TypeError)
+        failed = False
+        if opts.action in ("install", "doctor", "trust"):
+            try:
+                onboarding.review(opts.action, verify, home/"hooks.json",
+                                  hook_command(home/"skills"/"relay"/HOOK, "codex"))
+            except errors as exc:
+                failed = True
+                print(f"ContextDuet · {exc}", file=sys.stderr)
+                if isinstance(exc, onboarding.Unsupported):
+                    print(onboarding.MANUAL, file=sys.stderr)
+        if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
+            print("Optional desktop handoffs: npx context-duet@4.2.0 mcp-install")
+        elif opts.action != "trust":
+            try:
+                current(home/"config.toml")
+                if opts.action != "mcp-remove":
+                    verify()
+                onboarding.manage_mcp(opts.action, script, verify)
+            except errors as exc:
+                failed = True
+                print(f"ContextDuet MCP · {exc}", file=sys.stderr)
+        return int(failed and opts.action != "install")
 
 
 if __name__ == "__main__":

@@ -112,10 +112,10 @@ def confirm(pending, check, ask):
 def review(action, verify, cfg, command):
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     if action == "install" and not interactive:
-        print("Installed. Run npx context-duet@4.1.0 trust in a terminal.")
+        print("Installed. Run npx context-duet@4.2.0 trust in a terminal.")
         return
     if action == "trust" and not interactive:
-        raise ValueError("Interactive terminal required. Run npx context-duet@4.1.0 trust.")
+        raise ValueError("Interactive terminal required. Run npx context-duet@4.2.0 trust.")
 
     def inspect(display=False):
         verify()
@@ -153,3 +153,50 @@ def launch(args):
     print("ContextDuet · Codex session write access ·", shlex.quote(str(store)),
           file=sys.stderr, flush=True)
     os.execv(exe, [exe, "--add-dir", str(store), *args])
+
+
+def manage_mcp(action, script, verify):
+    """Change one version-checked user key, leaving other server definitions intact."""
+    target = {"command": sys.executable, "args": ["-I", "-S", "-B", str(script)]}
+    cfg = str(Path.home().resolve()/".codex"/"config.toml")
+
+    def status():
+        data = rpc("config/read", {"includeLayers": True})
+        users = [row for row in data["layers"] if row["name"]["type"] == "user"
+                 and row["name"].get("file") == cfg]
+        if len(users) != 1 or not users[0].get("version"):
+            raise ValueError("Cannot identify the Codex user configuration")
+        version = users[0]["version"]
+        entry = users[0]["config"].get("mcp_servers", {}).get("contextduet")
+        effective = data["config"].get("mcp_servers", {}).get("contextduet")
+        if entry is None and effective is None:
+            return "absent", version
+        if (not isinstance(entry, dict) or not isinstance(effective, dict)
+                or any(entry.get(k) != v or effective.get(k) != v for k, v in target.items())
+                or any(effective.get(k) for k in ("cwd", "env", "env_vars"))
+                or set(entry) - {"command", "args", "enabled"}):
+            raise ValueError("Different contextduet MCP entry found. Left unchanged.")
+        return ("registered" if effective.get("enabled", True) else "disabled"), version
+
+    state, version = status()
+    if action == "install" and state == "absent":
+        print("Optional Codex desktop MCP · local send/resume/list ·", script)
+        if input("Register outside the sandbox? MCP 등록 [y/N] ").strip().lower() in ("y", "yes"):
+            action = "mcp-install"
+            state, version = status()
+    adding = action == "mcp-install" and state == "absent"
+    removing = action == "mcp-remove" and state != "absent"
+    if adding:
+        verify()
+    if adding or removing:
+        rpc("config/batchWrite", {"expectedVersion": version, "edits": [
+            {"keyPath": "mcp_servers.contextduet", "mergeStrategy": "replace",
+             "value": target if adding else None}]})
+        state, _ = status()
+        if state != ("registered" if adding else "absent"):
+            raise ValueError("MCP configuration change was not confirmed")
+    print("Codex MCP · contextduet ·", state)
+    if state == "absent" and action != "mcp-remove":
+        print("Optional desktop handoffs: npx context-duet@4.2.0 mcp-install")
+    if state == "disabled" and action == "mcp-install":
+        raise ValueError("Enable the existing contextduet entry in Codex settings.")

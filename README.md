@@ -31,13 +31,13 @@ You'll need Git, Python 3.9+, and the Codex and Claude Code CLIs under the same 
 **1. Preview the changes in a terminal.** Sign in to both apps first. Preview leaves your settings untouched. Install creates missing `~/.codex/hooks.json` and `~/.claude/settings.json` files and keeps existing settings.
 
 ```sh
-npx context-duet@4.1.0 preview
+npx context-duet@4.2.0 preview
 ```
 
 **2. Review the [installer](install.py) and [hook code](relay/scripts/autosave.py), then install.**
 
 ```sh
-npx context-duet@4.1.0 install
+npx context-duet@4.2.0 install
 ```
 
 <details>
@@ -53,9 +53,11 @@ Review the files, then run `python3 install.py install` in the same directory.
 
 </details>
 
-**3. Review the Codex hooks together.** Check the installation path and the five entries below. Enter `y` to approve them. These hooks run outside the Codex sandbox. The default is no. Other hooks keep their existing trust settings. Reopen both apps.
+**3. Review the Codex hooks together.** Check the installation path and the five entries below. Enter `y` to approve them. These hooks run outside the Codex sandbox. The default is no. Other hooks keep their existing trust settings.
 
-To approve later, run `npx context-duet@4.1.0 trust`. Check the installation with `npx context-duet@4.1.0 doctor`. If your Codex version cannot check the hooks automatically, open `/hooks` and review only the five entries for this installation’s `relay/scripts/autosave.py`.
+**4. For desktop handoffs**, enter `y` at the second prompt to register the local `contextduet` MCP server once. Open fresh chats in both apps in the same Git worktree. If you skipped this step, run `npx context-duet@4.2.0 mcp-install`.
+
+To approve later, run `npx context-duet@4.2.0 trust`. Check the installation with `npx context-duet@4.2.0 doctor`. If your Codex version cannot check the hooks automatically, open `/hooks` and review only the five entries for this installation’s `relay/scripts/autosave.py`.
 
 <details>
 <summary>Which five hooks should I see?</summary>
@@ -97,7 +99,7 @@ Each branch pairs one chat per app. If the previous chat is still working, Conte
 
 ## Common commands
 
-**To save a manual handoff in Codex**, start it from the project directory with `npx context-duet@4.1.0 codex`. This adds write access to this worktree’s records directory for that session only. For Live and autosave, start Codex as usual.
+**Manual handoff** · After MCP setup, open Codex normally and type `$relay send weekly`. In Claude Code, use `/relay resume weekly` and then `/relay send weekly`. Back in the Codex app, type `$relay resume weekly` to read the new revision.
 
 Enter one line at a time in chat. Start with `$relay` in Codex or `/relay` in Claude Code and add the command below. For example, save with `$relay send weekly` in Codex, then open it with `/relay resume weekly` in Claude Code.
 

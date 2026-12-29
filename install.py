@@ -22,6 +22,12 @@ V2 = {
     "scripts/relay.py": "ec1cae06df569abdc1204f1fa51563cb42aefc1d4ca384dddef97037ba236f4e",
     "scripts/repo_state.py": "bfb9b3cc1f93fcb86928c8958457686cff0956d0e485fa42d0ae2d5f78d29f06",
 }
+V3 = {
+    "SKILL.md": "021c2207ff3edab747f36cd9c7cd1b07ab90f324f1cbc1b23f91fdea9629a1e0",
+    HOOK: "826dd4e697eadfb5c6c7d625b794585875418396edb467e6a1fede6c7e39384e",
+    "scripts/live.py": "82bb628f607fdf06930c2a8e612790a74a50abe7f5e984d57bd43b0ed986875e",
+    "scripts/relay.py": "3cc65a4ca74bd723bb85f5714a6998a536f48fda9b46a94443c628d33cc13ac6",
+}
 
 
 def current(path):
@@ -58,7 +64,8 @@ def changes(remove):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in (V1.get(rel), V2.get(rel)):
+                known = (V1.get(rel), V2.get(rel), V3.get(rel))
+                if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
                     yield path, existing, new

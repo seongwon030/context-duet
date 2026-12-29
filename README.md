@@ -28,7 +28,26 @@ Tested on macOS with Git, Python 3.9+ and both CLIs under one local account. The
 3. Review the [installer](install.py) and [hook code](relay/scripts/autosave.py), then run `python3 install.py install`. It copies the skill into each app’s user profile and registers three hooks.
 4. Reopen both apps. In Codex, open `/hooks` and review the entries pointing to `relay/scripts/autosave.py` for `UserPromptSubmit`, `Stop`, and `PostToolUse`. Trust those entries if the commands match your installation. Check that Claude Code has hooks enabled too.
 
-## Try a round trip
+## Pair new chats automatically
+
+Open the project and enable this **once in either chat**. It is off by default. Enter each command on its own line in the chat.
+
+| Action | Codex | Claude Code |
+| --- | --- | --- |
+| Enable project pairing | `$relay live auto on` | `/relay live auto on` |
+| Check status | `$relay live auto status` | `/relay live auto status` |
+| Disable across this worktree | `$relay live auto off` | `/relay live auto off` |
+
+For example, enable it in Codex and say “We decided the weekly chart starts on Monday.” Open a fresh Claude Code chat in **the same worktree and branch** and ask “Write a test for the start day we chose.” A new Codex chat can likewise pick up Claude’s recent work on its first ordinary prompt.
+
+- The setting applies to all branches in this worktree. Each branch pairs one chat per app. Detached or unknown branches pause automatic sharing. Earlier messages from before opt-in stay out.
+- If the previous chat in that app is still working, the new prompt is not shared. Retry with another prompt after it finishes. To rejoin a replaced chat, use `live auto on` there. If a missing completion event keeps blocking a switch, turning project pairing off and back on resets automatic pairs on all branches.
+- Pairs expire after 24 hours of inactivity. The setting persists and new prompts start a fresh pair. `live off` excludes the current pair from auto pairing. `live auto off` leaves autosave and manual pairs intact.
+- A new chat about a different task on the same branch can still receive excerpts from the other app. For separate tasks, use a separate worktree or explicitly pair the two chats before sending ordinary prompts.
+
+## Pair two specific chats
+
+Named pairing works independently, takes precedence and does not carry over to a new chat. To replace a named chat, disconnect and pair again or use a new name.
 
 Open **the same project folder** in both apps. A second clone or another Git worktree has its own Relay state. Enter each command on its own line **in the chat**.
 
@@ -45,12 +64,6 @@ The first chat waits. The second confirms the connection. Now try these prompts 
 3. **Codex** — “Read the updated files and add the missing tests. Keep Claude’s label changes.”
 
 Each agent receives new excerpts at its next ordinary prompt or after a tool finishes, even during an ongoing turn. Relay does not wake an idle agent, replay pre-connection messages, or prevent concurrent edits. Let one agent finish editing a file before the other takes over.
-
-### What happens when I open a new chat?
-
-Live pairs **one Codex chat and one Claude Code chat** by name. A new chat does not inherit the connection. Run `live off` in either original chat, then pair both active chats again. If neither original chat is available, use a fresh name. A pair expires after 24 hours without a join or delivery.
-
-If you only need the previous context, skip pairing. Use `recover --list` to find the last session, or `resume` for a saved handoff.
 
 ## Save and recover
 
@@ -70,7 +83,7 @@ If you only need the previous context, skip pairing. Use `recover --list` to fin
 
 ## Privacy and limits
 
-- Relay stores data under `~/.relay/`, outside the project, with owner-only permissions and no additional encryption. Autosave can start when you first use Relay in a worktree. It covers ordinary turns in that worktree, including unpaired sessions. **Live sharing requires both chats to opt in.**
+- Relay stores data under `~/.relay/`, outside the project, with owner-only permissions and no additional encryption. Autosave can start when you first use Relay in a worktree. It covers ordinary turns in that worktree, including unpaired sessions. **Enabling project pairing opts future chats into sharing.**
 - Autosave retains the latest three turns per session, up to 600 characters per request and 1,000 per reply, plus Git state. Inactive checkpoints drop out of the list after seven days and are pruned on a later save. Named handoffs persist separately.
 - Live shares up to 400 characters per request and 600 per reply from those recent turns. **Excerpts become part of the receiving AI service’s input.** Tool output is not forwarded directly, but replies can quote it. Sensitive-text filters can miss secrets.
 - `live off` ends the pair. `auto off` also stops checkpointing and disconnects all pairs in this worktree. Neither erases saved data or messages already received.

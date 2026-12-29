@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -169,10 +170,10 @@ def capture(agent, event):
     turn_id = event.get("turn_id") or event.get("prompt_id") or ""
     with locked(store):
         if control:
-            if (control == "other" or control.startswith("on ")) and not relay.checked(store / ".auto"):
+            if (control in ("other", "auto on") or control.startswith("on ")) and not relay.checked(store / ".auto"):
                 replace(store / ".auto", "on")
             if control != "other":
-                links = live.Links(store,agent,key,read,replace)
+                links = live.Links(store, agent, key, read, replace, root)
                 result = links.command(control, enabled(store))
                 live.output(kind, "Relay Live 상태 · " + result)
             return
@@ -183,10 +184,16 @@ def capture(agent, event):
                 return
             if not relay.checked(path):
                 return
-            current = read(path)["turns"][-1]
+            data = read(path)
+            current = data["turns"][-1]
             if current["id"] == turn_id and current["status"] == "미완료" and current.get("link"):
-                links = live.Links(store,agent,key,read,replace)
-                if links.active() and current["link"] == links.active()["generation"]:
+                links = live.Links(store, agent, key, read, replace, root)
+                if current.get("branch_id") and current["branch_id"] != links.branch:
+                    # Switching back before Stop must not re-enable this turn.
+                    current.pop("link")
+                    data["checksum"] = relay.checksum(data, "")
+                    replace(path, json.dumps(data, ensure_ascii=True))
+                elif links.active() and current["link"] == links.active()["generation"]:
                     live.output(kind, links.collect())
             return
         relay.checked(folder, directory=True, create=True)
@@ -197,11 +204,16 @@ def capture(agent, event):
             if not prompt or (turn_id and turns and turns[-1]["id"] == turn_id):
                 return
             turns.append(dict(id=turn_id, request=excerpt(prompt, 600), status="미완료"))
-            if turns[-1]["request"] != REDACTED and relay.checked(store / ".live"):
+            if relay.checked(store / ".live"):
                 try:
-                    links = live.Links(store,agent,key,read,replace)
-                    links.tag(turns[-1])
-                except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                    links = live.Links(store, agent, key, read, replace, root)
+                    if turns[-1]["request"] == REDACTED:
+                        if links.branch:
+                            turns[-1]["branch_id"] = links.branch
+                        links = None
+                    else:
+                        links.tag(turns[-1])
+                except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, AttributeError):
                     links = None
         else:
             if not turns or turns[-1]["status"] != "미완료":
@@ -209,6 +221,8 @@ def capture(agent, event):
             turn = turns[-1]
             if not turn_id or turn["id"] != turn_id:
                 return
+            if turn.get("branch_id") and live.branch_id(root) != turn["branch_id"]:
+                turn.pop("link", None)
             if kind == "Stop":
                 reply = REDACTED if turn["request"] == REDACTED else excerpt(event.get("last_assistant_message"), 1000)
                 turn.update(status="응답 완료", reply=reply)

@@ -111,6 +111,24 @@ While enabled, ordinary writes, replacements and renames of locked originals fai
 - The macOS user-immutable flag locks the worktree root, tracked and non-ignored regular files and their parent directories. Git metadata, ignored files and unrelated directories are outside the file inventory. Creating files inside locked directories is restricted. Existing locks, links, submodules, other owners, an unsupported filesystem, over 20,000 entries or a Relay store on another volume can prevent activation. Avoid projects with special metadata. Publication replaces file contents and can lose extended attributes or ACLs.
 - This protects against accidental overwrites. Owners can clear user flags. Relay briefly unlocks the target and its parent during publication and recovery. A concurrent external process can race this interval. Scripts run only in the copy, never during that interval. Use trusted code and approve only the specific rewritten command if macOS disallows nested isolation.
 
+### Optional dedicated writer on macOS
+
+Use this **instead of** `protect on` when another process might write during publication or restore. Start in a separate terminal at the repository root using the `relay_cli` function above. Save your work, close writers and stop existing protection first.
+
+```sh
+relay_cli service start
+relay_cli service status
+relay_cli protect run -- python3 -m entry
+relay_cli backup -- src/Home.tsx
+# When finished
+relay_cli service stop
+```
+
+- Use a standalone checkout under a private parent directory you own (mode 0700). The checkout must have its own user-owned `.git` directory. Install Relay outside it. macOS must allow the system helper to access that location. Check the path in the administrator prompt. No system account or permanent startup item is installed.
+- Startup replaces protected files with fresh inodes and temporarily transfers ownership of them and their directories. It needs the system Python, up to 128 MiB of source files and no extended ACLs, links, special flags or reserved tool directories in the inventory. Keep the parent private throughout. Git metadata, ignored files, the parent itself and privileged or deliberately uncooperative clients are outside this protection. Do not move the checkout, change branches, stage the temporary `.relay-writer` journal or delete Relay state. Ordinary Git may report different ownership until you stop.
+- A privileged supervisor handles ownership and waits for a worker confined to the checkout under a separate temporary UID. The worker receives versioned file requests on a local Unix socket. It checks each file again and atomically replaces it without letting ordinary processes write during the swap. The isolation, backup, `--expect` and `restore` commands above still apply. In a restricted Codex session, local socket access may require individual approval for the exact Relay restore command. Never run the original script with elevated permissions.
+- Each replacement is atomic. A batch can be interrupted partway through. After an interruption, check current hashes and backups. If normal shutdown fails, run `relay_cli service recover` at the same root to return ownership, then check `service status`. Recovery may ask for administrator authentication. It does not rewind file contents. Use `restore` for that. Original paths regain their recorded modes and new files default to 0600.
+
 ## Shell protection and file backups
 
 Both features run automatically in Live. With both agents connected, guard checks common shell writes before execution. It recognizes literal targets in `>`, `>>`, `tee`, `sed -i`, `cp`, `mv`, `rm`, and file operations such as `git restore -- path` or `git checkout -- path`. Guard may reject a recognized write if a variable, wildcard, directory or earlier `cd` makes the destination uncertain. Use one explicit path per command. In `warn` mode, backups still run.

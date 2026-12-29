@@ -223,7 +223,8 @@ def publish(links, turn, job, copy, before, after):
             try:
                 def validate_rollback():
                     data, current_mode = check_file(root, name, after.get(name))
-                    if backups.scope(root) != job["scope"] or (data is not None and current_mode != mode):
+                    if (backups.scope(root) != job["scope"] or
+                            (old is not None and data is not None and current_mode != mode)):
                         raise ValueError("복원 대상이 변경됐습니다.")
                 protect.apply(root, store, name, old, mode, validate_rollback, create_only=new is None)
             except (OSError, ValueError):

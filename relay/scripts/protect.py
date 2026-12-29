@@ -70,13 +70,15 @@ def flag(root, name, expected, enable):
         os.close(fd)
 
 
-def inventory(root, checking=False, known=()):
+def inventory(root, checking=False, known=(), service_uid=None):
     # A directory remains locked even after its last child was deleted.
     names = {".", *known}
     for raw in git(root, "ls-files", "-co", "--exclude-standard", "-z").split(b"\0"):
         if not raw:
             continue
         p = Path(os.fsdecode(raw))
+        if service_uid is not None and str(p) == ".relay-writer":
+            continue
         path = member(root, p)
         if not path.exists():
             continue
@@ -89,7 +91,7 @@ def inventory(root, checking=False, known=()):
     rows = {}
     for name in sorted(names):
         info = member(root, name).lstat()
-        if (info.st_uid != os.getuid() or bool(info.st_flags & LOCK) != checking
+        if (info.st_uid != (service_uid or os.getuid()) or bool(info.st_flags & LOCK) != checking
                 or not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode) and info.st_nlink == 1)):
             raise ValueError("기존 잠금, 소유자, 링크 또는 파일 형식을 확인하세요.")
         rows[name] = identity(info)
@@ -150,6 +152,11 @@ def activate(root, store):
 
 def active(root, store):
     data = load(store)
+    if data and data.get("service"):
+        import writer
+        if data["phase"] != "active" or not writer.trusted(root) or data["scope"] != backups.scope(root):
+            raise ValueError("전용 서비스 상태 오류 · service status 및 service recover를 확인하세요.")
+        return data
     if (not data or data["phase"] != "active" or data["scope"] != backups.scope(root)
             or data.get("pending") or identity(root.stat()) != data["locks"]["."]
             or not root.stat().st_flags & LOCK):
@@ -168,6 +175,9 @@ def apply(root, store, name, content, mode, validate, create_only=False):
             backups.atomic(path, content, mode, validate, create_only)
         return
     data = active(root, store)
+    if data.get("service"):
+        import writer
+        return writer.publish(root, store, data, name, content, validate, create_only)
     locks = data["locks"]
     parent = str(Path(name).parent)
     old = locks.get(name)
@@ -320,6 +330,13 @@ def run(root, store, args):
         raise ValueError("먼저 protect on을 실행하세요.")
     with locked(store):
         data = load(store)
+        if data and data.get("service") and args.action != "run":
+            if args.action != "status":
+                raise ValueError("전용 서비스는 service stop으로 해제하세요.")
+            import writer
+            writer.rpc(store, active(root, store), "status")
+            print("Relay protect ON · service")
+            return
         if args.action == "off":
             if data:
                 release(root, store, data)

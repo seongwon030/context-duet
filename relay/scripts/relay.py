@@ -1,4 +1,4 @@
-"""Relay 3.8 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
+"""Relay 3.9 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
 import argparse
 from datetime import datetime
 import difflib
@@ -35,7 +35,10 @@ SENSITIVE = re.compile(
 
 
 def repository(cwd=None):
-    p = subprocess.run(["git", "--no-optional-locks", "rev-parse", "--show-toplevel"],
+    from repo_state import git_command
+    here = Path(cwd or ".").resolve()
+    root = next((p for p in (here, *here.parents) if (p / ".git").exists()), here)
+    p = subprocess.run([*git_command(root), "rev-parse", "--show-toplevel"],
                        cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
     if p.returncode:
         raise ValueError("대상 Git 작업 폴더를 열고 그 안에서 다시 실행하세요.")
@@ -201,6 +204,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="cmd", required=True)
     commands.add_parser("list")
+    commands.add_parser("service").add_argument("action", choices=("start", "status", "stop", "recover"))
     protection = commands.add_parser("protect").add_subparsers(dest="action", required=True)
     for verb in ("on", "off", "status"):
         protection.add_parser(verb)
@@ -227,7 +231,16 @@ def main():
     for command in (write, commands.add_parser("resume")):
         command.add_argument("name", nargs="?")
     args = parser.parse_args()
+    if args.cmd == "service" and args.action in ("recover", "stop"):
+        import writer
+        root = Path.cwd().resolve()
+        if not (root / ".git").is_dir():
+            raise ValueError("Git 작업 폴더 최상위에서 실행하세요.")
+        return writer.run(root, storage(root), args.action)
     root = repository()
+    if args.cmd == "service":
+        import writer
+        return writer.run(root, storage(root, create=args.action == "start"), args.action)
     if args.cmd == "protect":
         import protect
         return protect.run(root, storage(root, create=args.action == "on"), args)

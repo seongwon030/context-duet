@@ -9,9 +9,18 @@ import subprocess
 import unicodedata
 
 
+def git_command(root):
+    cmd = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false"]
+    if Path(root).stat().st_uid != os.getuid():
+        import writer
+        if writer.trusted(Path(root)):
+            cmd.extend(["-c", "safe.directory=" + str(root)])
+    return cmd
+
+
 def git(root, *args):
     return subprocess.check_output(
-        ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", *args],
+        [*git_command(root), *args],
         cwd=root, stderr=subprocess.DEVNULL, timeout=30)
 
 

@@ -49,7 +49,7 @@ def files(root, names, dest=None, strict=False):
     for name in names:
         if not name or ".git" in name.parts or name.is_absolute() or ".." in name.parts:
             continue
-        if dest and any(backups.PRIVATE.search(part) for part in name.parts):
+        if dest and (str(name) == ".relay-writer" or any(backups.PRIVATE.search(part) for part in name.parts)):
             continue
         src = root / name
         if src.resolve() != src:

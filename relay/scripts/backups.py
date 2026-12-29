@@ -44,7 +44,8 @@ def eligible(root, name):
         return False
     if any(p.lower() == ".git" or PRIVATE.search(p) for p in path.parts):
         return False
-    p = subprocess.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false",
+    from repo_state import git_command
+    p = subprocess.run([*git_command(root),
                         "check-ignore", "-q", "--no-index", "--", name],
                        cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1)
     return p.returncode == 1
@@ -64,8 +65,11 @@ def read_file(root, name):
             info = os.stat(parts[-1], dir_fd=fd, follow_symlinks=False)
         except FileNotFoundError:
             return None, 0o600
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_BYTES
-                or info.st_uid != os.getuid()):
+        if info.st_uid != os.getuid():
+            import writer
+            if info.st_uid != root.stat().st_uid or not writer.trusted(root):
+                raise ValueError("파일 소유자가 변경되었습니다.")
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_BYTES):
             raise ValueError("백업 대상이 아닌 파일입니다.")
         with os.fdopen(os.open(parts[-1], flags | os.O_NONBLOCK, dir_fd=fd), "rb") as f:
             if not os.path.samestat(info, os.fstat(f.fileno())):

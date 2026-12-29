@@ -1,0 +1,42 @@
+{
+  "name": "context-duet",
+  "version": "4.0.1",
+  "description": "Share context between Codex and Claude Code, guard against stale edits, and recover work in the same Git worktree.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seongwon030/context-duet.git"
+  },
+  "homepage": "https://github.com/seongwon030/context-duet#readme",
+  "bugs": {
+    "url": "https://github.com/seongwon030/context-duet/issues"
+  },
+  "keywords": [
+    "codex",
+    "claude-code",
+    "handoff",
+    "context-sharing",
+    "git",
+    "hooks"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "bin": {
+    "context-duet": "install.py"
+  },
+  "files": [
+    "LICENSE",
+    "install.py",
+    "relay/SKILL.md",
+    "relay/scripts/*.py",
+    "README.ko.md",
+    "docs/*.md",
+    "docs/assets/*.svg",
+    "docs/assets/*.gif"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

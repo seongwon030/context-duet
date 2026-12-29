@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Install ContextDuet into existing local Claude Code and Codex profiles without trusting hooks."""
 import argparse
 import hashlib

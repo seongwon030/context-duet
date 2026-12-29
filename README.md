@@ -1,5 +1,7 @@
 # ContextDuet
 
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/seongwon030/context-duet/blob/main/LICENSE)
+
 **English** · [한국어](README.ko.md) · [Install](#install) · [Connect your chats](#connect-your-chats) · [Commands](docs/usage.md) · [File protection](docs/protection.md)
 
 **Build in Codex, review in Claude Code, then pick up where you left off in Codex.** ContextDuet is a local plugin that shares short conversation excerpts between the two apps in the same Git worktree.
@@ -28,17 +30,30 @@ You'll need Git, Python 3.9+, and the Codex and Claude Code CLIs under the same 
 
 **1. Preview the changes in a terminal.** Set up both apps first. Check for `~/.codex/hooks.json` and `~/.claude/settings.json`. If either file is missing, create it with `{}` as its contents. Keep existing settings intact.
 
+With npm, preview the files that will change. Downloading the package alone does not register hooks.
+
+```sh
+npx context-duet@4.0.1 preview
+```
+
+**2. Review the [installer](install.py) and [hook code](relay/scripts/autosave.py), then install.**
+
+```sh
+npx context-duet@4.0.1 install
+```
+
+<details>
+<summary>Install with Git without npm</summary>
+
 ```sh
 git clone https://github.com/seongwon030/context-duet.git
 cd context-duet
 python3 install.py preview
 ```
 
-**2. Review the [installer](install.py) and [hook code](relay/scripts/autosave.py), then install.**
+Review the files, then run `python3 install.py install` in the same directory.
 
-```sh
-python3 install.py install
-```
+</details>
 
 **3. Reopen both apps and check the hooks.** In Codex, open `/hooks`. Review and trust only the five entries that run `relay/scripts/autosave.py` from your installation. Make sure Claude Code has hooks enabled too.
 
@@ -111,3 +126,7 @@ ContextDuet stores unencrypted data under `~/.relay/`. Once you use ContextDuet 
 - [Pairing vs. autosave, retention and hook removal](docs/usage.md)
 - [Edit protection, backups and project snapshots](docs/protection.md)
 - [Troubleshooting](docs/usage.md#troubleshooting-and-removal)
+
+## License
+
+ContextDuet is available under the [MIT License](https://github.com/seongwon030/context-duet/blob/main/LICENSE). Include the copyright and permission notices in all copies or substantial portions of the software.

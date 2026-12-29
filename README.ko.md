@@ -1,5 +1,7 @@
 # ContextDuet
 
+[![MIT 라이선스](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/seongwon030/context-duet/blob/main/LICENSE)
+
 [English](README.md) · **한국어** · [설치](#설치) · [첫 연결](#첫-연결) · [명령어](docs/usage.ko.md) · [파일 보호](docs/protection.ko.md)
 
 **Codex에서 구현하고, Claude Code에서 검토하고, 다시 Codex에서 이어가세요.** ContextDuet은 같은 Git 작업 폴더에서 두 앱이 최근 대화의 일부를 주고받도록 연결하는 로컬 플러그인입니다.
@@ -28,17 +30,30 @@
 
 **1. 터미널에서 설치할 파일을 확인하세요.** 두 앱의 초기 설정을 먼저 마치세요. `~/.codex/hooks.json`과 `~/.claude/settings.json` 중 없는 파일만 내용이 `{}`인 파일로 만드세요. 기존 설정은 유지하세요.
 
+npm이 있다면 아래 명령으로 변경할 파일을 먼저 확인하세요. 패키지를 내려받는 것만으로는 훅이 등록되지 않습니다.
+
+```sh
+npx context-duet@4.0.1 preview
+```
+
+**2. [설치 프로그램](install.py)과 [훅 코드](relay/scripts/autosave.py)를 확인한 뒤 설치하세요.**
+
+```sh
+npx context-duet@4.0.1 install
+```
+
+<details>
+<summary>npm 없이 Git으로 설치하기</summary>
+
 ```sh
 git clone https://github.com/seongwon030/context-duet.git
 cd context-duet
 python3 install.py preview
 ```
 
-**2. [설치 프로그램](install.py)과 [훅 코드](relay/scripts/autosave.py)를 확인한 뒤 설치하세요.**
+설치할 파일을 확인한 뒤 같은 폴더에서 `python3 install.py install`을 실행하세요.
 
-```sh
-python3 install.py install
-```
+</details>
 
 **3. 두 앱을 다시 열고 훅을 확인하세요.** Codex의 `/hooks`에서 설치 경로의 `relay/scripts/autosave.py`를 실행하는 항목 5개만 확인하고 승인하세요. Claude Code에서도 훅을 켜세요.
 
@@ -111,3 +126,7 @@ ContextDuet은 `~/.relay/`에 기록을 암호화 없이 저장합니다. Contex
 - [자동 연결과 자동 저장의 차이 · 보관 기간 · 훅 제거](docs/usage.ko.md)
 - [덮어쓰기 방지 · 백업 · 프로젝트 스냅샷](docs/protection.ko.md)
 - [연결이 안 될 때](docs/usage.ko.md#문제-해결과-훅-제거)
+
+## 라이선스
+
+ContextDuet은 [MIT 라이선스](https://github.com/seongwon030/context-duet/blob/main/LICENSE)로 배포됩니다. 소프트웨어의 전부 또는 상당 부분을 복사하거나 배포할 때는 저작권 표시와 허가 문구를 함께 포함하세요.

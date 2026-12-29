@@ -79,10 +79,12 @@
 
 연결 상태가 표시되지 않으면 두 앱의 작업 폴더와 이름이 같은지, 훅이 승인됐는지, `auto status`가 켜져 있는지 확인하세요. 자동 저장을 직접 껐다면 `auto on`을 실행하고 다시 연결합니다. 전달이 누락되면 중요한 결정은 저장한 인계문으로 확인하세요.
 
-작업 폴더 보호나 전용 쓰기 서비스를 사용 중이라면 [보호를 먼저 해제](protection.ko.md#macos에서-선택적으로-작업-폴더-보호하기)하세요. 설치할 때와 같은 Python 환경에서 ContextDuet을 내려받은 폴더로 이동해 실행합니다.
+작업 폴더 보호나 전용 쓰기 서비스를 사용 중이라면 [보호를 먼저 해제](protection.ko.md#macos에서-선택적으로-작업-폴더-보호하기)하세요.
+
+npm으로 설치했다면 `npx context-duet@4.0.1 remove-hooks`를 실행하세요. Git으로 설치했다면 저장소 폴더에서 설치할 때와 같은 Python 환경으로 다음 명령을 실행하세요.
 
 ```sh
 python3 install.py remove-hooks
 ```
 
-스킬 파일과 저장한 기록은 남습니다. 임시 저장소에서 테스트하려면 `python3 -B -m unittest discover -s relay-tests`를 실행하세요.
+스킬 파일과 저장한 기록은 남습니다. Git으로 내려받은 폴더에서 임시 저장소를 이용해 테스트하려면 `python3 -B -m unittest discover -s relay-tests`를 실행하세요.

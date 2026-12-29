@@ -79,10 +79,12 @@ Each agent receives new excerpts at its next ordinary prompt or after a tool fin
 
 If a chat shows no connection status, check the worktree, matching names, hook approvals and `auto status`. If you previously disabled autosave, run `auto on` before pairing. If delivery is missing, verify important decisions with a saved handoff.
 
-If worktree protection or the writer service is active, [turn it off first](protection.md#optional-worktree-protection-on-macos). In the ContextDuet checkout, use the Python interpreter you installed with.
+If worktree protection or the writer service is active, [turn it off first](protection.md#optional-worktree-protection-on-macos).
+
+For npm installs, run `npx context-duet@4.0.1 remove-hooks`. For a Git checkout, run the command below in the checkout with the same Python interpreter you installed with.
 
 ```sh
 python3 install.py remove-hooks
 ```
 
-The skill files and saved context remain. To run tests in temporary repositories, use `python3 -B -m unittest discover -s relay-tests`.
+The skill files and saved context remain. From a Git checkout, to run tests in temporary repositories, use `python3 -B -m unittest discover -s relay-tests`.

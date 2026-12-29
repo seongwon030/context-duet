@@ -14,6 +14,38 @@ class Unresolved(ValueError):
     """A target or script cannot be checked statically."""
 
 
+class Isolate(Exception):
+    """A direct invocation that must run in a disposable copy."""
+
+
+def dynamic(source, python):
+    if python:
+        tree = ast.parse(source)
+        names = {"exec", "eval", "system", "popen", "Popen", "execv", "execve", "spawnv",
+                 "posix_spawn", "posix_spawnp", "fork", "run_module", "run_path"}
+        names.update("exec"+suffix for suffix in ("l","le","lp","lpe","vp","vpe"))
+        names.update("spawn"+suffix for suffix in ("l","le","lp","lpe","ve","vp","vpe"))
+        aliases = {"subprocess", "multiprocessing"}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                for item in node.names:
+                    if item.name in names or node.module in aliases:
+                        names.add(item.asname or item.name)
+            if isinstance(node, ast.Import):
+                aliases.update(item.asname or item.name for item in node.names if item.name in aliases)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                f = node.func
+                if _name(f) in names or (isinstance(f, ast.Attribute) and _name(f.value) in aliases):
+                    return True
+        return False
+    tokens = [m[0] for m in _JS.finditer(source) if not m[1]]
+    names = {"eval", "Function", "execSync", "execFile", "execFileSync", "spawn", "spawnSync",
+             "fork", "runInNewContext", "runInContext", "runInThisContext", "Worker"}
+    return any(t.strip("'\"" + chr(96)) in ("child_process", "node:child_process", "node:vm", "vm")
+               or (t in names and tokens[i+1:i+2] == ["("]) for i,t in enumerate(tokens))
+
+
 def _source(path, root):
     # Do not open project-supplied devices, pipes, or files outside the tree.
     resolved = path.resolve()
@@ -32,7 +64,7 @@ def _source(path, root):
     return data.decode("utf-8-sig")
 
 
-def inspect(tool, args, cwd, root, stdin=None):
+def inspect(tool, args, cwd, root, stdin=None, isolate=True):
     python = PYTHON.fullmatch(tool)
     if not python and tool not in NODE:
         return []
@@ -72,6 +104,21 @@ def inspect(tool, args, cwd, root, stdin=None):
             return []
         if len(source.encode()) > LIMIT:
             raise Unresolved
+        if isolate and dynamic(source, python):
+            if filename:
+                # Absolute script paths must execute the copy, never the original.
+                rel = filename.resolve().relative_to(root.resolve())
+                args = list(args)
+                local = os.path.relpath(filename.resolve(), cwd.resolve())
+                if local.startswith("-"):
+                    raise Unresolved
+                args[args.index(arg)] = local
+                raise Isolate([tool, *args], str(rel), source)
+            if stdin is not None:
+                if args not in ([], ["-"]):
+                    raise Unresolved
+                args = ["-c" if python else "-e", source]
+            raise Isolate([tool, *args], None, source)
         if python:
             return _python(source, filename)
         return _node(source, filename)

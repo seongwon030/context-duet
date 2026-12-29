@@ -21,6 +21,8 @@ import live
 import conflicts
 import guard
 import shell_targets
+import script_targets
+import auto_isolate
 from repo_state import compare, snapshot
 
 TTL = 7 * 86400
@@ -173,7 +175,7 @@ def capture(agent, event):
     folder = store / ".drafts"
     path = folder / (key + ".json")
     turn_id = event.get("turn_id") or event.get("prompt_id") or ""
-    with locked(store):
+    with hook_lock(store, kind, path, turn_id):
         if control:
             if (control in ("other", "auto on") or control.startswith("on ")) and not relay.checked(store / ".auto"):
                 replace(store / ".auto", "on")
@@ -202,14 +204,24 @@ def capture(agent, event):
                     try:
                         if event.get("tool_name") == "Bash":
                             command = event.get("tool_input", {}).get("command", "")
-                            paths = shell_targets.parse(command, cwd, root=root)
+                            try:
+                                paths = shell_targets.parse(command, cwd, root=root,
+                                                            isolate=links.active().get("mode", "guard") == "guard")
+                            except script_targets.Isolate as request:
+                                if kind == "PreToolUse" and links.active().get("mode", "guard") == "guard":
+                                    try:
+                                        auto_isolate.route(links, current, event, request)
+                                    except Exception:
+                                        guard.deny("격리 실행을 준비할 수 없습니다. 직접 실행하지 마세요.")
+                                    return
+                                paths = []
                             if paths:
                                 event = dict(event, tool_name="RelayShell", tool_input={"paths": paths})
                             elif kind == "PreToolUse":
                                 return
                         reason = guard.check(links, current, event)
-                    except shell_targets.Unresolved:
-                        if kind == "PreToolUse" and guard.enforcing(links):
+                    except shell_targets.Unresolved as exc:
+                        if kind == "PreToolUse" and (guard.enforcing(links) or isinstance(exc, shell_targets.UnsafeInvocation)):
                             guard.deny("셸 쓰기 대상을 확정할 수 없습니다. 단일 파일 경로를 명시해 따로 실행하세요.")
                             return
                         reason = ""
@@ -275,6 +287,20 @@ def capture(agent, event):
 
 class Deadline(Exception):
     """Distinct from OSError so Git's error fallback cannot swallow the timer."""
+
+
+@contextmanager
+def hook_lock(store, kind, path, turn_id):
+    try:
+        with locked(store):
+            yield
+    except Deadline:
+        # During a long publish the last atomically saved draft is still readable.
+        if kind == "PreToolUse" and turn_id and relay.checked(store / ".live") and relay.checked(path):
+            turn = read(path)["turns"][-1]
+            if turn.get("link") and turn["id"] == turn_id and turn["status"] == "미완료":
+                guard.deny("다른 편집의 반영이 끝난 후 다시 시도하세요.")
+        raise
 
 
 def timeout(*_):

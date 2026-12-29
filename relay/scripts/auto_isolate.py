@@ -1,0 +1,203 @@
+"""Session-bound, single-use runner for a rewritten shell invocation."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shlex
+import subprocess
+import sys
+import time
+from types import SimpleNamespace
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import backups
+import conflicts
+import guard
+import isolate
+import live
+import relay
+
+
+def signature(argv):
+    return backups.digest(json.dumps(argv).encode())
+
+
+def route(links, turn, event, request):
+    """Record metadata only. The host evaluates and runs the replacement."""
+    argv, entry, source = request.args
+    room = links.active()
+    now = time.time()
+    jobs = {k:v for k,v in room.get("jobs", {}).items() if v["expires"] > now}
+    if len(jobs) >= 32 or sys.platform != "darwin":
+        raise ValueError("격리 실행 불가")
+    nonce = secrets.token_hex(12)
+    jobs[nonce] = dict(agent=links.agent, key=links.key, event=turn["event"], expires=now+300,
+                       cwd=backups.digest(os.fsencode(Path(event["cwd"]).resolve())),
+                       scope=backups.scope(links.root), args=signature(argv),
+                       entry=backups.digest(os.fsencode(entry)) if entry else None,
+                       source=backups.digest(source.encode()))
+    room["jobs"] = jobs
+    links.save()
+    command = shlex.join([sys.executable, "-I", "-S", "-B", str(Path(__file__).resolve()),
+                          links.agent, links.key, nonce, *argv])
+    output = dict(hookEventName="PreToolUse",
+                  updatedInput=dict(event["tool_input"], command=command))
+    if links.agent == "codex":
+        # Required by Codex's rewrite protocol. Never approve a PermissionRequest.
+        output["permissionDecision"] = "allow"
+    print(json.dumps({"hookSpecificOutput": output}), flush=True)
+
+
+def context(root, store, agent, key, nonce, argv, claimed=None):
+    from autosave import read, replace, enabled
+    if agent not in live.PEER or not re.fullmatch("[a-f0-9]{12}",key) or not enabled(store):
+        raise ValueError("유효하지 않은 실행 요청")
+    links = live.Links(store, agent, key, read, replace, root)
+    room = links.active()
+    job = claimed or (room.get("jobs", {}).get(nonce) if room else None)
+    draft = links.draft(key, agent)
+    turn = draft["turns"][-1] if draft else {}
+    if (not job or not room or room.get("mode", "guard") != "guard"
+            or job["agent"] != agent or job["key"] != key or job["expires"] <= time.time()
+            or turn.get("event") != job["event"] or turn.get("status") != "미완료"
+            or turn.get("link") != room["generation"] or job["args"] != signature(argv)
+            or job["cwd"] != backups.digest(os.fsencode(Path.cwd()))
+            or job["scope"] != backups.scope(root)):
+        raise ValueError("연결, 요청 또는 실행 인자가 바뀌었습니다. 반영 중단")
+    return links, turn, job
+
+
+def check_file(root, name, version):
+    data, mode = backups.read_file(root, name)
+    if (hashlib.sha256(data).digest() if data is not None else None) != version:
+        raise ValueError("충돌 · 격리 실행 중 원본이 변경됐습니다. 반영 중단")
+    return data, mode
+
+
+def publish(links, turn, job, copy, before, after):
+    root, store = links.root, links.store
+    names = sorted(n for n in before.keys() | after.keys() if before.get(n) != after.get(n))
+    if len(names) > 32:
+        raise ValueError("한 번에 32개 파일까지만 반영합니다.")
+    scope = job["scope"] if links.name else links.branch
+    room = links.active()
+    records = room.setdefault("guard_files", {})
+    changes = {}
+    for name in names:
+        if (not backups.eligible(root, name) or not (root / name).parent.is_dir()
+                or any(x.lower() in (".codex",".claude",".agents",".relay") for x in Path(name).parts)):
+            raise ValueError("지원하지 않는 파일 또는 경로입니다. 반영 중단")
+        old, mode = check_file(root, name, before.get(name))
+        new = check_file(copy, name, after[name])[0] if name in after else None
+        target = conflicts.identify(root, root, name)
+        if not target or target[2] != name or backups.busy(store, name):
+            raise ValueError("충돌 · 편집 예약 또는 대상 경로 변경")
+        keys = list(guard._keys(scope, target))
+        if old is not None and room.get("guard_overflow") and not any(k in records for k in keys):
+            raise ValueError("충돌 · 파일을 다시 읽으세요.")
+        for k in keys:
+            reason = guard._blocked(links, turn, records.get(k, {}),
+                                    backups.digest(old) if old is not None else guard.MISSING, "", time.time())
+            if reason:
+                raise ValueError("충돌 · " + conflicts.display(name) + " · " + reason)
+        changes[name] = old, new, mode
+
+    # Validate the entire batch before writing any original. Do not keep the
+    # worktree lock while user code runs; only the commit phase is serialized.
+    folder = store / ".backups"
+    for name, (old, new, mode) in changes.items():
+        if old is not None:
+            backups.save(folder, backups.key(job["scope"], name), old)
+    applied = []
+    try:
+        for name, (old, new, mode) in changes.items():
+            def validate():
+                if backups.scope(root) != job["scope"] or check_file(root, name, before.get(name)) != (old, mode):
+                    raise ValueError("충돌 · 파일 또는 브랜치가 변경됐습니다.")
+            if new is None:
+                validate()
+                (root / name).unlink()
+            else:
+                backups.atomic(root / name, new, mode, validate, create_only=old is None)
+            applied.append(name)
+        for name, (_, new, _) in changes.items():
+            check_file(root, name, after.get(name))
+            if new is not None:
+                backups.save(folder, backups.key(job["scope"], name), new)
+            current = backups.digest(new) if new is not None else guard.MISSING
+            for k in guard._keys(scope, conflicts.identify(root, root, name)):
+                record = records.get(k, {})
+                record.pop("pending", None)
+                record["writer"] = links.key
+                record[links.agent] = [links.key, current]
+                guard._put(room, k, record)
+        links.save()
+    except Exception:
+        failed = False
+        for name in reversed(applied):
+            old, new, mode = changes[name]
+            try:
+                def validate_rollback():
+                    data, current_mode = check_file(root, name, after.get(name))
+                    if backups.scope(root) != job["scope"] or (data is not None and current_mode != mode):
+                        raise ValueError("복원 대상이 변경됐습니다.")
+                if old is None:
+                    validate_rollback()
+                    (root / name).unlink()
+                else:
+                    backups.atomic(root / name, old, mode, validate_rollback, create_only=new is None)
+            except (OSError, ValueError):
+                failed = True
+        if failed:
+            raise ValueError("충돌 · 일부 파일 복원 보류. backup 목록과 파일을 확인하세요.")
+        raise
+    print("Relay · 격리 실행 완료 · 반영", len(changes), "개", flush=True)
+
+
+def main(agent, key, nonce, *argv):
+    from autosave import locked
+    root = relay.repository()
+    store = relay.storage(root)
+    with locked(store):
+        links, turn, job = context(root, store, agent, key, nonce, argv)
+        # macOS rejects nested sandbox profiles. Probe with a fixed executable
+        # before consuming the ticket so the host can request one native approval.
+        if agent == "codex" and subprocess.run(
+                [isolate.SANDBOX, "-p", "(version 1)(allow default)(deny network*)(deny file-write*)",
+                 "/usr/bin/true"], timeout=3, capture_output=True).returncode:
+            command = shlex.join([sys.executable, "-I", "-S", "-B", str(Path(__file__).resolve()),
+                                  agent, key, nonce, *argv])
+            raise ValueError("중첩 격리 불가. 원본을 실행하지 마세요. 이 일회용 Relay 명령만 "
+                             "개별 실행 승인을 요청하세요. 영구 규칙 금지.\n" + command)
+        del links.active()["jobs"][nonce]
+        links.save()
+    entry = None
+    if job["entry"]:
+        for arg in argv[1:]:
+            if arg.startswith("-"):
+                continue
+            path = (Path.cwd()/arg).resolve()
+            if path.is_relative_to(root):
+                rel = str(path.relative_to(root))
+                if backups.digest(os.fsencode(rel)) == job["entry"]:
+                    entry = rel
+                    break
+        if not entry:
+            raise ValueError("스크립트 경로가 변경됐습니다.")
+    args = SimpleNamespace(runtime=argv[0], arguments=list(argv[1:]))
+    with isolate.execute(root, args, entry, job["source"]) as (copy,before,after):
+        with locked(store):
+            links, turn, job = context(root, store, agent, key, nonce, argv, claimed=job)
+            publish(links, turn, job, copy, before, after)
+
+
+if __name__ == "__main__":
+    try:
+        main(*sys.argv[1:])
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"Relay · {exc}", file=sys.stderr)
+        sys.exit(1)

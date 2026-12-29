@@ -1,4 +1,5 @@
-"""Explicit macOS write-isolated preview. Never invoked by an automatic hook."""
+"""Disposable macOS sandbox shared by preview and guarded execution."""
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -23,7 +24,26 @@ PROFILE = """(version 1)
 MAX_BYTES = 128 * 1024 * 1024
 
 
-def files(root, names, dest=None):
+def checked_tree(root):
+    """Reject incomplete scans. A skipped subtree would look like deletions."""
+    pending = [root]
+    while pending:
+        folder = pending.pop()
+        if not stat.S_ISDIR(folder.lstat().st_mode):
+            raise ValueError("격리 폴더 변경 거부")
+        for p in folder.iterdir():
+            if p.name.lower() == ".git":
+                raise ValueError("Git 내부 경로는 반영할 수 없습니다.")
+            info = p.lstat()
+            if stat.S_ISDIR(info.st_mode):
+                pending.append(p)
+            elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                yield p.relative_to(root)
+            else:
+                raise ValueError("링크와 특수 파일은 반영할 수 없습니다.")
+
+
+def files(root, names, dest=None, strict=False):
     result = {}
     remaining = MAX_BYTES
     for name in names:
@@ -33,12 +53,18 @@ def files(root, names, dest=None):
             continue
         src = root / name
         if src.resolve() != src:
+            if strict:
+                raise ValueError("격리 경로 변경 거부")
             continue
         try:
             info = src.lstat()
         except FileNotFoundError:
+            if strict:
+                raise
             continue
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            if strict:
+                raise ValueError("격리 파일 변경 거부")
             continue
         if len(result) >= 10000 or info.st_size > remaining:
             raise ValueError("격리 사본 한도 초과 (10,000개 파일, 128 MiB)")
@@ -58,7 +84,8 @@ def files(root, names, dest=None):
     return result
 
 
-def run(root, args):
+@contextmanager
+def execute(root, args, entry=None, expected=None):
     if sys.platform != "darwin" or not os.access(SANDBOX, os.X_OK):
         raise ValueError("macOS sandbox-exec이 필요합니다. 실행하지 않았습니다.")
     executable = shutil.which(args.runtime)
@@ -75,6 +102,9 @@ def run(root, args):
         copy = base / "project"
         (copy / relative).mkdir(parents=True)
         before = files(root, (Path(os.fsdecode(n)) for n in names if n), copy)
+        if entry and (entry not in before or backups.digest((copy / entry).read_bytes().decode(
+                "utf-8-sig").encode()) != expected):
+            raise ValueError("실행할 스크립트가 바뀌었거나 사본에서 제외됐습니다.")
         env = dict(HOME=str(base), TMPDIR=str(base), PATH="/usr/bin:/bin", LANG="en_US.UTF-8",
                    PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1")
         cmd = [SANDBOX, "-D", "WORK="+str(base), "-p", PROFILE,
@@ -90,7 +120,13 @@ def run(root, args):
                     pass
         if rc:
             raise ValueError(f"격리 실행 실패 ({rc}). 원본에서 재시도하지 않았습니다.")
-        after = files(copy, (p.relative_to(copy) for p in copy.rglob("*")))
+        outputs = checked_tree(copy) if expected else (p.relative_to(copy) for p in copy.rglob("*"))
+        after = files(copy, outputs, strict=bool(expected))
+        yield copy, before, after
+
+
+def run(root, args):
+    with execute(root, args) as (_, before, after):
         print("격리 실행 완료 · 원본에 반영하지 않음")
         for name in sorted(before.keys() | after.keys()):
             if before.get(name) != after.get(name):

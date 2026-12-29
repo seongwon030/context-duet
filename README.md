@@ -77,7 +77,7 @@ After a denial, wait for any ongoing edit to finish. Ask Claude Code to use a fu
 | Only warn about overlap | `$relay live mode warn` | `/relay live mode warn` |
 | Restore protection | `$relay live mode guard` | `/relay live mode guard` |
 
-- Coverage is limited to the same Git worktree and branch. Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. Upgrading from 3.4 keeps all five registrations. From 3.3, review the new Relay `^Bash$` entry in Codex `/hooks`.
+- Coverage is limited to the same Git worktree and branch. Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. Upgrading from 3.4 or 3.5 keeps all five registrations. From 3.3, review the new Relay `^Bash$` entry in Codex `/hooks`.
 - This is a hook check, not a filesystem lock. Unrecognized shell writes, external editors, unlinked turns, subagents, sensitive prompts excluded from sharing, missed hooks and oversized events (about 16 MiB) can bypass it. Split patches above 256 targets or 32 MiB of file data. A verified read requires the full text of a file up to 8 MiB. If a file was deleted, stop and confirm before recreating it.
 - Pending edits last up to 90 seconds. Overlap warnings last up to 10 minutes or until turn end. Guard keeps up to 1,024 recent path and inode records per Live connection across turns, with fingerprints and session identifiers. After that limit, read unrecognized existing files before editing. Notices may include short relative paths. Guard metadata contains no file contents or patch bodies. Local file backups are stored separately.
 
@@ -109,11 +109,21 @@ Live checks scripts by default. If Claude Code saved a file after Codex read it 
 
 - Hooks inspect Python syntax trees and JavaScript tokens without executing the code. They support directly invoked UTF-8 files inside the worktree, `python3 -c`, `node -e`, and simple here-documents. Source limit is 128 KiB.
 - Examples include Python `open` in write mode, `Path.write_text`, `write_bytes`, Node `writeFileSync`, `appendFile`, and `fs.promises.writeFile`. Guard can reject a recognized write when its target is uncertain. Even inactive branches can trigger checks.
-- This is partial static analysis. Imported modules, aliases, dynamic code, child processes, scripts outside the worktree, `python -m`, and `npm run` may escape inspection. Missed writes may have no new backup.
+- Inspection is partial. Indirect imports, aliases, computed calls, external scripts, `python -m` and `npm run` can escape detection. Missed writes may have no new backup.
+
+### Automatic isolation in guard mode
+
+On an active Live turn, run a trusted script as usual, for example `python3 update.py` or `node update.cjs`. When Relay recognizes dynamic evaluation or a child process (Python `exec`, `eval`, `subprocess`, Node `Function`, `eval`, `child_process`), it rewrites the single command to a one-use runner. This also covers the first active auto member. The hook itself never runs the script. In `warn`, only static target checks and backups remain.
+
+1. The app checks permissions. If macOS blocks nested isolation, review the rewritten `auto_isolate.py` command and approve only that invocation. Never grant a blanket exception or rerun the original directly. A ticket is bound to this turn, directory, branch and arguments for five minutes. Use separate commands without redirection or shell expansion.
+2. The runner executes in a disposable copy with the preview limits below. On success it checks every changed file against the original snapshot, active edit reservations and the latest version seen by this session. A conflict, unsupported output or failed run stops the batch. Read the full current file, preserve the other edits and revise the script before retrying. Reading a file confirms its version, it does not merge edits.
+3. Eligible additions, edits and deletions are applied automatically with backups. Use `backup` and `restore` above to recover. The batch supports up to 32 regular UTF-8 files of at most 1 MiB each with existing parent directories. Replacements are atomic per file. Rollback after an error is best effort and external writers can still race.
+
+Both isolation modes require macOS and `sandbox-exec`. Use trusted scripts only. A missing hook, excluded prompt or unrecognized invocation does not receive this protection.
 
 ### Optional isolated preview
 
-Use this to preview a trusted script. Each request runs once in a disposable copy, shows script output and added, changed or deleted regular files, then discards the copy. **Changes are never applied automatically.**
+Use this to preview a trusted script. Each explicit preview runs once in a disposable copy, shows script output and added, changed or deleted regular files, then discards the copy. **Changes are never applied automatically.**
 
 | Runtime | Codex | Claude Code |
 | --- | --- | --- |

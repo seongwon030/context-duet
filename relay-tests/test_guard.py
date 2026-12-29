@@ -48,6 +48,7 @@ class GuardTests(unittest.TestCase):
                   tool_response=response, **kw)
 
     def commit_change(self, who):
+        self.observe(who)
         self.assertFalse(self.write(who))
         self.file.write_text("LATEST_PRIVATE\n")
         self.assertFalse(self.write(who, post=True))
@@ -87,6 +88,8 @@ class GuardTests(unittest.TestCase):
 
     def test_concurrent_pre_and_no_false_block_on_other_file(self):
         self.start()
+        self.observe("cx")
+        self.observe("cl")
         with ThreadPoolExecutor(2) as pool:
             results=list(pool.map(self.write, ["cx","cl"]))
         self.assertEqual(sum(map(bool,results)),1)
@@ -122,6 +125,8 @@ class GuardTests(unittest.TestCase):
         self.assertFalse(self.write("cx"))
         self.pair()
         self.fire("cx", "다시", turn="new")
+        self.assertTrue(self.write("cx",turn="new"))
+        self.observe("cx",turn="new")
         self.assertFalse(self.write("cx",turn="new"))
 
     def test_changed_after_reread(self):
@@ -143,6 +148,7 @@ class GuardTests(unittest.TestCase):
         import hashlib
         import json
         self.start()
+        self.observe('cx')
         self.assertFalse(self.write('cx'))
         self.file.write_text('interrupted')
         self.observe('cl')
@@ -158,11 +164,13 @@ class GuardTests(unittest.TestCase):
         self.observe('cl')
         self.assertFalse(self.write('cl'))
 
-    def test_auto_alone_tracks_without_enforcement(self):
+    def test_auto_alone_rejects_stale_reads(self):
         self.fire("cx", "$relay live auto on")
         self.fire("cx", "시작")
         self.observe("cx")
         self.file.write_text("external")
+        self.assertTrue(self.write("cx"))
+        self.observe("cx")
         self.assertFalse(self.write("cx"))
         self.file.write_text("updated")
         self.write("cx", post=True)
@@ -179,6 +187,7 @@ class GuardTests(unittest.TestCase):
     def test_atomic_replace_finishes_original_reservation(self):
         import json
         self.start()
+        self.observe('cl')
         self.assertFalse(self.write('cl'))
         tmp = self.root/'other'
         tmp.write_text('new inode')

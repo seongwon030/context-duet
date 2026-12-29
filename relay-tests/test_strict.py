@@ -63,6 +63,7 @@ class StrictTests(unittest.TestCase):
 
     def test_only_exact_ticket_may_reenter(self):
         self.strict()
+        self.observe("cx")
         args = self.rewrite("printf 'one' > home.txt")
         cmd = shlex.join(args)
         self.assertFalse(self.route(cmd))
@@ -87,17 +88,17 @@ class StrictTests(unittest.TestCase):
         self.observe("cx")
         self.commit_change("cl")
         (self.root/"entry.py").write_text("import helper\n")
-        (self.root/"helper.py").write_text("open('home.txt','w').write('ok')\nopen('other','w').write('side')")
+        (self.root/"helper.py").write_text("open('home.txt','a').write('ok')\nopen('other','w').write('side')")
         cmd = "python3 -m entry"
         self.assertIn("충돌", self.invoke(self.rewrite(cmd),False))
         self.assertFalse((self.root/"other").exists())
         self.assertEqual(self.file.read_bytes(),b"LATEST_PRIVATE\n")
         self.observe("cx")
         self.assertIn("반영 2",self.invoke(self.rewrite(cmd)))
-        self.assertEqual(self.file.read_text(),"ok")
+        self.assertEqual(self.file.read_text(),"LATEST_PRIVATE\nok")
         self.assertTrue(self.write("cl"))
         previous = hashlib.sha256(b"LATEST_PRIVATE\n").hexdigest()
-        self.call("restore","home.txt",previous,"--expect",hashlib.sha256(b"ok").hexdigest())
+        self.call("restore","home.txt",previous,"--expect",hashlib.sha256(b"LATEST_PRIVATE\nok").hexdigest())
         self.assertEqual(self.file.read_bytes(),b"LATEST_PRIVATE\n")
 
     @unittest.skipUnless(shutil.which("npm") and shutil.which("node"),"npm and node")
@@ -106,12 +107,12 @@ class StrictTests(unittest.TestCase):
         self.commit_change("cx")
         (self.root/"package.json").write_text(json.dumps({"scripts":{"build":"node index.cjs"}}))
         (self.root/"index.cjs").write_text("require('./other.cjs')")
-        (self.root/"other.cjs").write_text("require('fs').writeFileSync('home.txt','from npm')")
+        (self.root/"other.cjs").write_text("require('fs').appendFileSync('home.txt','from npm')")
         self.assertIn("충돌",self.invoke(self.rewrite("npm run build","cl"),False))
         self.assertEqual(self.file.read_bytes(),b"LATEST_PRIVATE\n")
         self.observe("cl")
         self.invoke(self.rewrite("npm run build","cl"))
-        self.assertEqual(self.file.read_text(),"from npm")
+        self.assertEqual(self.file.read_text(),"LATEST_PRIVATE\nfrom npm")
 
     def test_executable_and_compound_failure(self):
         self.strict()
@@ -120,6 +121,7 @@ class StrictTests(unittest.TestCase):
         job.chmod(0o700)
         self.invoke(self.rewrite("./tool && false"),False)
         self.assertEqual(self.file.read_text(),"start")
+        self.observe("cx")
         self.invoke(self.rewrite("./tool"))
         self.assertEqual(self.file.read_text(),"done")
         self.invoke(self.rewrite("printf overwrite > "+shlex.quote(str(self.file))),False)

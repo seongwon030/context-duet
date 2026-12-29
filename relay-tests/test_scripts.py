@@ -87,6 +87,7 @@ class ScriptTests(unittest.TestCase):
 
     def test_relay_home_invocation_and_readonly_calls(self):
         self.start()
+        self.observe("cl")
         for command in [
                 "python3 -B ~/.codex/skills/relay/scripts/relay.py backup -- home.txt",
                 "python3 -B ~/.claude/skills/relay/scripts/relay.py isolate node task.js",

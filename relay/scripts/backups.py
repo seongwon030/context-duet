@@ -42,7 +42,8 @@ def eligible(root, name):
     path = Path(name)
     if path.is_absolute() or not path.parts or ".." in path.parts:
         return False
-    if any(p.lower() == ".git" or PRIVATE.search(p) for p in path.parts):
+    if any(p.lower() in (".git", ".relay-writer", ".relay", ".agents", ".codex", ".claude")
+           or p.lower().startswith(".relay-stage-") or PRIVATE.search(p) for p in path.parts):
         return False
     from repo_state import git_command
     p = subprocess.run([*git_command(root),
@@ -54,6 +55,8 @@ def eligible(root, name):
 def read_file(root, name):
     """Reject links, special files and changed descriptors, including parent links."""
     parts = Path(name).parts
+    if not parts or ".." in parts or Path(name).is_absolute():
+        raise ValueError("파일 경로 오류")
     flags = os.O_RDONLY | os.O_NOFOLLOW
     fd = os.open(root, flags | os.O_DIRECTORY)
     try:
@@ -119,6 +122,18 @@ def save(folder, prefix, data):
         total += size
 
 
+def create(tmp, path):
+    # A crash between link and unlink would make recovery reject a hard link.
+    import sys
+    if sys.platform == "darwin":
+        import ctypes
+        if ctypes.CDLL(None, use_errno=True).renamex_np(os.fsencode(tmp), os.fsencode(path), 4):
+            code = ctypes.get_errno()  # RENAME_EXCL
+            raise OSError(code, os.strerror(code))
+    else:
+        os.link(tmp, path)
+
+
 def atomic(path, data, mode, validate=None, create_only=False):
     tmp = None
     try:
@@ -131,7 +146,7 @@ def atomic(path, data, mode, validate=None, create_only=False):
         if validate:
             validate()
         if create_only:
-            os.link(tmp, path)
+            create(tmp, path)
         else:
             os.replace(tmp, path)
     finally:
@@ -193,6 +208,8 @@ def run(root, store, args):
             if not rows:
                 print("저장된 버전이 없습니다.")
             return
+        import transaction
+        transaction.ready(store)
         if args.expect != current or busy(store, name):
             raise ValueError("파일이 바뀌었거나 편집 중입니다. backup으로 다시 확인하세요.")
         match = next((row for row in rows if row[2] == args.version), None)
@@ -224,5 +241,8 @@ def run(root, store, args):
             for k in guard._keys(identity, conflicts.identify(root, root, name)):
                 guard._put(room, k, {"writer":"restore"})
             protect.save(store, room, protect.ROOM)
-        protect.apply(root, store, name, data, mode, validate, create_only=before is None)
+        import safety
+        changes = {name:(before, data, mode)}
+        validate()
+        transaction.commit(root, store, changes, scope=identity, validate=safety.validate(root,store,changes))
         print("복구 완료", args.version)

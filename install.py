@@ -136,6 +136,25 @@ V38 = {
 }
 
 
+V39 = {
+    "SKILL.md": "53dba857046cced93a957b3f97b04b605dbdd3092473655bbbc080bf2864b3d3",
+    "scripts/auto_isolate.py": "d8f529da2484439fee92a356aeae05c0f2545f0935387617b006aa7793fbf393",
+    "scripts/autosave.py": "2e69c85dd071523125403407ec3d0330fe01fcce1f05c84e633fed5407bfcc7c",
+    "scripts/backups.py": "77664ebd587ee3dba59094fbccd2126eac11a11efdfc2c2d12357ef8504c5fea",
+    "scripts/conflicts.py": "eeb7d7115e17bc4780b3d0267c646b7778d59a1780626c1b417396ec1ce04566",
+    "scripts/guard.py": "59e09b651e400f2c7b59897088d38b13d18865ea89f51845f40015d933eaed20",
+    "scripts/isolate.py": "df9cb41ef01646c50f033b7454de9bb7d8eecd74cf5be7a527b7837d7bda5d80",
+    "scripts/live.py": "2a2261360c1ed168a02924a29119b0acd1490eecf7b52fd1d449dac70099379c",
+    "scripts/protect.py": "4d8f25b13d74ae065ba7cb38af9d918410b5278da1ebb250109e5aef361cfee1",
+    "scripts/relay.py": "559b43b66de89141e37e51e68b38b3e236277054988b2ed19a7d3c91a1a9d874",
+    "scripts/repo_state.py": "ad58a63c194c8dd39ca6c83f058e76c536b40784de37745691b2e90df76e13c0",
+    "scripts/script_targets.py": "64ef334a79e171eca972884d1e78a56ab6f482330172dab05f8c0426132572b2",
+    "scripts/shell_targets.py": "19ae6c6b14dadd3b1bd7507557d62e4e042f4a9e7e5491a334bd2654b20e7b2d",
+    "scripts/writer.py": "6bd496e972bc6307ab44f89b26499007951424644baee4ab42ce86739bc1cb2a",
+    "scripts/writer_service.py": "70c16c0c03f157709579fe933890245a770d42ee794c9bfdd1bbde4484df61ec"
+}
+
+
 def current(path):
     if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
         raise ValueError(f"연결된 경로입니다. {path}")
@@ -172,11 +191,11 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/writer_service.py", "scripts/writer.py", "scripts/protect.py", "scripts/auto_isolate.py", "scripts/script_targets.py", "scripts/isolate.py", "scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
+            for rel in ("scripts/safety.py", "scripts/snapshots.py", "scripts/transaction.py", "scripts/writer_service.py", "scripts/writer.py", "scripts/protect.py", "scripts/auto_isolate.py", "scripts/script_targets.py", "scripts/isolate.py", "scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:

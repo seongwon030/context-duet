@@ -61,6 +61,7 @@ class ShellTests(unittest.TestCase):
     def test_shell_changes_feed_both_guards_and_recovery(self):
         self.start(auto=True)
         self.observe("cl")
+        self.observe("cx")
         command = "printf new > home.txt"
         self.assertFalse(self.shell("cx", command))
         self.file.write_bytes(b"new")
@@ -106,6 +107,7 @@ class ShellTests(unittest.TestCase):
 
     def test_missing_restore_scope_and_tampering(self):
         self.start()
+        self.observe("cl")
         self.shell("cl", "rm home.txt")
         self.file.unlink()
         self.shell("cl", "rm home.txt", True)
@@ -131,6 +133,7 @@ class ShellTests(unittest.TestCase):
             f.write_bytes([b"private", b"ignore", b"key", b"secret", b"password=abc", b"\x00"][i])
             self.shell("cl", "rm "+name, who=name)
         self.assertFalse(list(self.store.rglob("*.bak")))
+        self.observe("cx")
         for i in range(7):
             self.shell("cx", "echo x >home.txt", who=str(i))
             self.file.write_text(str(i))
@@ -147,6 +150,7 @@ class ShellTests(unittest.TestCase):
 
     def test_restore_rejects_live_reservation_and_symlink(self):
         self.start()
+        self.observe("cx")
         self.shell("cx", "echo z >home.txt")
         ver = sha(b"start")
         self.assertIn(ver, self.call("backup", "home.txt"))

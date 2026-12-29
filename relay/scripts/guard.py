@@ -13,6 +13,7 @@ import time
 import conflicts
 import backups
 import live
+import relay
 from repo_state import fingerprint
 
 LIMIT = 1024
@@ -132,13 +133,14 @@ def _blocked(links, turn, record, current, call, now):
             return "마지막으로 확인한 내용과 현재 파일이 다릅니다."
     elif record.get("writer") and record["writer"] != links.key:
         return "다른 세션에서 수정한 파일을 아직 확인하지 않았습니다."
+    elif current != MISSING and record.get("writer") != links.key:
+        return "첫 편집 전에 Read 또는 cat으로 현재 파일 전체를 읽으세요."
     return ""
 
 
 def enforcing(links):
     room = links.active()
-    return room and (room.get("mode") == "strict" or
-                     (links.peer in room["members"] and room.get("mode", "guard") == "guard"))
+    return room and room.get("mode", "guard") in ("guard", "strict")
 
 
 def check(links, turn, event):
@@ -202,6 +204,20 @@ def check(links, turn, event):
                 pending = record.get("pending")
                 if pending and pending["call"] == call:
                     record.pop("pending")
+                    record["previous"] = pending["before"]
+                    if pending["before"] != current and backups.eligible(links.root, target[2]):
+                        import safety
+                        try:
+                            data = backups.read_file(links.root, target[2])[0]
+                            old = None
+                            if pending["before"] != MISSING:
+                                tag = backups.key(backups.scope(links.root),target[2])
+                                path = links.store/".backups"/(tag+"."+pending["before"]+".bak")
+                                if relay.checked(path):
+                                    old = path.read_bytes()
+                            safety.remember(record, links.key, old, data)
+                        except (OSError, ValueError):
+                            record["large_diff"] = True
                 record["writer"] = links.key
                 record[links.agent] = [links.key, current]
             updates[key] = record

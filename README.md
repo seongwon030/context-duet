@@ -67,7 +67,7 @@ Each agent receives new excerpts at its next ordinary prompt or after a tool fin
 
 ## Prevent stale edits
 
-**Guard is on by default** once both agents have joined an automatic or named Live connection. If Codex reads a file and Claude Code changes it, Relay rejects Codex’s stale edit before execution, even after Claude finishes its turn. The reverse works too. A pending edit temporarily reserves the file. Different lines in the same file count as one target.
+**Guard is on by default** for each member of an automatic or named Live connection. Even a lone member must read an existing file in that session before editing it. If Codex reads a file and Claude Code changes it, Relay rejects Codex’s stale edit before execution, even after Claude finishes its turn. The reverse works too. A pending edit temporarily reserves the file. Different lines in the same file count as one target.
 
 After a denial, wait for any ongoing edit to finish. Ask Claude Code to use a full **Read** or Codex to run **`cat path/to/file`** as a standalone command. Relay checks the returned text against the current file. Reapply only the intended change, preserving the other edit. If the changes disagree, stop and resolve the conflict. A fresh read cannot guarantee that the next edit preserves the other agent’s intent.
 
@@ -100,13 +100,13 @@ Run the following from a **separate terminal** in the Git worktree you want to p
 relay_cli() { python3 -I -S -B "$HOME/.codex/skills/relay/scripts/relay.py" "$@"; }
 relay_cli protect on
 relay_cli protect status
-relay_cli protect run -- python3 -m entry
 relay_cli backup -- src/Home.tsx
+relay_cli protect run --expect src/Home.tsx CURRENT -- python3 -m entry
 ```
 
 While enabled, ordinary writes, replacements and renames of locked originals fail, including in editors and terminals. Both agents use isolated Bash commands even outside Live. Native edit tools are blocked. The terminal uses `protect run --` followed by an executable and arguments. Each invocation runs in its own disposable copy, with the isolation limits below. The hook and terminal share version checks and backups.
 
-- If another writer changed a file, inspect its current contents before deciding whether to replace it. For the terminal, copy its current hash from `backup` and use `relay_cli protect run --expect src/Home.tsx CURRENT -- python3 -m entry`. Repeat `--expect PATH HASH` for each affected path. The command runs in the copy and the hash is checked before publishing. Use `relay_cli restore --expect CURRENT -- src/Home.tsx VERSION` for an explicit restore. Changes are never merged line by line.
+- Read each existing file first. To replace CURRENT in the terminal example, copy its current hash from `backup` and use `relay_cli protect run --expect src/Home.tsx CURRENT -- python3 -m entry`. Repeat `--expect PATH HASH` for each affected path. The command runs in the copy and the hash is checked before publishing. Use `relay_cli restore --expect CURRENT -- src/Home.tsx VERSION` for an explicit restore.
 - Run **`relay_cli protect off`** in that same worktree before moving the project, changing branches, removing hooks, editing ignore rules or deleting Relay state. Protection survives process exit and Live disconnection. If interrupted, check `protect status`, use `protect off` to release recorded locks, and verify the files and backups before resuming. Keep the private lock journal under `~/.relay` intact. It records relative paths and file identities.
 - The macOS user-immutable flag locks the worktree root, tracked and non-ignored regular files and their parent directories. Git metadata, ignored files and unrelated directories are outside the file inventory. Creating files inside locked directories is restricted. Existing locks, links, submodules, other owners, an unsupported filesystem, over 20,000 entries or a Relay store on another volume can prevent activation. Avoid projects with special metadata. Publication replaces file contents and can lose extended attributes or ACLs.
 - This protects against accidental overwrites. Owners can clear user flags. Relay briefly unlocks the target and its parent during publication and recovery. A concurrent external process can race this interval. Scripts run only in the copy, never during that interval. Use trusted code and approve only the specific rewritten command if macOS disallows nested isolation.
@@ -118,8 +118,8 @@ Use this **instead of** `protect on` when another process might write during pub
 ```sh
 relay_cli service start
 relay_cli service status
-relay_cli protect run -- python3 -m entry
 relay_cli backup -- src/Home.tsx
+relay_cli protect run --expect src/Home.tsx CURRENT -- python3 -m entry
 # When finished
 relay_cli service stop
 ```
@@ -127,11 +127,24 @@ relay_cli service stop
 - Use a standalone checkout under a private parent directory you own (mode 0700). The checkout must have its own user-owned `.git` directory. Install Relay outside it. macOS must allow the system helper to access that location. Check the path in the administrator prompt. No system account or permanent startup item is installed.
 - Startup replaces protected files with fresh inodes and temporarily transfers ownership of them and their directories. It needs the system Python, up to 128 MiB of source files and no extended ACLs, links, special flags or reserved tool directories in the inventory. Keep the parent private throughout. Git metadata, ignored files, the parent itself and privileged or deliberately uncooperative clients are outside this protection. Do not move the checkout, change branches, stage the temporary `.relay-writer` journal or delete Relay state. Ordinary Git may report different ownership until you stop.
 - A privileged supervisor handles ownership and waits for a worker confined to the checkout under a separate temporary UID. The worker receives versioned file requests on a local Unix socket. It checks each file again and atomically replaces it without letting ordinary processes write during the swap. The isolation, backup, `--expect` and `restore` commands above still apply. In a restricted Codex session, local socket access may require individual approval for the exact Relay restore command. Never run the original script with elevated permissions.
-- Each replacement is atomic. A batch can be interrupted partway through. After an interruption, check current hashes and backups. If normal shutdown fails, run `relay_cli service recover` at the same root to return ownership, then check `service status`. Recovery may ask for administrator authentication. It does not rewind file contents. Use `restore` for that. Original paths regain their recorded modes and new files default to 0600.
+- Each replacement is atomic. A batch can be interrupted partway through. Check the transaction procedure below after an interruption. If normal shutdown fails, run `relay_cli service recover` at the same root to return ownership, then check `service status`. Recovery may ask for administrator authentication. It does not rewind file contents. Use `restore` for that. Original paths regain their recorded modes and new files default to 0600.
+
+## Pre-publication checks and project recovery
+
+For direct edits, guard and strict hooks check reads and stale versions. New files need no prior read. Warn mode only warns. **The checks and batch recovery below apply when Relay publishes from a copy.** Use worktree protection or the writer service to route edits through that path.
+
+- If the original changes during isolation, Relay compares the starting, current and proposed versions. Only independent changes merge. Overlapping conflicts and removal of recorded peer additions stop publication. Line comparisons cannot establish intent.
+- Relay checks Python syntax, some local dependencies and relative JavaScript-family imports. It checks changed JS syntax when Node is available. Use project tests for TypeScript types, dynamic references and other gaps.
+- Register a trusted command for this worktree and branch with e.g. `relay_cli verify set -- python3 -m unittest discover`. Only a registered command runs as a project test. It must pass in an isolated copy within 60 seconds without network or ignored dependencies. Output is suppressed. Use `relay_cli verify status` and `relay_cli verify off` to inspect or disable it.
+- Relay compares file state across protection startup and shutdown. Pause external edits during transitions. Replacements happen per file so intermediate states may be visible. An unfinished journal blocks new publications. Inspect `relay_cli transaction status`, then roll back with `relay_cli transaction recover`. Recovery refuses to overwrite later changes. Ownership and chat recovery are separate operations.
+
+Run `relay_cli snapshot save`, find the saved ID with `relay_cli snapshot list` and get the current ID with `relay_cli snapshot status`. Substitute both IDs in `relay_cli snapshot restore SAVED --expect CURRENT` in the same worktree and branch. Relay saves a rescue copy first. **Restore can delete eligible files added since the snapshot.** Parent folders must exist.
+
+Relay keeps eight local, unencrypted snapshots. Each supports up to 10,000 plain text files, 1 MiB per file and 64 MiB total. Exclusions include Git-ignored files, untracked hidden paths, binaries and suspected credentials. Sensitive data detection is imperfect. Recovery after power or disk loss is not guaranteed.
 
 ## Shell protection and file backups
 
-Both features run automatically in Live. With both agents connected, guard checks common shell writes before execution. It recognizes literal targets in `>`, `>>`, `tee`, `sed -i`, `cp`, `mv`, `rm`, and file operations such as `git restore -- path` or `git checkout -- path`. Guard may reject a recognized write if a variable, wildcard, directory or earlier `cd` makes the destination uncertain. Use one explicit path per command. In `warn` mode, backups still run.
+Both features run automatically in Live. For each connected agent, guard checks common shell writes before execution. It recognizes literal targets in `>`, `>>`, `tee`, `sed -i`, `cp`, `mv`, `rm`, and file operations such as `git restore -- path` or `git checkout -- path`. Guard may reject a recognized write if a variable, wildcard, directory or earlier `cd` makes the destination uncertain. Use one explicit path per command. In `warn` mode, backups still run.
 
 In guard mode Relay parses a subset of shell syntax. Unrecognized scripts, indirect writes, complex commands, branch switches and external terminals can escape detection. After a missed write you can recover a version **only if it was saved earlier**.
 

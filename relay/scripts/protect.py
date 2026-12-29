@@ -100,6 +100,8 @@ def inventory(root, checking=False, known=(), service_uid=None):
 
 def release(root, store, data):
     """Also works after an interrupted activation or replacement."""
+    import snapshots
+    baseline = snapshots.before_stop(root, data)
     data["phase"] = "releasing"
     save(store, data)
     rows = dict(data["locks"])
@@ -126,20 +128,26 @@ def release(root, store, data):
                          ", ".join(map(conflicts.display, failures[:3])))
     (store / ROOM).unlink(missing_ok=True)
     (store / MARK).unlink()
+    snapshots.after_stop(root, baseline)
 
 
 def activate(root, store):
+    import snapshots
+    import transaction
+    transaction.ready(store)
     if sys.platform != "darwin" or root in (Path.home(), Path("/")):
         raise ValueError("macOS의 별도 Git 작업 폴더에서만 지원합니다.")
     if root.stat().st_dev != store.stat().st_dev:
         raise ValueError("보호 작업 폴더와 Relay 저장소가 같은 볼륨이어야 합니다.")
     generation = secrets.token_hex(12)
     data = dict(scope=backups.scope(root), generation=generation, phase="starting", locks=inventory(root))
+    baseline = snapshots.boundary(root)
     save(store, data)
     try:
         for name, expected in data["locks"].items():
             flag(root, name, expected, True)
-        if data["scope"] != backups.scope(root) or inventory(root, checking=True) != data["locks"]:
+        if (data["scope"] != backups.scope(root) or inventory(root, checking=True) != data["locks"]
+                or snapshots.boundary(root) != baseline):
             raise ValueError("보호 준비 중 파일 또는 브랜치 변경")
         save(store, dict(mode="strict", generation=generation, turns={}), ROOM)
         data["phase"] = "active"
@@ -214,8 +222,7 @@ def apply(root, store, name, content, mode, validate, create_only=False):
                 del locks[name]
             else:
                 if create_only:
-                    os.link(tmp, path)
-                    tmp.unlink()
+                    backups.create(tmp, path)
                 else:
                     os.replace(tmp, path)
                 locks[name] = new
@@ -299,13 +306,12 @@ def hook(root, store, agent, key, event, turn_id):
 def terminal(root, store, args, generation):
     import auto_isolate
     import isolate
-    from autosave import locked
     if not args.command:
         raise ValueError("protect run -- 명령을 지정하세요.")
     key = secrets.token_hex(6)
     shell = SimpleNamespace(runtime="/bin/sh",arguments=["-c",shlex.join(args.command)])
     with isolate.execute(root, shell, expected=True) as (copy, before, after):
-        with locked(store):
+        def refresh():
             links = Links(root, store, "terminal", key)
             if links.room["generation"] != generation:
                 raise ValueError("보호 모드가 바뀌었습니다.")
@@ -318,7 +324,8 @@ def terminal(root, store, args, generation):
                 for k in guard._keys(scope, target):
                     record = records.setdefault(k, {})
                     record["terminal"] = [key, version]
-            auto_isolate.publish(links, {"event":key}, {"scope":scope}, copy, before, after)
+            return links, {"event":key}, {"scope":scope}
+        auto_isolate.publish(root, store, refresh, copy, before, after)
 
 
 def run(root, store, args):

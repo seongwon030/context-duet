@@ -1,4 +1,4 @@
-"""Relay 3.9 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
+"""Relay 4.0 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
 import argparse
 from datetime import datetime
 import difflib
@@ -205,6 +205,17 @@ def main():
     commands = parser.add_subparsers(dest="cmd", required=True)
     commands.add_parser("list")
     commands.add_parser("service").add_argument("action", choices=("start", "status", "stop", "recover"))
+    commands.add_parser("transaction").add_argument("action", choices=("status","recover"))
+    verification = commands.add_parser("verify").add_subparsers(dest="action",required=True)
+    verification.add_parser("set").add_argument("command", nargs="+")
+    verification.add_parser("off")
+    verification.add_parser("status")
+    points = commands.add_parser("snapshot").add_subparsers(dest="action",required=True)
+    for verb in ("save","status","list"):
+        points.add_parser(verb)
+    rollback = points.add_parser("restore")
+    rollback.add_argument("version")
+    rollback.add_argument("--expect",required=True)
     protection = commands.add_parser("protect").add_subparsers(dest="action", required=True)
     for verb in ("on", "off", "status"):
         protection.add_parser(verb)
@@ -238,6 +249,16 @@ def main():
             raise ValueError("Git 작업 폴더 최상위에서 실행하세요.")
         return writer.run(root, storage(root), args.action)
     root = repository()
+    if args.cmd in ("transaction", "verify", "snapshot"):
+        import transaction
+        import safety
+        import snapshots
+        store = storage(root, create=True)
+        if args.cmd == "transaction":
+            return transaction.run(root, store, args.action)
+        if args.cmd == "verify":
+            return safety.configure(root, store, args)
+        return snapshots.run(root, store, args)
     if args.cmd == "service":
         import writer
         return writer.run(root, storage(root, create=args.action == "start"), args.action)

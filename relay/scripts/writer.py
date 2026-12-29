@@ -105,6 +105,9 @@ def clear(store, state):
 
 def start(root, store):
     from autosave import replace
+    import snapshots
+    import transaction
+    transaction.ready(store)
     dot = root / ".git"
     if (sys.platform != "darwin" or not os.getuid() or root in (Path.home(), Path("/"))
             or root.parent.stat().st_uid != os.getuid() or root.parent.stat().st_mode & 0o077
@@ -112,6 +115,7 @@ def start(root, store):
             or os.path.lexists(root / service.JOURNAL)):
         raise ValueError("macOS 개인 전용 상위 폴더(0700) 안의 독립 Git 저장소가 필요합니다.")
     locks = protect.inventory(root)
+    baseline = snapshots.boundary(root)
     rows = {}
     size = 0
     for name in locks:
@@ -153,7 +157,7 @@ def start(root, store):
         if not trusted(root) or backups.scope(root) != state["scope"]:
             raise ValueError("준비 중 작업 폴더 변경")
         now = protect.inventory(root, service_uid=state["uid"])
-        if now.keys() != locks.keys():
+        if now.keys() != locks.keys() or snapshots.boundary(root) != baseline:
             raise ValueError("준비 중 파일 목록 변경")
     except Exception:
         stop(root, store, state, False)
@@ -165,8 +169,10 @@ def start(root, store):
 
 
 def stop(root, store, state, recover):
+    import snapshots
     if protect.identity(root.stat()) != state["locks"]["."]:
         raise ValueError("원래 작업 폴더에서만 해제할 수 있습니다.")
+    baseline = snapshots.before_stop(root, state)
     state["phase"] = "stopping"
     protect.save(store, state)
     marker = root / service.JOURNAL
@@ -180,6 +186,7 @@ def stop(root, store, state, recover):
     for _ in range(200):
         if root.stat().st_uid == os.getuid() and not os.path.lexists(marker):
             clear(store, state)
+            snapshots.after_stop(root, baseline)
             return
         time.sleep(.05)
     raise ValueError("해제 미완료 · service recover로 다시 확인하세요.")

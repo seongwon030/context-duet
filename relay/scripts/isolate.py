@@ -24,6 +24,13 @@ PROFILE = """(version 1)
 MAX_BYTES = 128 * 1024 * 1024
 
 
+class Baseline(dict):
+    """Keep exact inputs in memory only until the isolated invocation finishes."""
+    def __init__(self):
+        super().__init__()
+        self.source = {}
+
+
 def checked_tree(root):
     """Reject incomplete scans. A skipped subtree would look like deletions."""
     pending = [root]
@@ -44,7 +51,7 @@ def checked_tree(root):
 
 
 def files(root, names, dest=None, strict=False):
-    result = {}
+    result = Baseline()
     remaining = MAX_BYTES
     for name in names:
         if not name or ".git" in name.parts or name.is_absolute() or ".." in name.parts:
@@ -76,6 +83,7 @@ def files(root, names, dest=None, strict=False):
             raise ValueError("사본 준비 중 파일 크기가 바뀌었습니다.")
         remaining -= len(data)
         if dest:
+            result.source[str(name)] = data
             target = dest / name
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as out:
@@ -84,6 +92,38 @@ def files(root, names, dest=None, strict=False):
                     os.fchmod(out.fileno(), 0o700)
         result[str(name)] = hashlib.sha256(data).digest()
     return result
+
+
+def launch(root, base, cwd, executable, args, *, quiet=False):
+    env = dict(HOME=str(base), TMPDIR=str(base), PATH="/usr/bin:/bin", LANG="en_US.UTF-8",
+               PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1")
+    if args.runtime == "/bin/sh":
+        # No inherited startup scripts, package tokens or project PATH entries.
+        dirs = []
+        for name in ("python3", "node", "npm"):
+            tool = shutil.which(name)
+            if tool and os.path.isabs(tool) and not Path(tool).resolve().is_relative_to(root):
+                parent = Path(tool).parent.resolve()
+                if not parent.is_relative_to(root) and str(parent) not in dirs:
+                    dirs.append(str(parent))
+        env["PATH"] = os.pathsep.join([*dirs, env["PATH"]])
+        env["npm_config_update_notifier"] = "false"
+    cmd = [SANDBOX, "-D", "WORK="+str(base), "-p", PROFILE,
+           str(Path(executable).absolute()), *args.arguments]
+    output = subprocess.DEVNULL if quiet else None
+    with subprocess.Popen(cmd, cwd=cwd, env=env, start_new_session=True, stdout=output, stderr=output,
+                          stdin=subprocess.DEVNULL) as child:
+        try:
+            rc = child.wait(timeout=60)
+        finally:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+    if rc and quiet:
+        raise ValueError(f"프로젝트 테스트 실패 ({rc}). 반영 중단")
+    if rc:
+        raise ValueError(f"격리 실행 실패 ({rc}). 원본에서 재시도하지 않았습니다.")
 
 
 @contextmanager
@@ -107,32 +147,7 @@ def execute(root, args, entry=None, expected=None):
         if entry and (entry not in before or backups.digest((copy / entry).read_bytes().decode(
                 "utf-8-sig").encode()) != expected):
             raise ValueError("실행할 스크립트가 바뀌었거나 사본에서 제외됐습니다.")
-        env = dict(HOME=str(base), TMPDIR=str(base), PATH="/usr/bin:/bin", LANG="en_US.UTF-8",
-                   PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1")
-        if args.runtime == "/bin/sh":
-            # No inherited startup scripts, package tokens or project PATH entries.
-            dirs = []
-            for name in ("python3", "node", "npm"):
-                tool = shutil.which(name)
-                if tool and os.path.isabs(tool) and not Path(tool).resolve().is_relative_to(root):
-                    parent = Path(tool).parent.resolve()
-                    if not parent.is_relative_to(root) and str(parent) not in dirs:
-                        dirs.append(str(parent))
-            env["PATH"] = os.pathsep.join([*dirs, env["PATH"]])
-            env["npm_config_update_notifier"] = "false"
-        cmd = [SANDBOX, "-D", "WORK="+str(base), "-p", PROFILE,
-               str(Path(executable).absolute()), *args.arguments]
-        with subprocess.Popen(cmd, cwd=copy / relative, env=env, start_new_session=True,
-                              stdin=subprocess.DEVNULL) as child:
-            try:
-                rc = child.wait(timeout=60)
-            finally:
-                try:
-                    os.killpg(child.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-        if rc:
-            raise ValueError(f"격리 실행 실패 ({rc}). 원본에서 재시도하지 않았습니다.")
+        launch(root, base, copy / relative, executable, args)
         outputs = checked_tree(copy) if expected else (p.relative_to(copy) for p in copy.rglob("*"))
         after = files(copy, outputs, strict=bool(expected))
         if (args.runtime == "/bin/sh" and before.keys() - after.keys()

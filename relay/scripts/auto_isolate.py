@@ -22,6 +22,8 @@ import live
 import protect
 import relay
 import script_targets
+import safety
+import transaction
 
 
 def signature(argv):
@@ -162,9 +164,10 @@ def check_file(root, name, version):
     return data, mode
 
 
-def publish(links, turn, job, copy, before, after):
+def plan(links, turn, job, copy, before, after):
     root, store = links.root, links.store
     names = sorted(n for n in before.keys() | after.keys() if before.get(n) != after.get(n))
+    transaction.ready(store)
     if len(names) > 32:
         raise ValueError("한 번에 32개 파일까지만 반영합니다.")
     scope = job["scope"] if links.name else links.branch
@@ -175,7 +178,9 @@ def publish(links, turn, job, copy, before, after):
         if (not backups.eligible(root, name) or not (root / name).parent.is_dir()
                 or any(x.lower() in (".codex",".claude",".agents",".relay") for x in Path(name).parts)):
             raise ValueError("지원하지 않는 파일 또는 경로입니다. 반영 중단")
-        old, mode = check_file(root, name, before.get(name))
+        old, mode = backups.read_file(root, name)
+        baseline = before.source.get(name)
+        raced = old != baseline
         new = check_file(copy, name, after[name])[0] if name in after else None
         target = conflicts.identify(root, root, name)
         if not target or target[2] != name or backups.busy(store, name):
@@ -183,55 +188,64 @@ def publish(links, turn, job, copy, before, after):
         keys = list(guard._keys(scope, target))
         if old is not None and room.get("guard_overflow") and not any(k in records for k in keys):
             raise ValueError("충돌 · 파일을 다시 읽으세요.")
-        for k in keys:
-            reason = guard._blocked(links, turn, records.get(k, {}),
-                                    backups.digest(old) if old is not None else guard.MISSING, "", time.time())
-            if reason:
-                raise ValueError("충돌 · " + conflicts.display(name) + " · " + reason)
-        changes[name] = old, new, mode
+        path_record = records.get(keys[0], {})
+        if raced:
+            if path_record.get(links.agent) != [links.key, transaction.version(baseline)]:
+                raise ValueError("충돌 · 격리 전 파일을 읽지 않았습니다.")
+            if any(records.get(k, {}).get("pending") for k in keys):
+                raise ValueError("충돌 · 편집 중인 파일입니다.")
+            new = safety.merge(baseline, old, new)
+        else:
+            for k in keys:
+                reason = guard._blocked(links, turn, records.get(k, {}), transaction.version(old), "", time.time())
+                if reason:
+                    raise ValueError("충돌 · " + conflicts.display(name) + " · " + reason)
+        safety.peer_diff(links, job["scope"], path_record, name, old, new)
+        if old != new:
+            changes[name] = old, new, mode
 
-    # Validate the entire batch before writing any original. Do not keep the
-    # worktree lock while user code runs; only the commit phase is serialized.
-    folder = store / ".backups"
-    for name, (old, new, mode) in changes.items():
-        if old is not None:
-            backups.save(folder, backups.key(job["scope"], name), old)
-    applied = []
-    try:
+    return changes
+
+
+def publish(root, store, refresh, copy, before, after):
+    from autosave import locked
+    with locked(store):
+        links, turn, job = refresh()
+        changes = plan(links, turn, job, copy, before, after)
+    if not changes:
+        print("Relay · 격리 실행 완료 · 반영 0 개", flush=True)
+        return
+    # A Stop or another edit must still reach the hook while tests run.
+    verify = safety.validate(root, store, changes)
+    with locked(store):
+        links, turn, job = refresh()
+        if changes != plan(links, turn, job, copy, before, after):
+            raise ValueError("충돌 · 테스트 중 반영 대상 변경")
+        scope = job["scope"] if links.name else links.branch
+        room = links.active()
+        records = room.setdefault("guard_files", {})
+        folder = store / ".backups"
         for name, (old, new, mode) in changes.items():
-            def validate():
-                if backups.scope(root) != job["scope"] or check_file(root, name, before.get(name)) != (old, mode):
-                    raise ValueError("충돌 · 파일 또는 브랜치가 변경됐습니다.")
-            protect.apply(root, store, name, new, mode, validate, create_only=old is None)
-            applied.append(name)
-        for name, (_, new, _) in changes.items():
-            check_file(root, name, after.get(name))
-            if new is not None:
-                backups.save(folder, backups.key(job["scope"], name), new)
-            current = backups.digest(new) if new is not None else guard.MISSING
-            for k in guard._keys(scope, conflicts.identify(root, root, name)):
-                record = records.get(k, {})
-                record.pop("pending", None)
-                record["writer"] = links.key
-                record[links.agent] = [links.key, current]
-                guard._put(room, k, record)
-        links.save()
-    except Exception:
-        failed = False
-        for name in reversed(applied):
-            old, new, mode = changes[name]
-            try:
-                def validate_rollback():
-                    data, current_mode = check_file(root, name, after.get(name))
-                    if (backups.scope(root) != job["scope"] or
-                            (old is not None and data is not None and current_mode != mode)):
-                        raise ValueError("복원 대상이 변경됐습니다.")
-                protect.apply(root, store, name, old, mode, validate_rollback, create_only=new is None)
-            except (OSError, ValueError):
-                failed = True
-        if failed:
-            raise ValueError("충돌 · 일부 파일 복원 보류. backup 목록과 파일을 확인하세요.")
-        raise
+            if old is not None:
+                backups.save(folder, backups.key(job["scope"], name), old)
+        def complete():
+            for name, (old, new, _) in changes.items():
+                if new is not None:
+                    backups.save(folder, backups.key(job["scope"], name), new)
+                current = transaction.version(new)
+                for k in guard._keys(scope, conflicts.identify(root, root, name)):
+                    record = records.get(k, {})
+                    record.pop("pending", None)
+                    record["writer"] = links.key
+                    safety.remember(record, links.key, old, new)
+                    record[links.agent] = [links.key, current]
+                    guard._put(room, k, record)
+            links.save()
+
+        transaction.commit(root, store, changes, complete, job["scope"], verify)
+    for name, (old, _, _) in changes.items():
+        if old != before.source.get(name):
+            print("Relay · 3-way 병합", conflicts.display(name), flush=True)
     print("Relay · 격리 실행 완료 · 반영", len(changes), "개", flush=True)
 
 
@@ -266,9 +280,9 @@ def main(agent, key, nonce, *argv):
             raise ValueError("스크립트 경로가 변경됐습니다.")
     args = SimpleNamespace(runtime=argv[0], arguments=list(argv[1:]))
     with isolate.execute(root, args, entry, job["source"]) as (copy,before,after):
-        with locked(store):
-            links, turn, job = context(root, store, agent, key, nonce, argv, claimed=job)
-            publish(links, turn, job, copy, before, after)
+        def refresh():
+            return context(root, store, agent, key, nonce, argv, claimed=job)
+        publish(root, store, refresh, copy, before, after)
 
 
 if __name__ == "__main__":

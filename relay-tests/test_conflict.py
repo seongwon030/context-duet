@@ -126,6 +126,7 @@ class ConflictTests(unittest.TestCase):
         self.fire("cx", "$relay live off")
         self.assertFalse(self.edit("cl"))
         self.pair()
+        self.fire("cl", "/relay live mode warn")
         self.fire("cl", "새 작업", turn="2")
         self.assertFalse(self.edit("cl", turn="2"))
 

@@ -167,7 +167,7 @@ def capture(agent, event):
     if kind == "PreToolUse" and event.get("tool_name") not in conflicts.TOOLS | {"Bash"}:
         return
     if kind in ("PreToolUse", "PostToolUse") and not any(
-            any((Path.home()/".relay").glob("*/"+marker)) for marker in (".live", protect.MARK)):
+            any((Path.home()/".relay").glob("*/"+marker)) for marker in (".live", protect.MARK, ".transaction")):
         return
     root = relay.repository(cwd)
     store = relay.storage(root, create=bool(control))
@@ -178,6 +178,9 @@ def capture(agent, event):
     path = folder / (key + ".json")
     turn_id = event.get("turn_id") or event.get("prompt_id") or ""
     with hook_lock(store, kind, path, turn_id):
+        if kind == "PreToolUse" and (store / ".transaction").exists():
+            guard.deny("미완료된 반영이 있습니다. 터미널에서 transaction recover를 확인하세요.")
+            return
         if (store / protect.MARK).exists():
             try:
                 protect.hook(root, store, agent, key, event, turn_id)

@@ -1,4 +1,4 @@
-"""Relay 3.2 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
+"""Relay 3.3 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
 import argparse
 from datetime import datetime
 import difflib

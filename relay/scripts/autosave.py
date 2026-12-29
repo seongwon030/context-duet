@@ -19,6 +19,7 @@ if __name__ == "__main__":
 import relay
 import live
 import conflicts
+import guard
 from repo_state import compare, snapshot
 
 TTL = 7 * 86400
@@ -197,6 +198,16 @@ def capture(agent, event):
                     data["checksum"] = relay.checksum(data, "")
                     replace(path, json.dumps(data, ensure_ascii=True))
                 elif links.active() and current["link"] == links.active()["generation"]:
+                    try:
+                        reason = guard.check(links, current, event)
+                    except (Deadline, OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+                        if kind == "PreToolUse" and guard.enforcing(links):
+                            guard.deny("파일 상태를 확인할 수 없습니다. 대상과 크기를 확인하세요.")
+                            return
+                        reason = ""
+                    if reason:
+                        guard.deny(reason)
+                        return
                     warning = conflicts.check(links, current, event)
                     live.output(kind, links.collect() if kind == "PostToolUse" else "", warning)
             return
@@ -262,7 +273,8 @@ if __name__ == "__main__":
     signal.signal(signal.SIGALRM, timeout)
     signal.setitimer(signal.ITIMER_REAL, 1.5)
     try:
-        capture(sys.argv[1], json.loads(sys.stdin.buffer.read(1048577)))
+        # Include full-file Write and Read events, with a bounded input buffer.
+        capture(sys.argv[1], json.loads(sys.stdin.buffer.read(16 * 1024 * 1024 + 1)))
     except Exception:
         pass
     finally:

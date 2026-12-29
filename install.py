@@ -38,6 +38,16 @@ V31 = {
 }
 
 
+V32 = {
+    "SKILL.md": "fca3a1d477db46fd37effece5d4a5b1b5f5f1633444c30407f3ea1344d709b5f",
+    "scripts/autosave.py": "0d882f0849d2c6c20312eb098550d847818d680f1d706bd7fee4a5f5de8965bd",
+    "scripts/conflicts.py": "f7515d01507d123cf58b518baa00866b7db4b7bd594ce4d5e544963484df94c5",
+    "scripts/live.py": "b82e168186868863091f7e132ac61522284465d9c1a21818bb69c37a1c3c533d",
+    "scripts/relay.py": "5c23a14a45c52412e331b60b05bb354c2186619d9a9f1138472610f62d2fce3e",
+    "scripts/repo_state.py": "bfb9b3cc1f93fcb86928c8958457686cff0956d0e485fa42d0ae2d5f78d29f06"
+}
+
+
 def current(path):
     if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
         raise ValueError(f"연결된 경로입니다. {path}")
@@ -70,11 +80,11 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
+            for rel in ("scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:

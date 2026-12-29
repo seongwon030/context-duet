@@ -23,6 +23,7 @@ class ConflictTests(unittest.TestCase):
             self.pair()
         self.fire("cx", "첫 작업")
         self.fire("cl", "다음 작업")
+        self.assertIn("warn", self.fire("cx", "$relay live mode warn"))
 
     def edit(self, who, name="home.txt", kind=PRE, tool=None, body=None, **kw):
         if not tool:

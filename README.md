@@ -63,17 +63,23 @@ The first chat waits. The second confirms the connection. Now try these prompts 
 2. **Claude Code** — “Review the chart Codex just added. Improve the labels and tell me which edge cases still need tests.”
 3. **Codex** — “Read the updated files and add the missing tests. Keep Claude’s label changes.”
 
-Each agent receives new excerpts at its next ordinary prompt or after a tool finishes, even during an ongoing turn. Relay does not wake an idle agent, replay pre-connection messages, or prevent concurrent edits. Let one agent finish editing a file before the other takes over.
+Each agent receives new excerpts at its next ordinary prompt or after a tool finishes, even during an ongoing turn. Relay does not wake an idle agent or replay pre-connection messages. Let one agent finish editing a file before the other takes over.
 
-## Same-file warnings
+## Prevent stale edits
 
-When two Live partners edit the same file in the same worktree and branch, Relay warns about possible overlap. This works with both named and automatic pairs. After upgrading from 3.1, review and approve the new Relay `PreToolUse` entry in Codex `/hooks`.
+**Guard is on by default** once both agents have joined an automatic or named Live connection. If Codex reads a file and Claude Code changes it, Relay rejects Codex’s stale edit before execution, even after Claude finishes its turn. The reverse works too. A pending edit temporarily reserves the file. Different lines in the same file count as one target.
 
-The second editor gets a warning through the pre-edit hook. The first gets a notice on the next tool callback or at turn end. The host controls when messages appear. Warnings are in Korean. They never block or undo an edit. Even changes to different lines can overlap at the file level. Re-read the file and diff before editing further.
+After a denial, wait for any ongoing edit to finish. Ask Claude Code to use a full **Read** or Codex to run **`cat path/to/file`** as a standalone command. Relay checks the returned text against the current file. Reapply only the intended change, preserving the other edit. If the changes disagree, stop and resolve the conflict. A fresh read cannot guarantee that the next edit preserves the other agent’s intent.
 
-- Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit` and `NotebookEdit`, up to 256 target paths per call. Shell commands, external editors, unpaired chats, subagents and prompts excluded by sensitive-text filters are outside its coverage.
-- An edit intent counts for 90 seconds and a post-edit record for up to 10 minutes. The claim ends when the turn finishes. A cancelled edit can briefly trigger a warning.
-- Conflict metadata uses file identifiers and expiry times. Queued notices may include short relative paths. The detector stores no patch bodies or tool output.
+| Current Live connection, both apps | Codex | Claude Code |
+| --- | --- | --- |
+| Check mode | `$relay live mode status` | `/relay live mode status` |
+| Only warn about overlap | `$relay live mode warn` | `/relay live mode warn` |
+| Restore protection | `$relay live mode guard` | `/relay live mode guard` |
+
+- Coverage is limited to the same Git worktree and branch. Relay checks Codex `apply_patch` and Claude Code `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. From 3.1, approve Relay’s new `PreToolUse` hook in Codex `/hooks`. From 3.2, the four hook registrations stay unchanged.
+- This is a hook check, not a filesystem lock. Shell writes, external editors, unlinked turns, subagents, sensitive prompts excluded from sharing, missed hooks and oversized events (about 16 MiB) can bypass it. Split patches above 256 targets or 32 MiB of file data. A verified read requires the full text of a file up to 8 MiB. If a file was deleted, stop and confirm before recreating it.
+- Pending edits last up to 90 seconds. Overlap warnings last up to 10 minutes or until turn end. Guard keeps up to 1,024 recent path and inode records per Live connection across turns, with fingerprints and session identifiers. After that limit, read unrecognized existing files before editing. Notices may include short relative paths. Guard does not save file contents or patch bodies.
 
 ## Save and recover
 

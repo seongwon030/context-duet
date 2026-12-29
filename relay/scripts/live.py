@@ -14,7 +14,7 @@ from repo_state import git
 
 LIFETIME = 24 * 3600
 PEER = {"codex": "claude-code", "claude-code": "codex"}
-HELP = "live auto on|status|off · live on 이름 · live status · live off"
+HELP = "live auto on|status|off · live on 이름 · live status · live off · live mode guard|warn|status"
 CONTROL = re.compile(r"^(?:[$/]relay|\[\$relay\]\([^\n]*/relay/SKILL\.md\))(?=\s|$)", re.I)
 
 
@@ -34,6 +34,8 @@ def parse(prompt):
         return "off"
     if len(parts) == 3 and parts[1] == "auto" and parts[2] in ("on", "off", "status"):
         return "auto " + parts[2]
+    if len(parts) == 3 and parts[1] == "mode" and parts[2] in ("guard", "warn", "status"):
+        return "mode " + parts[2]
     if len(parts) == 3 and parts[1] == "on" and relay.NAME.fullmatch(parts[2]):
         return "on " + parts[2]
     return "invalid"
@@ -200,6 +202,16 @@ class Links:
             return "한 줄로 입력하세요. " + HELP
         if action.startswith("auto "):
             return self.project_command(action, enabled)
+        if action.startswith("mode "):
+            room = self.rooms.get(self.name) if self.name else self.active()
+            if not room:
+                return "현재 대화에 Live 연결이 없습니다. 연결 후 일반 요청을 먼저 보내세요."
+            mode = action.split()[1]
+            if mode != "status":
+                room["mode"] = mode
+                self.save()
+            return ("현재 연결 양쪽 · " + ("warn · 경고만 표시" if room.get("mode") == "warn"
+                                             else "guard · 오래된 편집 차단"))
         if action == "status" and not self.name and self.project is not None:
             return self.project_command("auto status", enabled)
         if action == "off":

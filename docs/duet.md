@@ -6,13 +6,13 @@
 
 ## Start a session
 
-Sign in to both tools, [install and approve the hooks](../README.md#install), and open a trusted macOS Git checkout on a branch with a commit. Start with a clean working tree, including untracked files. The original checkout must have protection mode and the dedicated writer off.
+Sign in to both tools, [install and approve the hooks](../README.md#install), and open a trusted Git checkout on macOS, Linux or Windows on a branch with a commit. Start with a clean working tree, including untracked files. The original checkout must have protection mode and the dedicated writer off.
 
 ```sh
 python3 -I -S -B ~/.codex/skills/relay/scripts/duet.py booking
 ```
 
-The package entry point is `npx context-duet@6.1.0 duet booking`. Open the full URL printed in the terminal. Its fragment holds the private access key. Keep it private. Only one dashboard may own the same session.
+The package entry point is `npx context-duet@7.0.0 duet booking`. Open the full URL printed in the terminal. Its fragment holds the private access key. Keep it private. Only one dashboard may own the same session.
 
 ## Choose one workflow
 

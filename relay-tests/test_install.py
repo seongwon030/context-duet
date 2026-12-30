@@ -12,7 +12,7 @@ class InstallerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             home = Path(d)
             cli = Path(__file__).resolve().parents[1] / "install.py"
-            env = dict(os.environ,HOME=d)
+            env = dict(os.environ,HOME=d,USERPROFILE=d)
             original = {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo existing"}]}],
                                 "PostToolUse":[{"hooks":[{"type":"command","command":"echo other"}]}],
                                 "PreToolUse": [], "UserPromptSubmit": []},"untouched":"keep"}
@@ -29,7 +29,7 @@ class InstallerTests(unittest.TestCase):
                         for event in ("Stop","UserPromptSubmit","PostToolUse","PreToolUse"):
                             group=data["hooks"][event].pop()
                             if event == "PreToolUse":
-                                self.assertEqual(group["matcher"], "^Bash$")
+                                self.assertEqual(group["matcher"], "^(Bash|PowerShell|Powershell|powershell|pwsh)$" if os.name=="nt" else "^Bash$")
                                 self.assertTrue((path.parent/"skills/relay/scripts/backups.py").is_file())
                                 group=data["hooks"][event].pop()
                                 self.assertIn("matcher",group)
@@ -48,19 +48,20 @@ class InstallerTests(unittest.TestCase):
         repo = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory).resolve()
-            env = dict(os.environ, HOME=str(home))
+            env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
             env.pop('NODE_PATH', None)
+            env.pop('PYTHONPATH', None)
             packed = subprocess.check_output(
-                ['npm','pack','--offline','--ignore-scripts','--silent',
+                ['npm.cmd' if os.name == 'nt' else 'npm','pack','--offline','--ignore-scripts','--silent',
                  '--cache', str(home/'cache'),'--pack-destination',str(home)],
                 cwd=repo, env=env, text=True).strip()
             with tarfile.open(home/packed) as archive:
-                for name in ('structured','webcheck'):
-                    for suffix in ('scripts/'+name+'.py', 'bundle/scripts/'+name+'.cjs'):
-                        relative = 'package/relay/'+suffix
-                        path = home/relative
-                        path.parent.mkdir(exist_ok=True,parents=True)
-                        path.write_bytes(archive.extractfile(relative).read())
+                for suffix in ('scripts/structured.py', 'scripts/portable_fs.py', 'scripts/webcheck.py',
+                               'bundle/scripts/structured.cjs', 'bundle/scripts/webcheck.cjs'):
+                    relative = 'package/relay/'+suffix
+                    path = home/relative
+                    path.parent.mkdir(exist_ok=True,parents=True)
+                    path.write_bytes(archive.extractfile(relative).read())
             scripts = home/'package/relay/scripts'
             subprocess.run([sys.executable,'-B','-c',
                             "import structured; structured.validate('test.ts',b'export const x=2')"],

@@ -37,5 +37,7 @@ jobs:
       - name: Windows npm shim
         if: runner.os == 'Windows'
         run: .\test-package\node_modules\.bin\context-duet.cmd preview
+      - name: Preview plugins and browser bridge
+        run: node --test relay-tests/plugin.test.cjs relay-tests/bridge.test.cjs
       - name: Native hooks, merge and recovery
         run: python relay-tests/portable_suite.py

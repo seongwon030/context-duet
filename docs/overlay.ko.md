@@ -17,7 +17,7 @@
 **React 컴포넌트를 소스와 연결하려면** 앱에 개발용 플러그인을 설치하세요. 확장 없이도 됩니다. 프로젝트 설정 변경은 세션을 열기 전에 커밋하세요.
 
 ```sh
-npm install -D context-duet@6.1.0
+npm install -D context-duet@7.0.0
 ```
 
 Vite의 기존 플러그인 배열 앞에 `duet()`을 추가합니다.

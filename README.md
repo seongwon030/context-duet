@@ -1,13 +1,13 @@
 # ContextDuet
 
-**Give Codex and Claude Code separate tasks in one Git project on macOS.** Each app can pick up decisions the other makes as they work.
+**Give Codex and Claude Code separate tasks in one Git project on macOS, Windows or Linux.** Each app can pick up decisions the other makes as they work.
 
 Open the same folder in both apps. In parallel mode, ContextDuet gives each app its own Git worktree, checks their combined changes, then applies them to your original checkout.
 
 <div align="center">
 
 [![npm](https://img.shields.io/npm/v/context-duet?color=cb3837)](https://www.npmjs.com/package/context-duet)
-![macOS](https://img.shields.io/badge/macOS-000000?logo=apple)
+![macOS, Windows, Linux](https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-252931)
 [![MCP Registry](https://img.shields.io/badge/MCP-Registry-5a67d8)](https://registry.modelcontextprotocol.io/?q=ContextDuet)
 [![MIT License](https://img.shields.io/badge/license-MIT-16856a)](LICENSE)
 
@@ -19,7 +19,7 @@ Open the same folder in both apps. In parallel mode, ContextDuet gives each app 
 
 *The 5.3.2 dashboard replaying the [billing experiment](#five-tasks-three-workflows). The interface is in Korean with English captions.*
 
-**Web merges in 6.0** · If Codex adds a test ID and Claude adds an accessible name to the same button, ContextDuet checks both changes together. If they set the return window to 14 and 30 days, the existing value stays in place. Pick a side or edit the disputed region on the [dashboard](docs/duet.md) to run the checks again.
+**Web merges** · If Codex adds a test ID and Claude adds an accessible name to the same button, ContextDuet checks both changes together. If they set the return window to 14 and 30 days, the existing value stays in place. Pick a side or edit the disputed region on the [dashboard](docs/duet.md) to run the checks again.
 
 ## Contents
 
@@ -51,16 +51,26 @@ Both apps need the same rule. **Applications close at 6 p.m. sharp.** When one a
 
 ### Install
 
-On the same Mac account, install Git, Python 3.9+, Node.js with npm, and Xcode Command Line Tools. Install the Codex and Claude Code CLIs and sign in to both tools.
+Install Git, Python 3.9+, Node.js and npm under one user account. Sign in to Codex and Claude Code. Basic collaboration works on native Windows without WSL. The Mac menu bar requires Xcode Command Line Tools.
+
+| OS | Project status | Isolation for registered tests and scripts |
+| --- | --- | --- |
+| macOS | Menu bar and local status page | sandbox-exec |
+| Windows | Per-user login service and local status page | Docker Desktop with Linux containers |
+| Linux | XDG autostart and local status page | Bubblewrap, or Docker when absent |
+
+For Docker, run `docker pull node:20` on the local engine first. Check isolation with `doctor`. A required check that cannot run in isolation holds the merge. The optional `protect` file locks and dedicated writer for external writes are macOS-only.
+
+> **7.0 test branch** · The npm examples below apply after publication. To try the branch now, build from Git below and replace `npx context-duet@7.0.0` with `node "/absolute/path/to/context-duet/cli.cjs"`.
 
 ```sh
-npx context-duet@6.1.0 preview
-npx context-duet@6.1.0 install
+npx context-duet@7.0.0 preview
+npx context-duet@7.0.0 install
 ```
 
 1. Review the [installer](install.py) and [hooks](relay/scripts/autosave.py). **Codex hooks run outside the sandbox.** Approve the five ContextDuet hooks in your terminal.
 2. For manual handoffs in Codex desktop, accept the MCP registration prompt. You can skip it for parallel editing.
-3. Run `npx context-duet@6.1.0 doctor`. Look for five trusted Codex hooks and five registered Claude Code hooks. To approve pending hooks, run `npx context-duet@6.1.0 trust`.
+3. Run `npx context-duet@7.0.0 doctor`. Look for five trusted Codex hooks and five registered Claude Code hooks. To approve pending hooks, run `npx context-duet@7.0.0 trust`.
 
 <details>
 <summary>Which five hooks should I see?</summary>
@@ -69,7 +79,7 @@ npx context-duet@6.1.0 install
 | --- | --- |
 | `UserPromptSubmit` | Handle pairing commands and deliver new excerpts |
 | `PreToolUse` · edits | Check whether the agent read the file and whether it changed since |
-| `PreToolUse` · `^Bash$` | Inspect shell writes and route commands to isolation |
+| `PreToolUse` · Bash · Windows PowerShell | Inspect shell writes and route commands to isolation |
 | `PostToolUse` | Record reads and edits and deliver new excerpts |
 | `Stop` | Check for late decisions and save a final reply excerpt |
 
@@ -79,14 +89,14 @@ npx context-duet@6.1.0 install
 <summary>Build from a Git checkout</summary>
 
 ```sh
-git clone https://github.com/seongwon030/context-duet.git
+git clone --branch test/7.0-portable https://github.com/seongwon030/context-duet.git
 cd context-duet
 npm ci
 npm run build
-python3 install.py preview
+node cli.cjs preview
 ```
 
-Review the files, then run `python3 install.py install` in the same directory.
+Review the files, then run `node cli.cjs install` in the same directory.
 
 </details>
 
@@ -100,10 +110,10 @@ In the original folder of a trusted Git project, switch to a branch with at leas
 > Setup enables autosave and Live sharing by default. Future chats on this checkout and branch can connect too. The other model provider may process excerpts of prompts, replies and code. Add `--no-share` to skip enabling sharing. Existing Live settings stay in place.
 
 ```sh
-npx context-duet@6.1.0 setup --parallel
+npx context-duet@7.0.0 setup --parallel
 ```
 
-This installs a macOS login item and menu bar app. To let both apps edit the original checkout directly, choose [shared mode](docs/always.md) by omitting `--parallel` during setup.
+Setup starts the service and registers it for your next desktop login. To let both apps edit the original checkout directly, choose [shared mode](docs/always.md) by omitting `--parallel` during setup.
 
 ### Register a project test
 
@@ -138,7 +148,7 @@ Hooks direct each app to its own working folder. You can start the next chat wit
 
 ## Live dashboard
 
-Select your project in the macOS menu bar and click **대시보드 열기** (Open dashboard).
+Run `npx context-duet@7.0.0 always menu` and open the private local URL. On macOS you can also select your project in the menu bar and click **대시보드 열기** (Open dashboard).
 
 - **전달** counts batches delivered to an app. **응답 표식** counts optional markers the app returned in its replies. Zero markers can still mean the work is complete.
 - Expand **병합 후보** (merge candidate) to compare the combined code with each app’s edits. After a successful update, the file row reads **원본 반영 완료** (applied).
@@ -148,7 +158,7 @@ A review-only turn can count when both apps finish normally and the files match 
 
 ## Manual handoffs and MCP
 
-When you work in one app at a time, give the task a name. If you skipped MCP registration for Codex desktop, run `npx context-duet@6.1.0 mcp-install` and open a new chat.
+When you work in one app at a time, give the task a name. If you skipped MCP registration for Codex desktop, run `npx context-duet@7.0.0 mcp-install` and open a new chat.
 
 | Step | Chat | Command |
 | --- | --- | --- |
@@ -159,7 +169,7 @@ When you work in one app at a time, give the task a name. If you skipped MCP reg
 
 ![Codex and Claude Code pass a weekly chart and its missing Sunday test back and forth.](docs/assets/live-en.svg)
 
-The [official MCP Registry entry](https://registry.modelcontextprotocol.io/?q=ContextDuet) exposes `send`, `list` and `resume`. For MCP alone, use `npx -y context-duet@6.1.0 mcp` as a stdio command from your Git worktree. This installs no hooks or menu bar app.
+The [official MCP Registry entry](https://registry.modelcontextprotocol.io/?q=ContextDuet) exposes `send`, `list` and `resume`. For MCP alone, use `npx -y context-duet@7.0.0 mcp` as a stdio command from your Git worktree. This installs no hooks or menu bar app.
 
 ## Stale edits in a shared folder
 
@@ -208,9 +218,9 @@ One run per task and workflow, using fresh delegated Codex app chats and fresh C
 
 | Where | Command | Purpose |
 | --- | --- | --- |
-| Terminal | `npx context-duet@6.1.0 always status` | Check project enrollment |
-| Terminal | `npx context-duet@6.1.0 always off` | Disconnect this project |
-| Terminal | `npx context-duet@6.1.0 duet booking` | Start a session with one goal for both CLIs |
+| Terminal | `npx context-duet@7.0.0 always status` | Check project enrollment |
+| Terminal | `npx context-duet@7.0.0 always off` | Disconnect this project |
+| Terminal | `npx context-duet@7.0.0 duet booking` | Start a session with one goal for both CLIs |
 | Codex / Claude Code | `$relay live on weekly` / `/relay live on weekly` | [Pair two specific chats](docs/usage.md#pair-two-specific-chats) |
 | Codex / Claude Code | `$relay recover --list` / `/relay recover --list` | Find an interrupted chat |
 
@@ -224,6 +234,7 @@ ContextDuet stores unencrypted data under `~/.relay/`. Once you use ContextDuet 
 
 ## Release notes
 
+- **7.0.0** · Add Windows and Linux collaboration and separate platform-specific protection and isolation.
 - **6.1.0** · Separate partial and final checks and retain unrelated merge candidates on failure.
 - **6.0.0** · Merge web files by structure, check types, apply independent changes early and resolve conflicts by region.
 - **5.3.2** · The dashboard separates delivery counts from response markers. File rows and expanded diffs reflect a completed merge or undo.

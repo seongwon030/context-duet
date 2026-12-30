@@ -79,7 +79,7 @@ On an active Live turn, run a trusted script as usual, for example `python3 upda
 2. The runner executes in a disposable copy with the preview limits below. On success it checks every changed file against the original snapshot, active edit reservations and the latest version seen by this session. A conflict, unsupported output or failed run stops the batch. Read the full current file, preserve the other edits and revise the script before retrying. Reading a file confirms its version. It does not merge edits.
 3. Eligible additions, edits and deletions are applied automatically with backups. Use `backup` and `restore` above to recover. The batch supports up to 32 regular UTF-8 files of at most 1 MiB each with existing parent directories. Replacements are atomic per file. Rollback after an error is best effort and external writers can still race.
 
-Both isolation modes require macOS and `sandbox-exec`. Use trusted scripts only. A missing hook, excluded prompt or unrecognized invocation does not receive this protection.
+Isolation uses sandbox-exec on macOS, Bubblewrap on Linux and a local Linux Docker engine on Windows or when Bubblewrap is absent on Linux. Bubblewrap needs user namespaces. For Docker, prepare `node:20` locally first. The runner does not pull images. Run `doctor` before registering checks. If the backend cannot start, execution stops. Use trusted scripts only. A missing hook, excluded prompt or unrecognized invocation does not receive this protection.
 
 ### Optional isolated preview
 
@@ -90,7 +90,7 @@ Use this to preview a trusted script. Each explicit preview runs once in a dispo
 | Python | `$relay isolate python3 tools/update.py` | `/relay isolate python3 tools/update.py` |
 | Node | `$relay isolate node tools/update.js` | `/relay isolate node tools/update.js` |
 
-From a terminal, try `python3 -B ~/.codex/skills/relay/scripts/relay.py isolate python3 tools/update.py`. The preview uses macOS `sandbox-exec` to restrict writes outside the temporary folder and network access. It stops if unavailable or nested isolation is denied. Scripts can read external files and print output. Only run trusted code.
+From a terminal, try `python3 -B ~/.codex/skills/relay/scripts/relay.py isolate python3 tools/update.py`. The preview uses the selected backend to restrict writes outside the temporary folder and network access. It stops if unavailable or nested isolation is denied. Scripts can read external files and print output. Only run trusted code.
 
 The copy includes tracked files and non-ignored untracked files in the current worktree. It skips `.git`, links, and common sensitive filenames. Limits are 10,000 files, 128 MiB and 60 seconds. A limited environment and missing ignored dependencies or configuration can change the result.
 
@@ -101,7 +101,7 @@ Use `live mode strict` in either connected chat after joining Live. For project 
 For example, `python3 -m entry` can import a module that overwrites a file. An `npm run build` script can do the same several calls later. Strict routes both through a temporary copy, even if ContextDuet cannot predict which files they will change. The runner compares the actual changes, checks for conflicts and backs up eligible files before applying them. One conflict holds the entire batch. Use the backup and restore commands below to recover an earlier version. Native edit tools retain stale-file checks.
 
 - Only a small set of standalone reads such as `cat file.txt`, `pwd` and `ls` go directly to system binaries. ContextDuet also recognizes its own checked CLI operations (including backup and restore) and exact one-use runner retries. Redirections, pipelines, project executables and unknown commands run inside the copy via `/bin/sh -c`. The shell's final exit code determines success. Run independent changes separately. Only file contents are published. Permission changes are discarded. Deletions are held if the run also leaves output outside the temporary project.
-- The same macOS isolation, trust, permission and file limits described above apply. Review the actual runner and arguments before approving a one-time execution. There is no direct fallback if isolation fails. Network access is restricted, and the copy excludes Git metadata and ignored dependencies. Git commands, shell-specific syntax and builds may fail. Scripts can still read external files. Use only trusted code.
+- The same isolation, trust, permission and file limits described above apply. Review the actual runner and arguments before approving a one-time execution. There is no direct fallback if isolation fails. Network access is restricted, and the copy excludes Git metadata and ignored dependencies. Git commands, shell-specific syntax and builds may fail. Scripts can still read external files. Use only trusted code.
 - Strict applies to the active Live connection and hooked commands. An existing strict member without a valid linked turn may be blocked. Send an ordinary request without sensitive content. External terminals, other tools, inactive sessions and missing hooks remain outside this protection.
 
 ## Optional worktree protection on macOS

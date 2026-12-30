@@ -1,13 +1,13 @@
 # ContextDuet
 
-Codex와 Claude Code가 한 Git 프로젝트에서 **서로의 결정을 공유하며 동시에 코드를 수정**할 수 있게 해 주는 macOS 도구입니다.
+Codex와 Claude Code가 한 Git 프로젝트에서 **서로의 결정을 공유하며 동시에 코드를 수정**할 수 있게 해 주는 도구입니다. macOS, Windows, Linux에서 사용할 수 있습니다.
 
 두 앱에서 같은 폴더를 열고 각자 맡을 일을 알려 주세요. 독립 모드에서는 각 앱이 별도 Git 워크트리에서 편집합니다. ContextDuet이 두 변경을 합쳐 검사한 뒤 원본에 반영합니다.
 
 <div align="center">
 
 [![npm](https://img.shields.io/npm/v/context-duet?color=cb3837)](https://www.npmjs.com/package/context-duet)
-![macOS](https://img.shields.io/badge/macOS-000000?logo=apple)
+![macOS, Windows, Linux](https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-252931)
 [![MCP Registry](https://img.shields.io/badge/MCP-Registry-5a67d8)](https://registry.modelcontextprotocol.io/?q=ContextDuet)
 [![MIT License](https://img.shields.io/badge/license-MIT-16856a)](LICENSE)
 
@@ -19,7 +19,7 @@ Codex와 Claude Code가 한 Git 프로젝트에서 **서로의 결정을 공유�
 
 *5.3.2 대시보드에서 [결제 실험](#다섯-가지-과제와-세-가지-작업-방식)을 재생한 화면입니다.*
 
-**6.0 웹 병합** · 같은 결제 버튼에 Codex가 테스트용 속성을, Claude가 접근성 이름을 추가하면 두 속성을 함께 검사합니다. 반품 기한을 각각 14일과 30일로 바꿨다면 기존 값을 유지합니다. [대시보드](docs/duet.ko.md)에서 충돌 구간을 직접 고치거나 한쪽을 고르면 다시 검사합니다.
+**웹 병합** · 같은 결제 버튼에 Codex가 테스트용 속성을, Claude가 접근성 이름을 추가하면 두 속성을 함께 검사합니다. 반품 기한을 각각 14일과 30일로 바꿨다면 기존 값을 유지합니다. [대시보드](docs/duet.ko.md)에서 충돌 구간을 직접 고치거나 한쪽을 고르면 다시 검사합니다.
 
 ## 목차
 
@@ -51,16 +51,26 @@ Codex와 Claude Code가 한 Git 프로젝트에서 **서로의 결정을 공유�
 
 ### 설치
 
-같은 Mac 계정에 Git, Python 3.9 이상, Node.js와 npm, Xcode Command Line Tools를 준비하세요. Codex와 Claude Code CLI를 설치하고 두 도구에 로그인하세요.
+같은 사용자 계정에 Git, Python 3.9 이상, Node.js와 npm을 설치하고 Codex와 Claude Code에 로그인하세요. Windows에서 기본 협업에는 WSL이 필요하지 않습니다. macOS 메뉴바에는 Xcode Command Line Tools가 필요합니다.
+
+| 운영체제 | 프로젝트 상태 | 등록한 테스트와 스크립트 격리 |
+| --- | --- | --- |
+| macOS | 메뉴바와 로컬 상태 화면 | sandbox-exec |
+| Windows | 사용자 로그인 시 시작하는 서비스와 로컬 상태 화면 | Docker Desktop의 Linux 컨테이너 |
+| Linux | XDG 자동 시작과 로컬 상태 화면 | Bubblewrap, 미설치 시 Docker |
+
+Docker를 쓴다면 먼저 로컬 엔진에서 `docker pull node:20`을 실행하세요. `doctor`로 격리 실행 가능 여부를 확인하세요. 격리가 필요한 검사를 실행할 수 없으면 병합을 보류합니다. 외부 앱의 직접 쓰기를 제한하는 `protect`와 전용 쓰기 서비스는 macOS 전용입니다.
+
+> **7.0 시험 브랜치** · 아래 npm 명령은 배포 후 사용할 예시입니다. 지금 시험하려면 아래 Git 빌드 절차를 따르고 `npx context-duet@7.0.0` 부분을 `node "빌드한 폴더의 절대 경로/cli.cjs"`로 바꾸세요.
 
 ```sh
-npx context-duet@6.1.0 preview
-npx context-duet@6.1.0 install
+npx context-duet@7.0.0 preview
+npx context-duet@7.0.0 install
 ```
 
 1. [설치 대상](install.py)과 [훅](relay/scripts/autosave.py)을 검토하세요. **Codex 훅은 샌드박스 밖에서 실행됩니다.** 터미널에서 ContextDuet 훅 5개를 승인하세요.
 2. Codex 앱에서 수동 인계도 사용하려면 이어서 MCP 등록을 승인하세요. 동시 작업만 한다면 건너뛰어도 됩니다.
-3. `npx context-duet@6.1.0 doctor`로 Codex 훅 5개가 신뢰 상태이고 Claude Code 훅 5개가 등록됐는지 확인하세요. 승인 대기 중이면 `npx context-duet@6.1.0 trust`를 실행하세요.
+3. `npx context-duet@7.0.0 doctor`로 Codex 훅 5개가 신뢰 상태이고 Claude Code 훅 5개가 등록됐는지 확인하세요. 승인 대기 중이면 `npx context-duet@7.0.0 trust`를 실행하세요.
 
 <details>
 <summary>승인할 훅 5개 확인하기</summary>
@@ -69,7 +79,7 @@ npx context-duet@6.1.0 install
 | --- | --- |
 | `UserPromptSubmit` | 연결 명령을 처리하고 상대의 새 발췌를 전달 |
 | `PreToolUse` · 편집 | 기존 파일을 읽었는지, 그 뒤 파일이 바뀌었는지 확인 |
-| `PreToolUse` · `^Bash$` | 셸 쓰기 검사와 격리 실행 처리 |
+| `PreToolUse` · Bash · Windows PowerShell | 셸 쓰기 검사와 격리 실행 처리 |
 | `PostToolUse` | 읽기·편집 결과를 기록하고 새 발췌를 전달 |
 | `Stop` | 종료 직전 새 결정을 확인하고 최종 답변 발췌를 저장 |
 
@@ -79,14 +89,14 @@ npx context-duet@6.1.0 install
 <summary>Git에서 소스를 받아 빌드하기</summary>
 
 ```sh
-git clone https://github.com/seongwon030/context-duet.git
+git clone --branch test/7.0-portable https://github.com/seongwon030/context-duet.git
 cd context-duet
 npm ci
 npm run build
-python3 install.py preview
+node cli.cjs preview
 ```
 
-설치할 파일을 확인한 뒤 같은 폴더에서 `python3 install.py install`을 실행하세요.
+설치할 파일을 확인한 뒤 같은 폴더에서 `node cli.cjs install`을 실행하세요.
 
 </details>
 
@@ -100,10 +110,10 @@ python3 install.py preview
 > 기본 설정은 자동 저장과 Live 공유를 켭니다. 이후 같은 작업 폴더와 브랜치에서 시작한 대화도 연결됩니다. 대화와 코드 발췌를 상대 모델 제공자가 처리할 수 있습니다. 공유를 새로 켜지 않으려면 아래 명령에 `--no-share`를 추가하세요. 기존 Live 설정은 유지됩니다.
 
 ```sh
-npx context-duet@6.1.0 setup --parallel
+npx context-duet@7.0.0 setup --parallel
 ```
 
-이 명령은 macOS 로그인 항목과 메뉴바 앱을 설치합니다. 원본을 두 앱이 직접 편집하는 [공유 모드](docs/always.ko.md)를 원하면 처음 설정할 때 `--parallel`을 빼세요.
+현재 계정에 서비스를 시작하고 다음 데스크톱 로그인 때 자동 실행하도록 등록합니다. 원본을 두 앱이 직접 편집하는 [공유 모드](docs/always.ko.md)를 원하면 처음 설정할 때 `--parallel`을 빼세요.
 
 ### 병합 전 테스트 등록
 
@@ -138,7 +148,7 @@ python3 -I -S -B ~/.codex/skills/relay/scripts/relay.py verify set-partial -- py
 
 ## 실시간 대시보드
 
-macOS 메뉴바에서 프로젝트를 선택하고 **대시보드 열기**를 누르세요.
+`npx context-duet@7.0.0 always menu`가 출력한 비공개 주소를 여세요. macOS에서는 메뉴바에서도 프로젝트를 선택하고 **대시보드 열기**를 누르세요.
 
 - **전달**은 앱에 보낸 자료 묶음 수입니다. **응답 표식**은 앱이 답변에 남긴 선택적 확인 표시 수입니다. 표식이 0건이어도 작업이 끝날 수 있습니다.
 - **병합 후보**를 펼치면 두 앱의 변경과 합친 코드를 비교할 수 있습니다. 검증이 끝나 원본에 반영되면 파일에 **원본 반영 완료**가 표시됩니다.
@@ -148,7 +158,7 @@ macOS 메뉴바에서 프로젝트를 선택하고 **대시보드 열기**를 �
 
 ## 수동 인계와 MCP
 
-두 앱을 번갈아 쓸 때는 작업에 이름을 붙여 인계하세요. Codex 앱에서 MCP 등록을 건너뛰었다면 `npx context-duet@6.1.0 mcp-install`을 실행하고 새 대화를 여세요.
+두 앱을 번갈아 쓸 때는 작업에 이름을 붙여 인계하세요. Codex 앱에서 MCP 등록을 건너뛰었다면 `npx context-duet@7.0.0 mcp-install`을 실행하고 새 대화를 여세요.
 
 | 순서 | 채팅창 | 명령 |
 | --- | --- | --- |
@@ -159,7 +169,7 @@ macOS 메뉴바에서 프로젝트를 선택하고 **대시보드 열기**를 �
 
 ![두 앱이 주간 차트 작업과 일요일 테스트를 주고받는 과정](docs/assets/live-ko.svg)
 
-[공식 MCP 레지스트리](https://registry.modelcontextprotocol.io/?q=ContextDuet)에서 제공하는 도구는 `send`, `list`, `resume`입니다. MCP만 사용하려면 Git 작업 폴더에서 `npx -y context-duet@6.1.0 mcp`를 stdio 명령으로 등록하세요. 이 방식은 훅이나 메뉴바를 설치하지 않습니다.
+[공식 MCP 레지스트리](https://registry.modelcontextprotocol.io/?q=ContextDuet)에서 제공하는 도구는 `send`, `list`, `resume`입니다. MCP만 사용하려면 Git 작업 폴더에서 `npx -y context-duet@7.0.0 mcp`를 stdio 명령으로 등록하세요. 이 방식은 훅이나 메뉴바를 설치하지 않습니다.
 
 ## 공유 폴더의 덮어쓰기 방지
 
@@ -208,9 +218,9 @@ macOS에서 실제 Codex 데스크톱 앱과 Claude Code CLI에 가상 프로젝
 
 | 실행 위치 | 명령 | 용도 |
 | --- | --- | --- |
-| 터미널 | `npx context-duet@6.1.0 always status` | 프로젝트 연결 상태 확인 |
-| 터미널 | `npx context-duet@6.1.0 always off` | 이 프로젝트의 자동 작업 연결 해제 |
-| 터미널 | `npx context-duet@6.1.0 duet booking` | 두 CLI에 한 목표를 맡길 세션 시작 |
+| 터미널 | `npx context-duet@7.0.0 always status` | 프로젝트 연결 상태 확인 |
+| 터미널 | `npx context-duet@7.0.0 always off` | 이 프로젝트의 자동 작업 연결 해제 |
+| 터미널 | `npx context-duet@7.0.0 duet booking` | 두 CLI에 한 목표를 맡길 세션 시작 |
 | Codex / Claude Code | `$relay live on weekly` / `/relay live on weekly` | [두 대화만 직접 연결](docs/usage.ko.md#두-대화를-직접-지정하기) |
 | Codex / Claude Code | `$relay recover --list` / `/relay recover --list` | 중단한 대화 찾기 |
 
@@ -224,6 +234,7 @@ ContextDuet은 `~/.relay/`에 기록을 암호화 없이 저장합니다. Contex
 
 ## 업데이트 이력
 
+- **7.0.0** · Windows와 Linux에 협업 기능을 추가하고 운영체제별 격리와 보호 기능을 분리합니다.
 - **6.1.0** · 부분 검사와 최종 검사를 분리하고 실패와 무관한 병합 후보를 유지합니다.
 - **6.0.0** · 웹 파일 구조 병합, 타입 검사, 독립 변경 우선 반영과 구간별 충돌 해결을 지원합니다.
 - **5.3.2** · 전달 건수와 응답 표식을 구분하고 파일 목록과 상세 화면에 병합·복구 결과를 표시합니다.

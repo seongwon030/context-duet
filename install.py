@@ -179,6 +179,11 @@ RELAY_40 = {
 }
 
 
+V421 = {
+    "SKILL.md": "0ba8e7a9200aa7ff5988cc2e0b57b8dd15da0b52ef806a43eb753970ab3d2907",
+    "scripts/relay.py": "8bd0da015d3820a852ab3c99252d83c0b8ef02f4091b8592e8ec9b9348a97106",
+    "scripts/duet_mcp.py": "2c157892d235188242ab1f39799e75ea7f67785e1b1276b8b2764d77c24b26a0"
+}
 V420 = {
     "SKILL.md": "e8ad64ea3c0305ba97e4903dc973e19902fd5cbbdf2edfe9c2259507c904ed4f",
     "scripts/relay.py": "9140c6c17bc98b2812f974afdfb7df1194a5175ea3ef2f1359ae03f177bc52c5",
@@ -248,7 +253,7 @@ def changes(remove):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -340,7 +345,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@4.2.1 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@4.2.2 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

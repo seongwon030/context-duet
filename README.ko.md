@@ -31,16 +31,16 @@
 **1. 터미널에서 설치 내용을 확인하세요.** 두 앱에 먼저 로그인하세요. 미리보기는 설정을 쓰지 않습니다. 설치할 때 `~/.codex/hooks.json`과 `~/.claude/settings.json`이 없으면 자동으로 만들고, 기존 설정은 유지합니다.
 
 ```sh
-npx context-duet@4.2.1 preview
+npx context-duet@4.2.2 preview
 ```
 
 **2. [설치 프로그램](install.py)과 [훅 코드](relay/scripts/autosave.py)를 확인한 뒤 설치하세요.**
 
 ```sh
-npx context-duet@4.2.1 install
+npx context-duet@4.2.2 install
 ```
 
-**MCP만 연결하려면** Git 작업 폴더를 시작 경로로 지정하고 `npx -y context-duet@4.2.1 mcp`를 stdio 명령으로 사용하세요. 등록명은 `io.github.seongwon030/context-duet`입니다. Codex에서 수동 인계 도구 3개를 제공하며 스킬이나 훅을 설치하지 않습니다. 전체 설치에서 MCP를 등록했다면 이 단계는 건너뛰세요.
+**MCP만 연결하려면** Git 작업 폴더를 시작 경로로 지정하고 `npx -y context-duet@4.2.2 mcp`를 stdio 명령으로 사용하세요. [공식 MCP 레지스트리](https://registry.modelcontextprotocol.io/?q=ContextDuet)에서 `ContextDuet`으로 검색하면 `io.github.seongwon030/contextduet`을 찾을 수 있습니다. Codex에서 수동 인계 도구 3개를 제공하며 스킬이나 훅을 설치하지 않습니다. 전체 설치에서 MCP를 등록했다면 이 단계는 건너뛰세요.
 
 <details>
 <summary>npm 없이 Git으로 설치하기</summary>
@@ -57,9 +57,9 @@ python3 install.py preview
 
 **3. 설치 화면에서 Codex 훅을 한 번에 검토하세요.** 아래 5개와 설치 경로가 맞으면 `y`를 입력하세요. 이 훅은 Codex 샌드박스 밖에서 실행됩니다. 기본값은 거절이며 다른 훅의 승인 상태는 유지됩니다.
 
-**4. Codex 앱에서 인계하려면** 두 번째 질문에서 `y`를 입력하세요. 로컬 `contextduet` MCP가 한 번 등록됩니다. 설치를 마치고 같은 Git 작업 폴더에서 두 앱의 새 대화를 여세요. 건너뛰었다면 `npx context-duet@4.2.1 mcp-install`로 등록할 수 있습니다.
+**4. Codex 앱에서 인계하려면** 두 번째 질문에서 `y`를 입력하세요. 로컬 `contextduet` MCP가 한 번 등록됩니다. 설치를 마치고 같은 Git 작업 폴더에서 두 앱의 새 대화를 여세요. 건너뛰었다면 `npx context-duet@4.2.2 mcp-install`로 등록할 수 있습니다.
 
-나중에 승인하려면 `npx context-duet@4.2.1 trust`를 실행하세요. 설치 상태는 `npx context-duet@4.2.1 doctor`로 확인할 수 있습니다. 자동 확인을 지원하지 않는 Codex에서는 `/hooks`를 열고 이 설치본의 `relay/scripts/autosave.py` 항목만 승인하세요.
+나중에 승인하려면 `npx context-duet@4.2.2 trust`를 실행하세요. 설치 상태는 `npx context-duet@4.2.2 doctor`로 확인할 수 있습니다. 자동 확인을 지원하지 않는 Codex에서는 `/hooks`를 열고 이 설치본의 `relay/scripts/autosave.py` 항목만 승인하세요.
 
 <details>
 <summary>승인할 훅 5개 확인하기</summary>

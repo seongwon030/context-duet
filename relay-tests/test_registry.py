@@ -13,7 +13,10 @@ class Registry(unittest.TestCase):
     def test_package_ownership_and_launch(self):
         package = json.loads((ROOT/"package.json").read_text())
         server = json.loads((ROOT/"server.json").read_text())
-        self.assertEqual(package["mcpName"], "io.github.seongwon030/context-duet")
+        self.assertEqual(package["name"], "context-duet")
+        self.assertEqual(package["mcpName"], "io.github.seongwon030/contextduet")
+        self.assertEqual(server["title"], "ContextDuet")
+        self.assertIn(server["title"].casefold(), server["name"].casefold())
         self.assertEqual(server["name"], package["mcpName"])
         self.assertEqual(server["version"], package["version"])
         entry, = server["packages"]

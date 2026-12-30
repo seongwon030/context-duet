@@ -112,10 +112,10 @@ def confirm(pending, check, ask):
 def review(action, verify, cfg, command):
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     if action == "install" and not interactive:
-        print("Installed. Run npx context-duet@4.2.1 trust in a terminal.")
+        print("Installed. Run npx context-duet@4.2.2 trust in a terminal.")
         return
     if action == "trust" and not interactive:
-        raise ValueError("Interactive terminal required. Run npx context-duet@4.2.1 trust.")
+        raise ValueError("Interactive terminal required. Run npx context-duet@4.2.2 trust.")
 
     def inspect(display=False):
         verify()
@@ -197,6 +197,6 @@ def manage_mcp(action, script, verify):
             raise ValueError("MCP configuration change was not confirmed")
     print("Codex MCP · contextduet ·", state)
     if state == "absent" and action != "mcp-remove":
-        print("Optional desktop handoffs: npx context-duet@4.2.1 mcp-install")
+        print("Optional desktop handoffs: npx context-duet@4.2.2 mcp-install")
     if state == "disabled" and action == "mcp-install":
         raise ValueError("Enable the existing contextduet entry in Codex settings.")

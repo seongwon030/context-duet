@@ -93,13 +93,15 @@ def prepare(root,name,images=None,expected=None):
     parent = root/LOCAL
     marker = parent/'.gitignore'
     if not os.path.lexists(parent):
-        parent.mkdir(mode=0o700)
+        relay.checked(parent, directory=True, create=True)
         autosave.replace(marker,'*\n')
     if (not relay.checked(parent, directory=True) or not relay.checked(marker)
             or marker.read_text() != '*\n' or git(root,'ls-files','--',LOCAL)):
         raise ValueError('예약된 작업 경로를 확인하세요. '+LOCAL)
     folder = parent/name
+    # Exclusive creation under the private parent inherits its Windows user DACL.
     folder.mkdir(mode=0o700)
+    relay.checked(folder, directory=True)
     base = git(root,'rev-parse','HEAD').decode().strip()
     if images and base!=expected:
         raise ValueError('기준 커밋이 변경되었습니다.')

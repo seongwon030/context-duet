@@ -31,8 +31,11 @@ jobs:
       - name: Launch the packed npm command
         shell: bash
         run: |
-          prefix="$RUNNER_TEMP/contextduet"
+          prefix=./test-package
           npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund ./context-duet-7.0.0.tgz
           "$prefix/node_modules/.bin/context-duet" preview
+      - name: Windows npm shim
+        if: runner.os == 'Windows'
+        run: .\test-package\node_modules\.bin\context-duet.cmd preview
       - name: Native hooks, merge and recovery
         run: python relay-tests/portable_suite.py

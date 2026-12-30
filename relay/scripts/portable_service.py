@@ -32,7 +32,9 @@ def _run_job():
             and kernel.AssignProcessToJobObject(job, w.HANDLE(-1))):
         raise c.WinError(c.get_last_error())
     # This process owns the only handle. Exit or TerminateProcess closes the job.
-    return subprocess.call(sys.argv[1:])
+    return subprocess.call(sys.argv[1:], stdin=sys.stdin or subprocess.DEVNULL,
+                           stdout=sys.stdout or subprocess.DEVNULL,
+                           stderr=sys.stderr or subprocess.DEVNULL)
 
 
 if __name__ == '__main__':
@@ -41,6 +43,7 @@ if __name__ == '__main__':
 
 import duet_server
 import relay
+from portable_fs import windows_executable as executable
 
 
 def spawn(command, **kwargs):
@@ -48,19 +51,6 @@ def spawn(command, **kwargs):
         command = [sys.executable, '-I', '-S', '-B', str(Path(__file__).resolve()), *command]
         return subprocess.Popen(command, creationflags=subprocess.CREATE_NO_WINDOW, **kwargs)
     return subprocess.Popen(command, start_new_session=True, **kwargs)
-
-
-def executable(name):
-    """Resolve global Windows CLIs without searching the checkout or npm project shims."""
-    for part in os.get_exec_path():
-        folder = Path(part)
-        if not folder.is_absolute() or 'node_modules' in (p.lower() for p in folder.parts):
-            continue
-        for suffix in ('.exe', '.cmd'):
-            binary = folder/(name + suffix)
-            if binary.is_file():
-                return str(binary)
-    raise FileNotFoundError(name)
 
 
 def desktop(command, remove):
@@ -157,8 +147,10 @@ def login(folder, script, remove=False):
         env = {k:v for k,v in os.environ.items() if not k.upper().startswith(('GIT_', 'NPM_','NODE_'))}
         env['PATH'] = os.pathsep.join(p for p in os.get_exec_path() if os.path.isabs(p)
                                      and 'node_modules' not in (s.lower() for s in Path(p).parts))
-        subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, env=env, **options)
+        child = subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, **options)
+        # Reap the service if the caller outlives it. The CLI itself must not wait at exit.
+        threading.Thread(target=child.wait, daemon=True).start()
     for _ in range(100):
         if url(folder):
             return

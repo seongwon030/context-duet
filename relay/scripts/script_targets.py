@@ -111,7 +111,7 @@ def inspect(tool, args, cwd, root, stdin=None, isolate=True):
                 # Absolute script paths must execute the copy, never the original.
                 rel = filename.resolve().relative_to(root.resolve())
                 args = list(args)
-                local = os.path.relpath(filename.resolve(), cwd.resolve())
+                local = os.path.relpath(filename.resolve(), cwd.resolve()).replace(os.sep, '/')
                 if local.startswith("-"):
                     raise Unresolved
                 args[args.index(arg)] = local

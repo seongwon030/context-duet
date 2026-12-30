@@ -5,12 +5,12 @@ import json
 import os
 import signal
 import subprocess
+import sys
 import threading
 import time
 
 import privacy
 import portable_service
-import sys
 
 PLAN_SECONDS = 120
 WORK_SECONDS = 900

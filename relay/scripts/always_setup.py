@@ -17,12 +17,11 @@ import always
 import autosave
 import duet
 import relay
+import portable_service
 
 LABEL = 'io.github.seongwon030.contextduet'
 BASE = Path(__file__).resolve().parent
 DOMAIN = f'gui/{os.getuid()}' if hasattr(os, 'getuid') else None
-
-import portable_service
 
 def definition():
     bins = []

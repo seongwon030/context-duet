@@ -41,6 +41,20 @@ class Portable(unittest.TestCase):
             hooks = json.loads((self.home/app/cfg).read_bytes())['hooks']
             command = hooks['UserPromptSubmit'][0]['hooks'][0]['command']
             self.assertIn('autosave.py', command)
+            if os.name == 'nt':
+                if app == '.claude':
+                    self.assertEqual(hooks['UserPromptSubmit'][0]['hooks'][0]['shell'], 'powershell')
+                    shell = ['pwsh','-NoProfile','-NonInteractive','-Command',command]
+                else:
+                    shell = ['bash','-c',command]
+            else:
+                shell = ['/bin/sh','-c',command]
+            event = dict(hook_event_name='UserPromptSubmit', session_id='trial',
+                         cwd=str(self.repo), prompt='연결 전')
+            proc = subprocess.run(shell, cwd=self.repo, env=self.env, input=json.dumps(event).encode(),
+                                  capture_output=True, timeout=10)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout, b'')
             self.assertEqual(sum(map(len,hooks.values())),5)
             self.assertTrue((self.home/app/'skills/relay/scripts/portable_fs.py').exists())
         self.call('remove-hooks')
@@ -69,8 +83,21 @@ class Portable(unittest.TestCase):
         import hashlib
         entry=b'100644 blob '+hashlib.sha1(b'blob 4\x00a\nb\n').hexdigest().encode()
         with patch.object(duet_merge,'_read',return_value=(b'a\r\nb\r\n',0o644)), \
-             patch.object(duet_merge,'git',return_value=b'i/lf    w/crlf  attr/                 \tfile.txt\0'):
+             patch('repo_state.git',return_value=b'i/lf    w/crlf  attr/                 \tfile.txt\0'):
             self.assertEqual(duet_merge._baseline(self.repo,'file.txt',entry)[0],b'a\r\nb\r\n')
         with patch.object(duet_merge,'_read',return_value=(b'c\r\nb\r\n',0o644)):
             with self.assertRaises(ValueError):
                 duet_merge._baseline(self.repo,'file.txt',entry)
+
+    def test_windows_hook_registration(self):
+        import install, onboarding, re
+        from unittest.mock import patch
+        script = self.home/'autosave.py'
+        with patch.object(sys, 'platform', 'win32'):
+            for agent in ['codex', 'claude-code']:
+                hooks = json.loads(install.register(b'{}',script,agent,False))['hooks']
+                shell = hooks['PreToolUse'][1]['matcher']
+                for name in ('Bash', 'PowerShell', 'powershell', 'pwsh'):
+                    self.assertTrue(re.fullmatch(shell,name), name)
+                self.assertFalse(re.fullmatch(shell,'Other'))
+                self.assertIn(('preToolUse',shell),onboarding.expected())

@@ -1,7 +1,6 @@
 """Review a pair of detached worktrees and publish one checked, reversible batch."""
 import difflib
 from functools import wraps
-import hashlib
 import os
 from pathlib import Path
 import re
@@ -16,7 +15,7 @@ import reconcile
 import structured
 import protect
 import relay
-from repo_state import git, snapshot
+from repo_state import git, matches_blob, snapshot
 import safety
 import snapshots
 import transaction as tx
@@ -109,20 +108,8 @@ def _baseline(root, name, entry):
         return data, mode
     if entry and data is not None:
         kind, _, oid = entry.split()
-        if kind in (b"100644", b"100755"):
-            algorithm = "sha1" if len(oid) == 40 else "sha256"
-            blob = b"blob %d\0" % len(data) + data
-            if hashlib.new(algorithm, blob).hexdigest().encode() == oid:
-                return data, mode
-            # Git for Windows can check an LF blob out as CRLF. Only accept
-            # that precise transform and keep the working bytes for undo.
-            if b"\r\n" in data and b"\0" not in data:
-                lf = data.replace(b"\r\n", b"\n")
-                blob = b"blob %d\0" % len(lf) + lf
-                if hashlib.new(algorithm, blob).hexdigest().encode() == oid:
-                    eol = git(root, "--literal-pathspecs", "ls-files", "--eol", "-z", "--", name)
-                    if eol.split(b"\t", 1)[0].split()[:2] == [b"i/lf", b"w/crlf"]:
-                        return data, mode
+        if kind in (b"100644", b"100755") and matches_blob(root, name, data, oid):
+            return data, mode
     raise ValueError("원본 파일이 기준 커밋과 다르거나 지원하지 않는 형식입니다.")
 
 

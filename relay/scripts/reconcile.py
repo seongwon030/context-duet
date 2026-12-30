@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 
 import backups
+import portable_fs
 import relay
 
 
@@ -39,7 +40,7 @@ def regions(old, a, b):
     with tempfile.TemporaryDirectory(prefix='duet-review-') as d:
         for key, data in zip(('left','old','right'), (a, old, b)):
             (Path(d)/key).write_bytes(data)
-        proc = subprocess.run(['git','merge-file','-p','--diff3','--marker-size=24',
+        proc = subprocess.run([portable_fs.executable('git'),'merge-file','-p','--diff3','--marker-size=24',
                                'left','old','right'],cwd=d,capture_output=True,timeout=10)
     if not 0 < proc.returncode <= 127:
         return fallback

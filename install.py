@@ -450,7 +450,8 @@ def register(raw, script, agent, remove):
             raise TypeError("Invalid hook group")
         groups = [group]
         if event == "PreToolUse":
-            matcher = "^(Bash|PowerShell)$" if os.name == "nt" and agent == "claude-code" else "^Bash$"
+            from onboarding import shell_matcher
+            matcher = shell_matcher()
             groups.append(dict(group, matcher=matcher))
         if not remove and any(row not in groups and (str(script) in hook.get("command", "") or command in hook.get("command", ""))
                               for row in rows for hook in row["hooks"]):
@@ -585,14 +586,11 @@ def main():
         apply(opts.action)
     if opts.action == "doctor":
         print("ContextDuet 7.0.0 ·", sys.platform, "· Python", sys.version.split()[0])
-        if sys.platform == "darwin":
-            print("Isolation: sandbox-exec · File protection and writer service: macOS")
-        else:
-            sys.path.insert(0, str(SOURCE/"scripts"))
-            import portable_isolation
-            ok, reason = portable_isolation.probe(Path.cwd().resolve())
-            print("Isolation:", "available" if ok else "unavailable", reason)
-            print("File protection and writer service: macOS only")
+        sys.path.insert(0, str(SOURCE/"scripts"))
+        import portable_isolation
+        ok, reason = portable_isolation.probe(Path.cwd().resolve())
+        print("Isolation:", "available" if ok else "unavailable", reason)
+        print("File protection and writer service: macOS only")
     if opts.action in ("install", "doctor", "trust", "mcp-install", "mcp-remove"):
         home = Path.home().resolve()/".codex"
         def verify():

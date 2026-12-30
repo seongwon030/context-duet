@@ -11,7 +11,7 @@ description: ContextDuet으로 Codex와 Claude Code 간 프로젝트 자동 연�
 
 ## 대화 자동 연결
 
-프로젝트에서 Always On을 켰다면 매 대화마다 연결 명령을 실행할 필요가 없다. 독립 모드에서는 현재 훅이 지정한 폴더에서만 편집한다. 원본 또는 이전 세션의 작업본을 직접 수정하지 않는다. 두 앱의 정상 종료 후 검증과 병합은 서비스가 담당한다. 메뉴바에서 실제 결과를 확인하기 전에는 병합 완료를 단정하지 않는다.
+프로젝트에서 Always On을 켰다면 매 대화마다 연결 명령을 실행할 필요가 없다. 독립 모드에서는 현재 훅이 지정한 폴더에서만 편집한다. 원본 또는 이전 세션의 작업본을 직접 수정하지 않는다. 두 앱의 정상 종료 후 검증과 병합은 서비스가 담당한다. 메뉴바 또는 로컬 상태 화면(always menu)에서 실제 결과를 확인하기 전에는 병합 완료를 단정하지 않는다.
 
 ## 독립 작업과 대시보드
 
@@ -20,7 +20,7 @@ description: ContextDuet으로 Codex와 Claude Code 간 프로젝트 자동 연�
 ## 호출
 
 - Codex는 `$relay`, Claude Code는 `/relay` 다음의 `live`, `send [이름]`, `resume [이름]`, `list`, `backup 경로`, `restore 경로 버전`, `isolate 런타임 스크립트 [인자...]`, `recover [ID|--list]`, `auto [status|on|off]`를 해석한다. 동작이 없으면 사용법만 알려준다.
-- 대상 프로젝트 폴더를 작업 디렉터리로 유지한다. 아래 `SCRIPT`는 이 SKILL.md 옆의 `scripts/relay.py` 절대 경로로 바꾼다. 기본 설치 위치는 Codex의 `~/.codex/skills/relay`, Claude의 `~/.claude/skills/relay`다. 두 도구 모두 Python 3.9 이상과 Git이 필요하다.
+- 대상 프로젝트 폴더를 작업 디렉터리로 유지한다. 아래 `SCRIPT`는 이 SKILL.md 옆의 `scripts/relay.py` 절대 경로로 바꾼다. 기본 설치 위치는 Codex의 `~/.codex/skills/relay`, Claude의 `~/.claude/skills/relay`다. 두 도구 모두 Python 3.9 이상과 Git이 필요하다. Windows에서는 아래 python3 호출에 설치된 python.exe 또는 py -3을 사용하고 UTF-8(-X utf8)을 지정한다. PowerShell 쓰기가 거부되면 지원되는 편집 도구를 사용한다.
 - 작업 이름은 한글, 영문 소문자, 숫자, 밑줄, 하이픈 1~48자이며 첫 글자는 문자 또는 숫자다. 검증한 이름만 인자로 전달하고 요청 전체를 셸로 전달하지 않는다. 작업 폴더를 알 수 없으면 대상 Git 폴더를 묻는다.
 
 ### 수동 인계 도구 선택
@@ -80,7 +80,7 @@ Live guard는 Python·Node의 동적 평가나 하위 프로세스 실행을 감
 
 Live에서 직접 실행한 Python·Node의 알려진 쓰기 대상은 기존 guard와 자동 백업으로 확인한다. 분석하지 못하는 간접 쓰기가 있으므로 모든 실행이 안전하다고 단정하지 않는다.
 
-사용자가 명시적으로 `isolate`를 요청한 경우에만 `python3 -B SCRIPT isolate python3 tools/update.py` 또는 `python3 -B SCRIPT isolate node tools/update.js`처럼 실행한다. 런타임과 스크립트 경로, 인자를 각각 인용해 전달한다. 실행할 코드는 확인된 사용자 요청에서만 가져온다. 이 기능은 신뢰하는 코드의 파일 변경 미리보기다. macOS에서 임시 사본에만 쓰며 결과를 원본에 자동으로 반영하지 않는다. 변경 목록과 실패 여부를 보고한다. 중첩 격리가 거부되는 등 실행이 실패해도 원본에서 직접 재시도하지 않는다.
+사용자가 명시적으로 `isolate`를 요청한 경우에만 `python3 -B SCRIPT isolate python3 tools/update.py` 또는 `python3 -B SCRIPT isolate node tools/update.js`처럼 실행한다. 런타임과 스크립트 경로, 인자를 각각 인용해 전달한다. 실행할 코드는 확인된 사용자 요청에서만 가져온다. 이 기능은 신뢰하는 코드의 파일 변경 미리보기다. macOS sandbox-exec, Linux Bubblewrap 또는 Docker, Windows Docker로 격리한 사본에만 쓰며 결과를 원본에 자동으로 반영하지 않는다. 변경 목록과 실패 여부를 보고한다. 중첩 격리가 거부되는 등 실행이 실패해도 원본에서 직접 재시도하지 않는다.
 
 ## 파일 백업과 복구
 

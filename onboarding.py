@@ -11,8 +11,15 @@ import subprocess
 import sys
 import time
 
-EXPECTED = {("preToolUse", "^apply_patch$"), ("preToolUse", "^Bash$"),
+def shell_matcher():
+    return "^(Bash|PowerShell|Powershell|powershell|pwsh)$" if sys.platform == "win32" else "^Bash$"
+
+
+def expected():
+    return {("preToolUse", "^apply_patch$"), ("preToolUse", shell_matcher()),
             ("postToolUse", None), ("userPromptSubmit", None), ("stop", None)}
+
+
 MANUAL = "Codex /hooks → review only the five relay/scripts/autosave.py entries."
 
 
@@ -105,7 +112,7 @@ def rpc(method, params):
 def select(hooks, cfg, command):
     rows = [h for h in hooks if h.get("sourcePath") == str(cfg) and h.get("command") == command]
     pairs = {(h.get("eventName"), h.get("matcher")) for h in rows}
-    if len(rows) != 5 or pairs != EXPECTED or len({h["key"] for h in rows}) != 5:
+    if len(rows) != 5 or pairs != expected() or len({h["key"] for h in rows}) != 5:
         raise ValueError("Expected five distinct ContextDuet user hooks")
     for h in rows:
         if (h.get("source") != "user" or h.get("handlerType") != "command"

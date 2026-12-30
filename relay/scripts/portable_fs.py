@@ -6,6 +6,25 @@ import re
 import stat
 
 
+def windows_executable(name):
+    """Pin host tools to absolute PATH entries before Windows searches the working directory."""
+    suffixes = (".exe", ".cmd") if name in ("npm", "codex", "claude") else (".exe",)
+    cwd = Path.cwd()
+    for part in os.get_exec_path():
+        folder = Path(part)
+        if not folder.is_absolute() or folder == cwd or "node_modules" in (p.lower() for p in folder.parts):
+            continue
+        for suffix in suffixes:
+            binary = folder / (name + suffix)
+            if binary.is_file():
+                return str(binary)
+    raise FileNotFoundError(name)
+
+
+def executable(name):
+    return windows_executable(name) if os.name == "nt" else name
+
+
 def is_link(info):
     return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & 0x400)
 

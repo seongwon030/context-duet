@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import subprocess
 
+import portable_fs
+
 
 _SCRIPT = Path(__file__).with_suffix(".cjs")
 # The npm CLI runs directly from the archive. Installed skills have a sibling bundle.
@@ -19,7 +21,7 @@ def _run(ext, *versions):
         if any(not isinstance(v, bytes) or len(v) > 1024 * 1024 or b"\0" in v for v in versions):
             raise ValueError("지원하지 않는 파일 크기 또는 형식입니다.")
         payload = json.dumps([ext, *(v.decode() for v in versions)], ensure_ascii=False)
-        proc = subprocess.run(["node", "--max-old-space-size=192", str(_SCRIPT)],
+        proc = subprocess.run([portable_fs.executable("node"), "--max-old-space-size=192", str(_SCRIPT)],
                               env={k: os.environ[k] for k in ("PATH", "NODE_PATH", "SYSTEMROOT", "SystemRoot") if k in os.environ},
                               input=payload.encode(), stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, timeout=6, check=True)

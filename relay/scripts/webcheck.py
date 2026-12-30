@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import backups
 import isolate
 import portable_fs
-from repo_state import git
+from repo_state import git, matches_blob
 
 CODE = ('.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts')
 WEB = CODE + ('.json', '.css', '.scss', '.sass', '.less', '.svg', '.png', '.jpg',
@@ -20,7 +20,7 @@ WEB = CODE + ('.json', '.css', '.scss', '.sass', '.less', '.svg', '.png', '.jpg'
 LOCK = 'package-lock.json'
 _SCRIPT = Path(__file__).with_suffix(".cjs")
 # The npm CLI runs directly from the archive. Installed skills have a sibling bundle.
-if sys.platform != "darwin" or not _SCRIPT.is_file():
+if not _SCRIPT.is_file():
     _SCRIPT = _SCRIPT.parents[1] / "bundle" / "scripts" / _SCRIPT.name
 
 
@@ -82,7 +82,8 @@ def verify(root, copy, files, changes, *, registered=False):
                for name, (old, new, _) in changes.items() if Path(name).name == 'package.json'}
     inputs.write_text(json.dumps([list(files), list(changes), removed]))
     # The Linux runtime consumes a self-contained bundle, including on Windows.
-    script = _SCRIPT if sys.platform == "darwin" else Path(__file__).resolve().parents[1]/"bundle"/"scripts"/"webcheck.cjs"
+    bundle = Path(__file__).resolve().parents[1]/"bundle"/"scripts"/"webcheck.cjs"
+    script = bundle if sys.platform != "darwin" and bundle.is_file() else _SCRIPT
     args = SimpleNamespace(runtime='webcheck', packages=mounts, arguments=[str(script),
                            str(inputs)], errors={
         2: '웹 구문 검사 실패',
@@ -120,8 +121,10 @@ def prepare_lock(root, changes, expected=None):
         dirty = (expected != [transaction.version(previous), mode] or
                  git(root, 'diff', '--cached', '--name-only', '--', LOCK))
     else:
-        dirty = (git(root, 'status', '--porcelain', '--', LOCK) or
-                 (previous is not None and git(root, 'show', 'HEAD:' + LOCK) != previous))
+        dirty = git(root, 'status', '--porcelain', '--', LOCK)
+        if not dirty and previous is not None:
+            oid = git(root, 'rev-parse', '--verify', 'HEAD:' + LOCK).strip()
+            dirty = not matches_blob(root, LOCK, previous, oid)
     if dirty or not backups.eligible(root, LOCK):
         raise ValueError('원본 package-lock.json 변경 또는 제외 상태를 확인하세요.')
     if LOCK in changes and changes[LOCK][0] != previous:

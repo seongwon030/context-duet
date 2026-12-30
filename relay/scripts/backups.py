@@ -35,7 +35,8 @@ def scope(root):
 
 
 def key(identity, name):
-    return digest(identity.encode() + os.fsencode(name))
+    # Match conflicts.identify for drive-native separators and case aliases.
+    return digest(identity.encode() + os.fsencode(os.path.normcase(name)))
 
 
 def eligible(root, name):
@@ -146,7 +147,7 @@ def create(tmp, path):
         os.link(tmp, path)
 
 
-def atomic(path, data, mode, validate=None, create_only=False):
+def atomic(path, data, mode, validate=None, create_only=False, *, times_ns=None):
     tmp = None
     try:
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
@@ -155,6 +156,8 @@ def atomic(path, data, mode, validate=None, create_only=False):
             portable_fs.set_mode(f.fileno(), mode)
             f.flush()
             os.fsync(f.fileno())
+        if times_ns is not None:
+            os.utime(tmp, ns=times_ns)
         if validate:
             validate()
         if create_only:
@@ -191,7 +194,7 @@ def busy(root, store, name):
     if data.pop("checksum", None) != relay.checksum(data, ""):
         raise ValueError("Live 상태를 확인할 수 없습니다.")
     rooms = [*data["rooms"].values(), *data.get("project", {}).get("branches", {}).values()]
-    suffix = ":" + digest(os.fsencode(name))
+    suffix = ":" + key("", name)
     return any(record.get("pending", {}).get("until", 0) > time.time()
                for room in rooms for k, record in room.get("guard_files", {}).items()
                if k.endswith(suffix))

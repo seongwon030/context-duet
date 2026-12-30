@@ -32,7 +32,7 @@ def merge(base, current, incoming):
     with tempfile.TemporaryDirectory(prefix="relay-merge-") as d:
         for name, data in zip(("current","base","incoming"), (current,base,incoming)):
             (Path(d)/name).write_bytes(data)
-        p = subprocess.run(["git","merge-file","-p","current","base","incoming"], cwd=d,
+        p = subprocess.run([portable_fs.executable("git"),"merge-file","-p","current","base","incoming"], cwd=d,
                            capture_output=True, timeout=10)
         if p.returncode or len(p.stdout) > backups.MAX_BYTES:
             raise ValueError("충돌 · 같은 구간이 변경되어 3-way 병합을 중단했습니다.")

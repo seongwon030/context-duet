@@ -23,7 +23,7 @@ class Portable(unittest.TestCase):
         self.root.mkdir()
 
     def test_headless_menu_outside_repository(self):
-        result = subprocess.run([sys.executable, '-I', '-S', '-B', str(SCRIPTS/'always_setup.py'), 'menu'],
+        result = subprocess.run([sys.executable, '-I', '-S', '-B', '-X', 'utf8', str(SCRIPTS/'always_setup.py'), 'menu'],
                                 env=dict(os.environ, HOME=str(self.root), USERPROFILE=str(self.root)),
                                 cwd=self.root, capture_output=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -40,6 +40,38 @@ class Portable(unittest.TestCase):
                 self.assertEqual(Path(cmd[1]), binary)
                 self.assertIn('127.0.0.1', cmd)
                 duet_preview.prepare(self.root, False, framework)
+
+    def test_windows_git_and_node_only_use_absolute_executables(self):
+        import portable_fs
+        import reconcile
+        import repo_state
+        import safety
+        import structured
+        shims = self.root/'node_modules'/'.bin'
+        tools = self.root/'Program Files'
+        shims.mkdir(parents=True)
+        tools.mkdir()
+        for name in ('git', 'node'):
+            (shims/(name+'.exe')).touch()
+            (self.root/(name+'.cmd')).touch()
+            (tools/(name+'.exe')).touch()
+        paths = os.pathsep.join(['.', str(shims), str(self.root), str(tools)])
+        with patch.dict(os.environ, PATH=paths), patch.object(sys, 'platform', 'win32'), \
+                patch.object(portable_fs, 'os', wraps=os) as host:
+            host.name = 'nt'
+            git = str(tools/'git.exe')
+            node = str(tools/'node.exe')
+            self.assertEqual(repo_state.git_command(self.root)[0], git)
+            self.assertEqual(duet_preview.command(self.root, 'vite', 1234)[0], node)
+            # Inspect the actual process arguments without launching Windows binaries.
+            with patch('subprocess.run', return_value=subprocess.CompletedProcess([], 0, b'{}')) as run:
+                safety.merge(b'base', b'left', b'right')
+                reconcile.regions(b'base', b'left', b'right')
+                structured.validate('file.json', b'{}')
+                self.assertEqual([call.args[0][0] for call in run.call_args_list], [git, git, node])
+            (tools/'git.exe').unlink()
+            with self.assertRaises(FileNotFoundError):
+                repo_state.git_command(self.root)
 
     def test_windows_login_handles_only_its_own_registry_entry(self):
         import portable_service as service
@@ -80,6 +112,24 @@ class Portable(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     service.desktop(['python3', 'test.py'], remove)
                 self.assertIn('Exec=other', path.read_text())
+
+    @unittest.skipIf(sys.platform == 'win32', 'temporary XDG profile only')
+    def test_repeated_login_keeps_url_then_unregisters(self):
+        import portable_service as service
+        import always
+        script = SCRIPTS/'always_service.py'
+        with patch.dict(os.environ, HOME=str(self.root), XDG_CONFIG_HOME=str(self.root)):
+            folder = always.home()
+            try:
+                service.login(folder, script)
+                first = service.url(folder)
+                self.assertTrue(first)
+                service.login(folder, script)
+                self.assertEqual(service.url(folder), first)
+            finally:
+                service.login(folder, script, remove=True)
+            self.assertFalse(service.url(folder))
+            self.assertFalse((self.root/'autostart'/'contextduet.desktop').exists())
 
     def test_status_is_private_and_shutdown_releases_singleton(self):
         import portable_service as service

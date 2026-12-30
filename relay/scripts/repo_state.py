@@ -12,7 +12,7 @@ import portable_fs
 
 
 def git_command(root):
-    cmd = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false"]
+    cmd = [portable_fs.executable("git"), "--no-optional-locks", "-c", "core.fsmonitor=false"]
     if os.name != "nt" and Path(root).stat().st_uid != os.getuid():
         import writer
         if writer.trusted(Path(root)):
@@ -24,6 +24,22 @@ def git(root, *args):
     return subprocess.check_output(
         [*git_command(root), *args],
         cwd=root, stderr=subprocess.DEVNULL, timeout=30)
+
+
+def matches_blob(root, name, data, oid):
+    """Compare without changing the working bytes used for undo or race checks."""
+    algorithm = "sha1" if len(oid) == 40 else "sha256"
+
+    def matches(content):
+        blob = b"blob %d\0" % len(content) + content
+        return hashlib.new(algorithm, blob).hexdigest().encode() == oid
+
+    if matches(data):
+        return True
+    if b"\r\n" not in data or b"\0" in data or not matches(data.replace(b"\r\n", b"\n")):
+        return False
+    eol = git(root, "--literal-pathspecs", "ls-files", "--eol", "-z", "--", name)
+    return eol.split(b"\t", 1)[0].split()[:2] == [b"i/lf", b"w/crlf"]
 
 
 def fingerprint(root, name, budget=None):
@@ -54,7 +70,10 @@ def leaf(parent, name, budget):
                 digest.update(block)
     else:
         return None
-    result = [info.st_mode, digest.hexdigest()]
+    mode = info.st_mode
+    if stat.S_ISREG(mode):
+        mode = (mode & ~0o777) | portable_fs.mode(info)
+    result = [mode, digest.hexdigest()]
     if budget is not None:
         result.append(info.st_size)
     return result

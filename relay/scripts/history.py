@@ -6,6 +6,7 @@ import unicodedata
 from pathlib import Path
 
 import autosave
+import backups
 import relay
 
 
@@ -55,11 +56,9 @@ def import_auto(store, records, key):
     dest = folder / source.name
     if os.path.lexists(dest):
         raise ValueError("같은 ID의 자동 기록이 이미 있습니다.")
-    with tempfile.NamedTemporaryFile(dir=folder) as f:
-        f.write(json.dumps(data).encode())
-        f.flush()
-        os.utime(f.name, ns=(source.stat().st_atime_ns, source.stat().st_mtime_ns))
-        os.link(f.name, dest)
+    info = source.stat()
+    backups.atomic(dest, json.dumps(data).encode(), 0o600, create_only=True,
+                   times_ns=(info.st_atime_ns, info.st_mtime_ns))
 
 
 def inventory(records, prune):

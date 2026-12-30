@@ -79,7 +79,7 @@ class AlwaysTests(unittest.TestCase):
         rt=self.setup_pair()
         denied=self.fire('cx',kind='PreToolUse',raw=True,tool_name='apply_patch',tool_input={'command':'*** Begin Patch\n*** Update File: home.txt\n*** End Patch'})
         self.assertEqual(denied['hookSpecificOutput']['permissionDecision'],'deny')
-        self.assertIn(str(rt.session.trees['codex']),str(denied))
+        self.assertIn(str(rt.session.trees['codex']),denied['hookSpecificOutput']['permissionDecisionReason'])
         self.assertFalse(rt.session.state()['files'])
 
     def test_no_stale_stop_or_later_file(self):

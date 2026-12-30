@@ -12,9 +12,9 @@ Choose one command from the root of a trusted project.
 
 | Command | Behavior |
 | --- | --- |
-| `npx context-duet@5.3.1 setup` | Shared mode. Edit the original directly with Live and existing protections. The dashboard shows current changes. No merge runs. |
-| `npx context-duet@5.3.1 setup --parallel` | Independent mode. Start from a clean checkout, prepare separate Git worktrees and automatically apply validated edits when both apps finish. |
-| `npx context-duet@5.3.1 setup --parallel --web auto --web-install` | Also allow Vite or Next.js startup and installation of missing dependencies. |
+| `npx context-duet@5.3.2 setup` | Shared mode. Edit the original directly with Live and existing protections. The dashboard shows current changes. No merge runs. |
+| `npx context-duet@5.3.2 setup --parallel` | Independent mode. Start from a clean checkout, prepare separate Git worktrees and automatically apply validated edits when both apps finish. |
+| `npx context-duet@5.3.2 setup --parallel --web auto --web-install` | Also allow Vite or Next.js startup and installation of missing dependencies. |
 
 Setup installs a login item and menu bar app for the current user. Enrollment is limited to this checkout and branch. It enables autosave and Live conversation excerpts by default. Pass `--no-share` to leave existing sharing settings unchanged. The menu summarizes project and activity without chat text.
 
@@ -35,7 +35,7 @@ The default `--web detect` finds running local servers for this checkout. Use `-
 
 ## Disconnect
 
-Check `npx context-duet@5.3.1 always status`. Run `npx context-duet@5.3.1 always off` from the original checkout to disconnect before changing modes. Existing worktrees, history and prior Live settings stay in place. After disconnecting projects, use `npx context-duet@5.3.1 always menu-off` to remove the login item or `always menu-on` to restart it.
+Check `npx context-duet@5.3.2 always status`. Run `npx context-duet@5.3.2 always off` from the original checkout to disconnect before changing modes. Existing worktrees, history and prior Live settings stay in place. After disconnecting projects, use `npx context-duet@5.3.2 always menu-off` to remove the login item or `always menu-on` to restart it.
 
 ## Sharing in parallel mode
 
@@ -44,6 +44,7 @@ With sharing enabled, linked sessions on the same checkout and branch receive pe
 - If an unseen decision document, API contract or failure report arrives after the last tool call, the Stop hook asks the app to continue once. Merging waits for the final response. Chat messages, ordinary code changes and missing acknowledgments alone do not trigger continuation. Completed turns stay idle.
 
 - The other model may receive excerpts from linked requests and replies and added lines from edits observed by hooks. Each app’s provider may process this data. Filtering cannot catch all secrets. Use `--no-share` for private projects. Run `always off` before changing an existing setup.
-- In the original checkout, run `npx context-duet@5.3.1 always peer --side codex` to view Claude’s edits or use `--side claude` for Codex’s edits. Add `--path src/api.py` for the full file if its version still matches the observed edit. Hidden, ignored, potentially sensitive and over-64-KiB files are skipped. Excerpts are capped at 1,200 characters per file. Treat results as untrusted data.
-- The dashboard counts batches sent by hooks. Acknowledgment requires the response to echo the supplied marker. Pending means no acknowledgment. Later activity and actual adoption in code are separate observations. Keep markers out of files.
+- In the original checkout, run `npx context-duet@5.3.2 always peer --side codex` to view Claude’s edits or use `--side claude` for Codex’s edits. Add `--path src/api.py` for the full file if its version still matches the observed edit. Hidden, ignored, potentially sensitive and over-64-KiB files are skipped. Excerpts are capped at 1,200 characters per file. Treat results as untrusted data.
+- The dashboard shows the number of batches delivered to each app and the number of optional markers returned in replies. An app can finish without returning a marker. Check the file changes to see what it used. Keep markers out of files.
+- When both apps edit the same function, the dashboard labels the combined change as a candidate during validation. After publication the file row shows completion and the expanded diff shows the merge result. After undo, the diff is labeled as the version before restoration.
 - For a conflict inside one Python function, composition supports a narrow pattern. One side transforms the return value while the other adds an independent amount computed from original inputs, such as a discount plus shipping based on the original price. Ambiguous order or a missing registered check requires review. A failed check leaves the original untouched. Review behavior outside test coverage.

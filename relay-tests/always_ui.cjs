@@ -89,16 +89,16 @@ test('parallel review and undo remain available, manual session still lets users
 test('independent mode updates delivery counts by recipient without a file revision', async t => {
   const coordination = {codex:{delivered:3,acknowledged:2,pending:1},claude:{delivered:2,acknowledged:0,pending:2}};
   const {page, send} = await open(t, {...shared,always:'parallel',coordination});
-  assert.match(await page.innerText('#codex'), /Codex에 전달 3건.*확인 2건.*확인 대기 1건/);
-  assert.match(await page.innerText('#claude'), /Claude Code에 전달 2건.*확인 0건.*확인 대기 2건/);
+  assert.equal(await page.innerText('#codex .coordination'), 'Codex에 전달 3건 · 응답 표식 2건');
+  assert.equal(await page.innerText('#claude .coordination'), 'Claude Code에 전달 2건 · 응답 표식 0건');
   await send({coordination:{...coordination,claude:{delivered:2,acknowledged:2,pending:0}}});
-  await page.locator('#claude').getByText(/확인 2건.*확인 대기 0건/).waitFor();
+  await page.locator('#claude').getByText(/응답 표식 2건/).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await send({coordination:undefined});
-  await page.locator('#agents').getByText(/확인 대기/).first().waitFor({state:'hidden'});
+  await page.locator('#codex .coordination').waitFor({state:'hidden'});
   await send({always:'shared'});
   await page.locator('#phase').getByText(/공유/).waitFor();
-  assert.doesNotMatch(await page.innerText('#agents'), /확인 대기/);
+  assert.doesNotMatch(await page.innerText('#agents'), /응답 표식|확인 대기/);
 });
 
 test('composed file shows its candidate and reason as text alongside both worker diffs', async t => {
@@ -112,6 +112,39 @@ test('composed file shows its candidate and reason as text alongside both worker
   assert.match(await page.innerText('.diff'), /<b>독립된 계산<\/b>/);
   assert.match(await page.getByLabel(/병합 후보/).innerText(), /\+left \+ right # <img>/);
   assert.equal(await page.locator('.diff img,.diff b,.diff input').count(),0);
+});
+
+test('a completed merge never treats optional response markers as pending work', async t => {
+  const coordination = {codex:{delivered:3,acknowledged:2,pending:1},claude:{delivered:0,acknowledged:0,pending:0}};
+  const {page, send} = await open(t, {...shared,always:'parallel',coordination});
+  await send({phase:'merged',tested:true});
+  await page.locator('#phase').getByText('원본 반영 완료').waitFor();
+  assert.doesNotMatch(await page.innerText('#agents'), /확인 대기/);
+  assert.equal(await page.innerText('#codex .coordination'), 'Codex에 전달 3건 · 응답 표식 2건');
+  assert.equal(await page.innerText('#claude .coordination'), 'Claude Code에 전달 0건 · 응답 표식 0건');
+});
+
+test('same-revision merge and undo update the open diff, summary and accessible name', async t => {
+  const file = {path:'billing.py',codex:'+shipping',claude:'+discount',composed:true,candidate:'+both'};
+  const {page,send} = await open(t,{...shared,always:'parallel',files:[file]});
+  await page.click('#files summary');
+  await page.locator('.diff pre').first().waitFor();
+  for (const [phase, status, label, heading] of [
+    ['failed','실패','병합 후보','병합 후보'],
+    ['merging','병합 중','병합 후보','병합 후보'],
+    ['merged','원본 반영 완료','원본 반영 완료','병합 결과'],
+    ['restored','복구 완료','복구 완료','복구 전 병합본']
+  ]) {
+    await send({phase});
+    await page.locator('#phase').getByText(status).waitFor();
+    assert.equal(await page.innerText('#files summary small'),label);
+    await page.locator('details[open] .diff pre').first().waitFor();
+    assert.equal(await page.innerText('.diff h3'),heading);
+    assert.equal(await page.getByLabel(heading+' 변경 내용').count(),1);
+    assert.equal(await page.locator('.diff pre').count(),3);
+    if (['merged','restored'].includes(phase)) assert.doesNotMatch(await page.innerText('#files'),/병합 후보/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
 });
 
 test('held file explains why it needs review and keeps only the two worker choices', async t => {

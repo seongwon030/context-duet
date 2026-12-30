@@ -12,7 +12,7 @@ Sign in to both tools, [install and approve the hooks](../README.md#install), an
 python3 -I -S -B ~/.codex/skills/relay/scripts/duet.py booking
 ```
 
-The package entry point is `npx context-duet@5.3.1 duet booking`. Open the full URL printed in the terminal. Its fragment holds the private access key. Keep it private. Only one dashboard may own the same session.
+The package entry point is `npx context-duet@5.3.2 duet booking`. Open the full URL printed in the terminal. Its fragment holds the private access key. Keep it private. Only one dashboard may own the same session.
 
 ## Choose one workflow
 

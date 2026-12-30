@@ -83,7 +83,7 @@ HTML = r"""<!doctype html>
           <h2></h2><span class="badge status"></span><span class="push count"></span>
         </div>
         <p class="task"></p>
-        <p class="coordination" hidden></p>
+        <p class="coordination" title="응답 표식은 전달된 자료의 확인 표시입니다. 실제 반영 여부는 변경 파일에서 확인하세요." hidden></p>
         <code class="path"></code>
         <div class="row location">
           <button class="copy quiet"><svg aria-hidden="true"><use href="#copy-icon"/></svg>경로 복사</button>
@@ -337,7 +337,7 @@ JS = r"""
   const $ = selector => document.querySelector(selector);
   const sides = ['codex', 'claude'];
   const names = {codex: 'Codex', claude: 'Claude Code', system: '시스템',
-    shared: '공유 폴더 · HEAD 기준', candidate: '병합 후보'};
+    shared: '공유 폴더 · HEAD 기준'};
   const modes = {shared: '공유 폴더', parallel: '독립 폴더'};
   const observed = (file, who) => file[who] || file.observed?.includes(who);
   const phases = {
@@ -477,14 +477,21 @@ JS = r"""
       : '실패 원인을 확인한 후 다시 병합해 주세요.');
   }
 
+  function composition(phase) {
+    if (phase === 'merged') return {tag: phases.merged, heading: '병합 결과'};
+    if (phase === 'restored') return {tag: phases.restored, heading: '복구 전 병합본'};
+    return {tag: '병합 후보', heading: '병합 후보'};
+  }
+
   function showDiff(parent, file, index) {
     if (file.reason) parent.append(element('p', file.reason, file.conflict ? 'warning' : ''));
     for (const side of file.shared ? ['shared'] : ['candidate', ...sides]) {
       if (!file[side]) continue;
-      parent.append(element('h3', names[side], side));
+      const heading = side === 'candidate' ? composition(state.phase).heading : names[side];
+      parent.append(element('h3', heading, side));
       const diff = element('pre');
       diff.tabIndex = 0;
-      diff.setAttribute('aria-label', names[side] + ' 변경 내용');
+      diff.setAttribute('aria-label', heading + ' 변경 내용');
       for (const [i, line] of file[side].split('\n').entries()) {
         const kind = i < 2 ? '' : ({'+': 'add', '-': 'remove', '@': 'hunk'})[line[0]];
         diff.append(element('span', line, kind));
@@ -534,7 +541,7 @@ JS = r"""
       arrow.append(use);
       const editors = sides.filter(side => observed(file, side));
       const who = editors.length === 1 ? editors[0] : 'system';
-      const tag = file.conflict ? '충돌' : file.composed ? names.candidate
+      const tag = file.conflict ? '충돌' : file.composed ? composition(state.phase).tag
         : who === 'system' ? '공동 편집' : names[who];
       summary.append(arrow, element('span', file.path),
         element('small', tag, 'push ' + (file.conflict ? 'warning' : who)));
@@ -621,14 +628,15 @@ JS = r"""
       const delivery = card.querySelector('.coordination');
       delivery.hidden = !counts;
       write(delivery, counts
-        ? `${names[who]}에 전달 ${counts.delivered}건 · 확인 ${counts.acknowledged}건 · 확인 대기 ${counts.pending}건` : '');
+        ? `${names[who]}에 전달 ${counts.delivered}건 · 응답 표식 ${counts.acknowledged}건` : '');
       write(card.querySelector('.count'), state.files.filter(file => observed(file, who)).length + '개 파일');
       card.querySelector('.done').hidden = Boolean(mode) || !open || agent.done;
       card.querySelector('.location').hidden = state.always === 'shared';
     }
     $('#resolution').hidden = !mayMerge();
     if (!previous || state.revision !== previous.revision || wasReview !== Boolean(mayMerge())
-        || previous.files.length !== state.files.length) {
+        || previous.files.length !== state.files.length
+        || (composition(previous.phase).tag !== composition(phase).tag && state.files.some(file => file.composed))) {
       if (choices.size && mayMerge()) notice('변경 내용이 달라졌습니다. 충돌 파일을 다시 검토해 주세요.');
       choices.clear();
       showFiles();

@@ -21,7 +21,7 @@ class RelayTests(unittest.TestCase):
         self.root = self.home / "repo space"
         self.root.mkdir()
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        self.env.update(HOME=str(self.home), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+        self.env.update(HOME=str(self.home), USERPROFILE=str(self.home), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
         self.store = self.home / ".relay"
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.email", "relay@example.invalid")

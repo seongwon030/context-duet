@@ -114,6 +114,15 @@ def _baseline(root, name, entry):
             blob = b"blob %d\0" % len(data) + data
             if hashlib.new(algorithm, blob).hexdigest().encode() == oid:
                 return data, mode
+            # Git for Windows can check an LF blob out as CRLF. Only accept
+            # that precise transform and keep the working bytes for undo.
+            if b"\r\n" in data and b"\0" not in data:
+                lf = data.replace(b"\r\n", b"\n")
+                blob = b"blob %d\0" % len(lf) + lf
+                if hashlib.new(algorithm, blob).hexdigest().encode() == oid:
+                    eol = git(root, "--literal-pathspecs", "ls-files", "--eol", "-z", "--", name)
+                    if eol.split(b"\t", 1)[0].split()[:2] == [b"i/lf", b"w/crlf"]:
+                        return data, mode
     raise ValueError("원본 파일이 기준 커밋과 다르거나 지원하지 않는 형식입니다.")
 
 

@@ -5,6 +5,8 @@ import signal
 import socket
 import subprocess
 import time
+import sys
+import portable_service
 
 VIEWS = ('root', 'codex', 'claude')
 HOST = '127.0.0.1'
@@ -67,7 +69,12 @@ def command(tree, kind, port):
     if kind not in ('vite','next'):
         raise ValueError('지원하지 않는 개발 서버입니다.')
     flags = ['--host', HOST, '--strictPort'] if kind == 'vite' else ['dev','--webpack','--hostname',HOST]
-    return [str(tree/'node_modules'/'.bin'/kind), *flags, '--port', str(port)]
+    if sys.platform == 'win32':
+        entry = 'vite/bin/vite.js' if kind == 'vite' else 'next/dist/bin/next'
+        executable = [portable_service.executable('node'), str(tree/'node_modules'/entry)]
+    else:
+        executable = [str(tree/'node_modules'/'.bin'/kind)]
+    return [*executable, *flags, '--port', str(port)]
 
 
 def _check_cancel(cancel):
@@ -77,7 +84,9 @@ def _check_cancel(cancel):
 
 def _install(tree, cancel):
     cmd = ['npm','ci','--ignore-scripts','--no-audit','--no-fund']
-    child = subprocess.Popen(cmd, cwd=tree, start_new_session=True,
+    if sys.platform == 'win32':
+        cmd[0] = portable_service.executable('npm')
+    child = portable_service.spawn(cmd, cwd=tree,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
     try:
         deadline = time.monotonic() + 300
@@ -100,11 +109,20 @@ def prepare(tree, install, kind, *, cancel=None):
         if not (tree/'package-lock.json').is_file():
             raise ValueError(f'package-lock.json이 없습니다. 각 폴더에 의존성을 설치하세요. {tree}')
         _install(tree, cancel)
-    if not os.access(tree/'node_modules'/'.bin'/kind, os.X_OK):
+    argv = command(tree, kind, 0)
+    path, mode = (argv[1], os.R_OK) if sys.platform == 'win32' else (argv[0], os.X_OK)
+    if not os.path.isfile(path) or not os.access(path, mode):
         raise ValueError(f'{kind} 실행 파일이 없습니다. 각 폴더에 의존성을 준비하고 같은 세션을 다시 여세요. {tree}')
 
 
 def stop(children):
+    if sys.platform == 'win32':
+        for child in children:
+            if child.poll() is None:
+                child.kill()
+        for child in children:
+            child.wait(timeout=5)
+        return
     for sig in (signal.SIGTERM, signal.SIGKILL):
         for child in children:
             # Reap exited leaders before attempting a second group signal on macOS.
@@ -137,8 +155,8 @@ def launch(session, kind, install=False, *, existing=None, cancel=None):
             session.check_trees()
             _check_cancel(cancel)
             tree = trees[side]
-            children.append(subprocess.Popen(
-                command(tree, kind, port), cwd=tree, start_new_session=True,
+            children.append(portable_service.spawn(
+                command(tree, kind, port), cwd=tree,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 env=dict(os.environ, NEXT_TELEMETRY_DISABLED='1', BROWSER='none')))
         deadline = time.monotonic()+60

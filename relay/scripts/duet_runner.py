@@ -9,6 +9,8 @@ import threading
 import time
 
 import privacy
+import portable_service
+import sys
 
 PLAN_SECONDS = 120
 WORK_SECONDS = 900
@@ -35,6 +37,9 @@ your assignment reply exactly DUET_DONE without any other text.\n"""
 
 
 def _terminate(process):
+    if sys.platform == 'win32':
+        process.kill()  # Exiting the wrapper closes its job, including all descendants.
+        return
     # Kill the group even if its leader has exited and a child still owns stdout.
     with suppress(ProcessLookupError):
         os.killpg(process.pid, signal.SIGTERM)
@@ -48,7 +53,9 @@ def _invoke(command, tree, prompt, seconds, stop, abort):
     if stop.is_set() or abort.is_set():
         raise ValueError('작업을 취소했습니다.')
     try:
-        with subprocess.Popen(command, cwd=tree, start_new_session=True, stdin=subprocess.PIPE,
+        if sys.platform == 'win32':
+            command = [portable_service.executable(command[0]), *command[1:]]
+        with portable_service.spawn(command, cwd=tree, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
             deadline = time.monotonic() + seconds
             data = prompt.encode()

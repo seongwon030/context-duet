@@ -21,7 +21,7 @@ ACTIONS = {"read": "읽기", "edit": "편집 요청", "change": "편집 도구 �
 def _path(root, name):
     if (not isinstance(name, str) or conflicts.display(name) == "[경로 숨김]"
             or any(p.startswith(".") for p in Path(name).parts)
-            or str(Path(name)) != name or not backups.eligible(root, name)):
+            or Path(name).as_posix() != name or not backups.eligible(root, name)):
         return None
     return name
 

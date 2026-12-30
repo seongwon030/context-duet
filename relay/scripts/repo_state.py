@@ -8,10 +8,12 @@ import stat
 import subprocess
 import unicodedata
 
+import portable_fs
+
 
 def git_command(root):
     cmd = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false"]
-    if Path(root).stat().st_uid != os.getuid():
+    if os.name != "nt" and Path(root).stat().st_uid != os.getuid():
         import writer
         if writer.trusted(Path(root)):
             cmd.extend(["-c", "safe.directory=" + str(root)])
@@ -25,22 +27,15 @@ def git(root, *args):
 
 
 def fingerprint(root, name, budget=None):
-    parts = Path(name).parts
-    if not parts or Path(name).is_absolute() or ".." in parts:
+    if not portable_fs.valid_relative(name):
         return None
-    parent = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        for segment in parts[:-1]:
-            child = os.open(segment, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
-            os.close(parent)
-            parent = child
-        return leaf(parent, parts[-1], budget)
-    except FileNotFoundError:
+        with portable_fs.leaf_path(root, name) as (filename, parent):
+            return leaf(parent, filename, budget)
+    except (FileNotFoundError, NotADirectoryError):
         return "missing"
-    except NotADirectoryError:
-        return "missing"
-    finally:
-        os.close(parent)
+    except ValueError:
+        return None
 
 
 def leaf(parent, name, budget):
@@ -50,8 +45,8 @@ def leaf(parent, name, budget):
     digest = hashlib.sha256()
     if stat.S_ISLNK(info.st_mode):
         digest.update(os.fsencode(os.readlink(name, dir_fd=parent)))
-    elif stat.S_ISREG(info.st_mode) and info.st_size <= 64 * 1024 * 1024:
-        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+    elif stat.S_ISREG(info.st_mode) and not portable_fs.is_link(info) and info.st_size <= 64 * 1024 * 1024:
+        fd = portable_fs.open_read(name, dir_fd=parent)
         with os.fdopen(fd, "rb") as f:
             if not os.path.samestat(info, os.fstat(fd)):
                 return None

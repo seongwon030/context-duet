@@ -1,12 +1,12 @@
 """Private, bounded local activity stream. No transcript or tool output capture."""
 import contextlib
-import fcntl
 import os
 from pathlib import Path
 import sqlite3
 import time
 
 import conflicts
+import portable_fs
 import live
 import privacy
 import protect
@@ -69,45 +69,41 @@ def record(records, root, agent, event):
     if not relay.checked(folder, directory=True) or not relay.checked(folder / "session"):
         return
     # Detached folders can outlive the dashboard. Never log while it is offline.
-    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        os.close(portable_fs.lock_folder(folder, shared=True, blocking=False))
+        return
+    except BlockingIOError:
+        pass
+    state = protect.load(folder, "session")
+    if (state["trees"].get(who) != str(root) or state["phase"] not in ("open","running")
+            or state["ids"].get(who) != live.worktree_id(root)):
+        return
+    kind = event["hook_event_name"]
+    if kind == "UserPromptSubmit":
+        text = event.get("prompt", "")
+        if not text or live.is_codex_suggestion(agent, text) or live.parse(text):
             return
-        except BlockingIOError:
-            pass
-        state = protect.load(folder, "session")
-        if (state["trees"].get(who) != str(root) or state["phase"] not in ("open","running")
-                or state["ids"].get(who) != live.worktree_id(root)):
+        if state["phase"] == "open":
+            if text.startswith("[작업] "):
+                append(folder, who, "task", label(text[5:], 80))
+            else:
+                append(folder, who, "working", "요청 처리 중")
+    elif kind in ("Stop", "StopFailure", "Interrupt"):
+        append(folder, who, "reply" if kind == "Stop" else "interrupted",
+               "응답 완료" if kind == "Stop" else "응답 중단")
+    elif kind in ("PreToolUse", "PostToolUse"):
+        tool = event.get("tool_name")
+        args = event.get("tool_input") or {}
+        if not isinstance(args, dict):
             return
-        kind = event["hook_event_name"]
-        if kind == "UserPromptSubmit":
-            text = event.get("prompt", "")
-            if not text or live.is_codex_suggestion(agent, text) or live.parse(text):
-                return
-            if state["phase"] == "open":
-                if text.startswith("[작업] "):
-                    append(folder, who, "task", label(text[5:], 80))
-                else:
-                    append(folder, who, "working", "요청 처리 중")
-        elif kind in ("Stop", "StopFailure", "Interrupt"):
-            append(folder, who, "reply" if kind == "Stop" else "interrupted",
-                   "응답 완료" if kind == "Stop" else "응답 중단")
-        elif kind in ("PreToolUse", "PostToolUse"):
-            tool = event.get("tool_name")
-            args = event.get("tool_input") or {}
-            if not isinstance(args, dict):
-                return
-            if tool == "Bash":
-                append(folder, who, "activity", "셸 명령 시작" if kind == "PreToolUse" else "셸 명령 종료")
-                return
-            paths = [args.get("file_path")] if tool == "Read" else conflicts.targets(event)
-            for path in paths:
-                item = conflicts.identify(root, event["cwd"], path)
-                if item:
-                    name = conflicts.display(item[2]).strip('"')
-                    action = "읽기" if tool == "Read" else ("편집 요청" if kind == "PreToolUse" else "편집 도구 종료")
-                    append(folder, who, "read" if tool == "Read" else "edit", action + " · " + name)
-                    break
-    finally:
-        os.close(fd)
+        if tool == "Bash":
+            append(folder, who, "activity", "셸 명령 시작" if kind == "PreToolUse" else "셸 명령 종료")
+            return
+        paths = [args.get("file_path")] if tool == "Read" else conflicts.targets(event)
+        for path in paths:
+            item = conflicts.identify(root, event["cwd"], path)
+            if item:
+                name = conflicts.display(item[2]).strip('"')
+                action = "읽기" if tool == "Read" else ("편집 요청" if kind == "PreToolUse" else "편집 도구 종료")
+                append(folder, who, "read" if tool == "Read" else "edit", action + " · " + name)
+                break

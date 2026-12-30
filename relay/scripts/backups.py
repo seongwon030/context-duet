@@ -11,6 +11,7 @@ import tempfile
 import time
 
 import live
+import portable_fs
 import relay
 
 MAX_BYTES = 1024 * 1024
@@ -39,11 +40,15 @@ def key(identity, name):
 
 def eligible(root, name):
     path = Path(name)
-    if path.is_absolute() or not path.parts or ".." in path.parts:
+    if not portable_fs.valid_relative(name):
         return False
     if any(p.lower() in (".git", ".relay-writer", ".relay", ".agents", ".codex", ".claude")
            or p.lower().startswith(".relay-stage-") or PRIVATE.search(p) for p in path.parts):
         return False
+    # A nested checkout has its own ignore rules and publication scope.
+    for parent in path.parents:
+        if parent.parts and os.path.lexists(root / parent / ".git"):
+            return False
     from repo_state import git_command
     p = subprocess.run([*git_command(root),
                         "check-ignore", "-q", "--no-index", "--", name],
@@ -61,42 +66,32 @@ def asset(name):
 
 def read_file(root, name, *, assets=False):
     """Reject links, special files and changed descriptors, including parent links."""
-    parts = Path(name).parts
-    if not parts or ".." in parts or Path(name).is_absolute():
-        raise ValueError("파일 경로 오류")
-    flags = os.O_RDONLY | os.O_NOFOLLOW
-    fd = os.open(root, flags | os.O_DIRECTORY)
-    try:
-        for part in parts[:-1]:
-            child = os.open(part, flags | os.O_DIRECTORY, dir_fd=fd)
-            os.close(fd)
-            fd = child
+    with portable_fs.leaf_path(root, name) as (leaf, fd):
         try:
-            info = os.stat(parts[-1], dir_fd=fd, follow_symlinks=False)
+            info = os.stat(leaf, dir_fd=fd, follow_symlinks=False)
         except FileNotFoundError:
             return None, 0o600
-        if info.st_uid != os.getuid():
-            import writer
-            if info.st_uid != root.stat().st_uid or not writer.trusted(root):
-                raise ValueError("파일 소유자가 변경되었습니다.")
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_BYTES):
+        if (not stat.S_ISREG(info.st_mode) or portable_fs.is_link(info)
+                or info.st_nlink != 1 or info.st_size > MAX_BYTES):
             raise ValueError("백업 대상이 아닌 파일입니다.")
-        with os.fdopen(os.open(parts[-1], flags | os.O_NONBLOCK, dir_fd=fd), "rb") as f:
+        with os.fdopen(portable_fs.open_read(leaf, dir_fd=fd), "rb") as f:
             if not os.path.samestat(info, os.fstat(f.fileno())):
                 raise ValueError("파일이 바뀌었습니다.")
+            if not portable_fs.owned_file(f.fileno(), info):
+                import writer
+                if os.name == "nt" or info.st_uid != root.stat().st_uid or not writer.trusted(root):
+                    raise ValueError("파일 소유자가 변경되었습니다.")
             data = f.read(MAX_BYTES+1)
         if assets and asset(name):
             ext = Path(name).suffix.lower()
             if (len(data)>MAX_BYTES or not data.startswith(ASSETS[ext])
                     or (ext=='.webp' and data[8:12]!=b'WEBP')):
                 raise ValueError("지원하지 않는 바이너리 형식입니다.")
-            return data, info.st_mode & 0o777
+            return data, portable_fs.mode(info)
         text = data.decode("utf-8")
         if len(data) > MAX_BYTES or b"\0" in data or relay.sensitive(text):
             raise ValueError("민감하거나 지원하지 않는 파일입니다.")
-        return data, info.st_mode & 0o777
-    finally:
-        os.close(fd)
+        return data, portable_fs.mode(info)
 
 
 def versions(folder, prefix=""):
@@ -140,7 +135,9 @@ def save(folder, prefix, data):
 def create(tmp, path):
     # A crash between link and unlink would make recovery reject a hard link.
     import sys
-    if sys.platform == "darwin":
+    if os.name == "nt":
+        os.rename(tmp, path)  # Windows rename fails if the destination exists.
+    elif sys.platform == "darwin":
         import ctypes
         if ctypes.CDLL(None, use_errno=True).renamex_np(os.fsencode(tmp), os.fsencode(path), 4):
             code = ctypes.get_errno()  # RENAME_EXCL
@@ -155,7 +152,7 @@ def atomic(path, data, mode, validate=None, create_only=False):
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
             tmp = Path(f.name)
             f.write(data)
-            os.fchmod(f.fileno(), mode)
+            portable_fs.set_mode(f.fileno(), mode)
             f.flush()
             os.fsync(f.fileno())
         if validate:
@@ -206,7 +203,7 @@ def run(root, store, args):
         raise ValueError("이 프로젝트에 백업이 없습니다.")
     if ".." in Path(args.path).parts:
         raise ValueError("상위 경로 없이 작업 폴더 안의 파일을 지정하세요.")
-    name = str(Path(os.path.abspath(args.path)).relative_to(root))
+    name = Path(os.path.abspath(args.path)).relative_to(root).as_posix()
     if not eligible(root, name):
         raise ValueError("백업 대상 경로가 아닙니다.")
     folder = store / ".backups"

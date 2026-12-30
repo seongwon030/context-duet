@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import stat
 
+import portable_fs
+
 LIMIT = 128 * 1024
 PYTHON = re.compile(r"python(?:[23](?:\.\d+)?)?")
 NODE = {"node", "nodejs"}
@@ -51,10 +53,10 @@ def _source(path, root):
     resolved = path.resolve()
     if not resolved.is_relative_to(root.resolve()):
         return None
-    info = resolved.stat()
-    if not stat.S_ISREG(info.st_mode) or info.st_size > LIMIT:
+    info = resolved.lstat()
+    if portable_fs.is_link(info) or not stat.S_ISREG(info.st_mode) or info.st_size > LIMIT:
         raise Unresolved
-    fd = os.open(resolved, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    fd = portable_fs.open_read(resolved)
     with os.fdopen(fd, "rb") as stream:
         if not os.path.samestat(info, os.fstat(fd)):
             raise Unresolved
@@ -113,7 +115,7 @@ def inspect(tool, args, cwd, root, stdin=None, isolate=True):
                 if local.startswith("-"):
                     raise Unresolved
                 args[args.index(arg)] = local
-                raise Isolate([tool, *args], str(rel), source)
+                raise Isolate([tool, *args], rel.as_posix(), source)
             if stdin is not None:
                 if args not in ([], ["-"]):
                     raise Unresolved

@@ -14,7 +14,8 @@ import time
 import backups
 import protect
 import relay
-import writer_service as service
+if sys.platform == "darwin":
+    import writer_service as service
 
 HELPER = "70c16c0c03f157709579fe933890245a770d42ee794c9bfdd1bbde4484df61ec"
 
@@ -28,6 +29,8 @@ def bound(root, state):
 
 def trusted(root):
     """Only grant per-command Git trust to the recorded worktree with our own .git."""
+    if sys.platform != "darwin":
+        return False
     dot = root / ".git"
     try:
         info = dot.lstat()
@@ -193,6 +196,11 @@ def stop(root, store, state, recover):
 
 
 def run(root, store, action):
+    if sys.platform != "darwin":
+        if action == "status":
+            print("ContextDuet service OFF · macOS 전용")
+            return
+        raise ValueError("관리자 쓰기 서비스는 macOS에서만 지원합니다.")
     from autosave import locked
     if not store.exists():
         print("ContextDuet service OFF")

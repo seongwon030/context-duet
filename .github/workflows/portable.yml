@@ -1,0 +1,38 @@
+name: Portable integration
+on:
+  push:
+    branches: ['test/7.0-portable']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm pack --silent
+      - name: Launch the packed npm command
+        shell: bash
+        run: |
+          prefix="$RUNNER_TEMP/contextduet"
+          npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund ./context-duet-7.0.0.tgz
+          "$prefix/node_modules/.bin/context-duet" preview
+      - name: Native hooks, merge and recovery
+        run: python relay-tests/portable_suite.py

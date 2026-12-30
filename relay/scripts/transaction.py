@@ -26,6 +26,9 @@ def decode(text):
 
 
 def sync(folder):
+    if os.name == "nt":
+        # Each journal file is flushed before its atomic rename. No directory fsync on Windows.
+        return
     fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         os.fsync(fd)

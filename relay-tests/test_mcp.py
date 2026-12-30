@@ -19,9 +19,9 @@ class Desktop(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve()
         self.repo = self.home / "project"
-        self.env = dict(os.environ, HOME=str(self.home))
+        self.env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home))
         subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
-        self.python = [sys.executable, "-I", "-S", "-B"]
+        self.python = [sys.executable, "-I", "-S", "-B", "-X", "utf8"]
 
     def exchange(self, *requests, cwd=None):
         data = "".join(json.dumps(dict(jsonrpc="2.0", **req)) + "\n" for req in requests)

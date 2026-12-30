@@ -48,8 +48,9 @@ def identify(root, cwd, name):
             inode = None
     except (OSError, RuntimeError, ValueError):
         return None
-    key = hashlib.sha256(os.fsencode(relative)).hexdigest()
-    return key, inode, str(relative)
+    name = relative.as_posix()
+    key = hashlib.sha256(os.fsencode(os.path.normcase(name))).hexdigest()
+    return key, inode, name
 
 
 def display(path):

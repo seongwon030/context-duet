@@ -1,5 +1,4 @@
 """Local, non-blocking ContextDuet checkpoints. No transcript scanning or model requests."""
-import fcntl
 import hashlib
 import json
 import os
@@ -17,6 +16,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import relay
+import portable_fs
 import privacy
 import live
 import conflicts
@@ -43,9 +43,21 @@ def excerpt(text, limit):
 
 @contextmanager
 def locked(folder):
-    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    if os.name == "nt" and __name__ == "__main__":
+        # Windows lacks SIGALRM. Bound hook contention and retain the usual
+        # fail-closed hook_failure decision for guarded pre-tool events.
+        end = time.monotonic() + 1.5
+        while True:
+            try:
+                fd = portable_fs.lock_folder(folder, blocking=False)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    raise Deadline
+                time.sleep(.025)
+    else:
+        fd = portable_fs.lock_folder(folder)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
         yield
     finally:
         os.close(fd)
@@ -185,7 +197,7 @@ def capture(agent, event):
     control = live.parse(prompt) if kind == "UserPromptSubmit" else None
     if control == "history":
         return
-    if kind == "PreToolUse" and event.get("tool_name") not in conflicts.TOOLS | {"Bash"}:
+    if kind == "PreToolUse" and event.get("tool_name") not in conflicts.TOOLS | {"Bash", "PowerShell", "Powershell", "powershell", "pwsh"}:
         return
     root = relay.repository(cwd)
     store = relay.storage(root, create=bool(control))
@@ -209,6 +221,10 @@ def capture(agent, event):
     with locked(store):
         if kind == "PreToolUse" and (store / ".transaction").exists():
             guard.deny("미완료된 반영이 있습니다. 터미널에서 transaction recover를 확인하세요.")
+            return
+        if kind == "PreToolUse" and event.get("tool_name") in ("PowerShell", "Powershell", "powershell", "pwsh"):
+            if guarded(store, records, key):
+                guard.deny("PowerShell 편집 경로를 확인할 수 없습니다. 파일 편집 도구를 사용하세요.")
             return
         if (store / protect.MARK).exists():
             try:
@@ -427,15 +443,20 @@ def timeout(*_):
 
 if __name__ == "__main__":
     # Emit no original event, transcript or exception text.
-    signal.signal(signal.SIGALRM, timeout)
-    signal.setitimer(signal.ITIMER_REAL, 1.5)
+    if os.name == "nt":
+        sys.stdout.reconfigure(encoding="utf-8")
+    else:
+        signal.signal(signal.SIGALRM, timeout)
+        signal.setitimer(signal.ITIMER_REAL, 1.5)
     event = {}
     try:
         raw = sys.stdin.buffer.read(16 * 1024 * 1024 + 1)
         event = json.loads(raw)
         capture(sys.argv[1], event)
     except Exception as exc:
-        signal.setitimer(signal.ITIMER_REAL, 0)
+        if os.name != "nt":
+            signal.setitimer(signal.ITIMER_REAL, 0)
         hook_failure(sys.argv[1], event, exc)
     finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
+        if os.name != "nt":
+            signal.setitimer(signal.ITIMER_REAL, 0)

@@ -35,9 +35,9 @@ def current(root, cfg, source):
     for row in git(root, "worktree", "list", "--porcelain", "-z").split(b"\0\0"):
         if row:
             name, *fields = row.split(b"\0")
-            checkouts[os.fsdecode(name.removeprefix(b"worktree "))] = fields
+            checkouts[Path(os.fsdecode(name.removeprefix(b"worktree ")))] = fields
     head = b"HEAD " + cfg["base"].encode()
-    original = checkouts[str(root)]
+    original = checkouts[root]
     if head not in original or not any(field.startswith(b"branch refs/heads/") and
                                        backups.digest(field[7:]) == cfg["branch"] for field in original):
         return False
@@ -45,7 +45,7 @@ def current(root, cfg, source):
         tree = Path(cfg["trees"][role])
         if (tree != root / always.LOCAL / cfg["name"] / role or tree.resolve() != tree
                 or (tree / ".git").is_symlink() or not (tree / ".git").is_file()
-                or checkouts[str(tree)][:2] != [head, b"detached"]
+                or checkouts[tree][:2] != [head, b"detached"]
                 or live.worktree_id(tree) != cfg["ids"][role]):
             return False
     return True

@@ -19,6 +19,7 @@ import conflicts
 import guard
 import isolate
 import live
+import portable_isolation
 import protect
 import relay
 import script_targets
@@ -120,7 +121,8 @@ def route(links, turn, event, request):
     room = links.active()
     now = time.time()
     jobs = {k:v for k,v in room.get("jobs", {}).items() if v["expires"] > now}
-    if len(jobs) >= 32 or sys.platform != "darwin":
+    portable_isolation.backend(links.root)
+    if len(jobs) >= 32:
         raise ValueError("격리 실행 불가")
     nonce = secrets.token_hex(12)
     jobs[nonce] = dict(agent=links.agent, key=links.key, event=turn["event"], expires=now+300,
@@ -259,7 +261,7 @@ def main(agent, key, nonce, *argv):
         links, turn, job = context(root, store, agent, key, nonce, argv)
         # macOS rejects nested sandbox profiles. Probe with a fixed executable
         # before consuming the ticket so the host can request one native approval.
-        if agent == "codex" and subprocess.run(
+        if sys.platform == "darwin" and agent == "codex" and subprocess.run(
                 [isolate.SANDBOX, "-p", "(version 1)(allow default)(deny network*)(deny file-write*)",
                  "/usr/bin/true"], timeout=3, capture_output=True).returncode:
             raise ValueError(f"중첩 격리 불가 · 작업 {nonce[:8]}. 원본을 실행하지 마세요. "
@@ -274,7 +276,7 @@ def main(agent, key, nonce, *argv):
                 continue
             path = (Path.cwd()/arg).resolve()
             if path.is_relative_to(root):
-                rel = str(path.relative_to(root))
+                rel = path.relative_to(root).as_posix()
                 if backups.digest(os.fsencode(rel)) == job["entry"]:
                     entry = rel
                     break

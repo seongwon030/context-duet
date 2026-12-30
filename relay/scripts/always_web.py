@@ -4,6 +4,8 @@ import http.client
 import json
 import os
 import subprocess
+import sys
+import shutil
 import time
 
 import duet_preview as web
@@ -29,9 +31,12 @@ def _framework(root):
 
 def _lsof(*args):
     """Return same-user PID/name pairs. Keep process information local and ephemeral."""
+    binary = '/usr/sbin/lsof' if sys.platform == 'darwin' else shutil.which('lsof')
+    if not binary or sys.platform == 'win32':
+        return
     try:
         result = subprocess.run(
-            ['/usr/sbin/lsof', '-nP', '-a', '-u', str(os.getuid()), '-F0pn', *args],
+            [binary, '-nP', '-a', '-u', str(os.getuid()), '-F0pn', *args],
             capture_output=True, timeout=3)
     except (OSError, subprocess.TimeoutExpired):
         return

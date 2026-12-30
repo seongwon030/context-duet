@@ -5,12 +5,15 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 from types import SimpleNamespace
 
 import backups
 import conflicts
 import isolate
+import portable_isolation
+import portable_fs
 import protect
 import relay
 import privacy
@@ -84,7 +87,7 @@ def module(name, data):
                 for _ in range(max(0,node.level-1)):
                     base = base.parent
                 stem = base/node.module.replace(".", "/")
-                imports.append(([str(stem)+".py",str(stem/"__init__.py")],
+                imports.append(([stem.as_posix()+".py",(stem/"__init__.py").as_posix()],
                                 {a.name for a in node.names if a.name!="*"}))
             elif isinstance(node, ast.Import):
                 for a in node.names:
@@ -138,6 +141,8 @@ def validate(root, store, changes, *, duet=False, required_config=None, partial=
         state = isolate.files(root, (Path(n) for n in snapshots.names(root, duet=duet)), copy, duet=duet)
         candidate = state.source.copy()
         for name, (old, new, _) in changes.items():
+            if not portable_fs.valid_relative(name):
+                raise ValueError("검증 경로 오류")
             if candidate.get(name) != old:
                 raise ValueError("충돌 · 검증 대상이 바뀌었습니다.")
             path = copy/name
@@ -153,13 +158,14 @@ def validate(root, store, changes, *, duet=False, required_config=None, partial=
         registered = config and config["scope"] == backups.scope(root)
         if required_config is not None and (not registered or config != required_config):
             raise ValueError("검사 중 프로젝트 테스트 설정 또는 브랜치가 바뀌었습니다.")
-        webcheck.verify(root, copy, candidate, changes, registered=registered)
+        packages = webcheck.verify(root, copy, candidate, changes, registered=registered)
         if registered:
             command = config.get("partial") if partial else config["argv"]
             if not command:
                 raise ValueError("부분 검사를 등록하거나 최종 병합을 기다리세요.")
             privacy.check_command(command)
-            args = SimpleNamespace(runtime="/bin/sh",arguments=["-c",shlex.join(command)])
+            args = SimpleNamespace(runtime="/bin/sh", arguments=["-c",shlex.join(command)],
+                                   command=command, packages=packages)
             try:
                 isolate.launch(root, base, copy, "/bin/sh", args, quiet=True)
             except isolate.CheckExit as exc:
@@ -183,12 +189,21 @@ def configure(root, store, args):
             raise ValueError("먼저 현재 브랜치에서 verify set으로 최종 검사를 등록하세요.")
         if args.action in ("set", "set-partial"):
             command = args.command
-            if not command or not command[0] or not shutil.which(command[0]):
+            if not command or not command[0] or command[0].startswith("-"):
                 raise ValueError("verify set -- 실행파일 [인자]를 지정하세요.")
-            path = Path(shutil.which(command[0])).resolve()
-            if path.is_relative_to(root):
-                raise ValueError("작업 폴더 외부의 런타임을 지정하세요.")
-            argv = [str(path), *command[1:]]
+            if sys.platform != "darwin" and portable_isolation.backend(root)[0] == "Docker":
+                # Commands name an executable in the local image. Never resolve
+                # a Windows .cmd wrapper or reinterpret user arguments on the host.
+                if "/" in command[0] or "\\" in command[0] or ":" in command[0]:
+                    raise ValueError("Docker 이미지 안의 실행 파일 이름을 지정하세요.")
+                argv = command
+            elif not shutil.which(command[0]):
+                raise ValueError("verify set -- 실행파일 [인자]를 지정하세요.")
+            else:
+                path = Path(shutil.which(command[0])).resolve()
+                if path.is_relative_to(root):
+                    raise ValueError("작업 폴더 외부의 런타임을 지정하세요.")
+                argv = [str(path), *command[1:]]
             privacy.check_command(argv)
             if args.action == "set-partial":
                 protect.save(store, dict(current, partial=argv), CONFIG)

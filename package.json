@@ -1,6 +1,6 @@
 {
   "name": "context-duet",
-  "version": "6.1.0",
+  "version": "7.0.0",
   "mcpName": "io.github.seongwon030/contextduet",
   "description": "Run Codex and Claude Code in parallel worktrees, watch edits on a local dashboard, merge changes, and hand off context.",
   "license": "MIT",
@@ -23,13 +23,16 @@
     "multi-agent"
   ],
   "os": [
-    "darwin"
+    "darwin",
+    "linux",
+    "win32"
   ],
   "bin": {
-    "context-duet": "install.py"
+    "context-duet": "cli.cjs"
   },
   "files": [
     "LICENSE",
+    "cli.cjs",
     "install.py",
     "onboarding.py",
     "relay/SKILL.md",

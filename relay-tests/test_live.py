@@ -21,7 +21,7 @@ class LiveTests(base.unittest.TestCase):
         elif kind=="Stop":
             data["last_assistant_message"]=text
         data.update(extra)
-        p = subprocess.run([sys.executable,"-I","-S","-B",str(base.SCRIPT.with_name("autosave.py")),agent],
+        p = subprocess.run([sys.executable,"-I","-S","-B","-X","utf8",str(base.SCRIPT.with_name("autosave.py")),agent],
                            cwd=self.home,env=self.env,input=json.dumps(data),text=True,
                            capture_output=True,timeout=4)
         self.assertEqual((p.returncode,p.stderr),(0,""))

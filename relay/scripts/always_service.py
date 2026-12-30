@@ -1,6 +1,5 @@
 """Local per-user supervisor. Only explicitly enrolled checkouts can wake a session."""
 from contextlib import suppress
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -20,6 +19,8 @@ import autosave
 import duet
 import duet_server
 import live
+import portable_service
+import portable_fs
 import protect
 import relay
 
@@ -229,8 +230,8 @@ def enrolled(folder):
 
 def run():
     folder = always.home()
-    fd = os.open(folder,os.O_RDONLY|os.O_NOFOLLOW|os.O_DIRECTORY)
-    fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    fd = portable_fs.lock_folder(folder, blocking=False)
+    status = None
     active = {}
     menu = None
     done = threading.Event()
@@ -239,7 +240,10 @@ def run():
     last = None
     written = 0
     try:
-        while not done.is_set():
+        (folder/'stop').unlink(missing_ok=True)
+        status = portable_service.Status()
+        autosave.replace(folder/'status.url', status.url)
+        while not done.is_set() and not relay.checked(folder/'stop'):
             summaries = []
             keep = set()
             for records,root,cfg in enrolled(folder):
@@ -267,14 +271,19 @@ def run():
                 active.pop(key).close()
             data = json.dumps(dict(projects=summaries),ensure_ascii=False)
             if data!=last or time.monotonic()-written>12:
+                status.projects = summaries
                 autosave.replace(folder/'menu.json',data)
                 written,last = time.monotonic(),data
-            if not menu or menu.poll() is not None:
+            if sys.platform == 'darwin' and (not menu or menu.poll() is not None):
                 command=[str(folder/'ContextDuet'),str(folder/'menu.json'),'--probe',str(folder/'probe.json')]
                 if (folder/'ContextDuet').is_file():
                     menu=subprocess.Popen(command)
             done.wait(.65 if active else 1.5)
     finally:
+        if status:
+            status.shutdown()
+            status.server_close()
+            (folder/'status.url').unlink(missing_ok=True)
         if menu and menu.poll() is None:
             menu.terminate()
         for runtime in active.values():

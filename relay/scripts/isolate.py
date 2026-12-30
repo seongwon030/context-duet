@@ -1,4 +1,4 @@
-"""Disposable macOS sandbox shared by preview and guarded execution."""
+"""Disposable sandbox shared by preview and guarded execution."""
 from contextlib import contextmanager
 import hashlib
 import json
@@ -12,6 +12,8 @@ import sys
 import tempfile
 
 import backups
+import portable_fs
+import portable_isolation
 from repo_state import git
 
 SANDBOX = "/usr/bin/sandbox-exec"
@@ -38,12 +40,14 @@ def checked_tree(root):
     pending = [root]
     while pending:
         folder = pending.pop()
-        if not stat.S_ISDIR(folder.lstat().st_mode):
+        if portable_fs.is_link(folder.lstat()) or not stat.S_ISDIR(folder.lstat().st_mode):
             raise ValueError("격리 폴더 변경 거부")
         for p in folder.iterdir():
             if p.name.lower() == ".git":
                 raise ValueError("Git 내부 경로는 반영할 수 없습니다.")
             info = p.lstat()
+            if portable_fs.is_link(info):
+                raise ValueError("연결된 폴더는 반영할 수 없습니다.")
             if stat.S_ISDIR(info.st_mode):
                 pending.append(p)
             elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
@@ -58,7 +62,7 @@ def files(root, names, dest=None, strict=False, *, duet=False):
     capacity = DUET_BYTES if duet else MAX_BYTES
     remaining = capacity
     for name in names:
-        if not name or ".git" in name.parts or name.is_absolute() or ".." in name.parts:
+        if not portable_fs.valid_relative(name) or any(p.lower() == ".git" for p in name.parts):
             continue
         if dest and (str(name) == ".relay-writer" or any(backups.PRIVATE.search(part) for part in name.parts)):
             continue
@@ -73,13 +77,14 @@ def files(root, names, dest=None, strict=False, *, duet=False):
             if strict:
                 raise
             continue
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        if portable_fs.is_link(info) or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             if strict:
                 raise ValueError("격리 파일 변경 거부")
             continue
         if len(result) >= limit or info.st_size > remaining:
             raise ValueError(f"격리 사본 한도 초과 ({limit:,}개 파일, {capacity >> 20} MiB)")
-        with os.fdopen(os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        with portable_fs.leaf_path(root, name) as (leaf, parent), \
+                os.fdopen(portable_fs.open_read(leaf, dir_fd=parent), "rb") as f:
             if not os.path.samestat(info, os.fstat(f.fileno())):
                 raise ValueError("사본 준비 중 원본 파일이 바뀌었습니다.")
             data = f.read(info.st_size + 1)
@@ -87,14 +92,14 @@ def files(root, names, dest=None, strict=False, *, duet=False):
             raise ValueError("사본 준비 중 파일 크기가 바뀌었습니다.")
         remaining -= len(data)
         if dest:
-            result.source[str(name)] = data
+            result.source[name.as_posix()] = data
             target = dest / name
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as out:
                 out.write(data)
                 if info.st_mode & stat.S_IXUSR:
-                    os.fchmod(out.fileno(), 0o700)
-        result[str(name)] = hashlib.sha256(data).digest()
+                    portable_fs.set_mode(out.fileno(), 0o700)
+        result[name.as_posix()] = hashlib.sha256(data).digest()
     return result
 
 
@@ -102,7 +107,7 @@ class CheckExit(ValueError):
     """The check ran and returned a non-zero exit code."""
 
 
-def launch(root, base, cwd, executable, args, *, quiet=False):
+def _mac(root, base, cwd, executable, args, quiet):
     env = dict(HOME=str(base), TMPDIR=str(base), PATH="/usr/bin:/bin", LANG="en_US.UTF-8",
                PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1")
     if args.runtime == "webcheck" and os.getenv("NODE_PATH"):
@@ -133,6 +138,14 @@ def launch(root, base, cwd, executable, args, *, quiet=False):
                 os.killpg(child.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
+    return rc
+
+
+def launch(root, base, cwd, executable, args, *, quiet=False):
+    if sys.platform == "darwin":
+        rc = _mac(root, base, cwd, executable, args, quiet)
+    else:
+        rc = portable_isolation.run(root, base, cwd, args, quiet)
     if rc and quiet:
         reason = getattr(args, "errors", {}).get(rc, "프로젝트 테스트 실패")
         if args.runtime == "/bin/sh" and (rc < 0 or rc >= 126):
@@ -144,10 +157,9 @@ def launch(root, base, cwd, executable, args, *, quiet=False):
 
 @contextmanager
 def execute(root, args, entry=None, expected=None):
-    if sys.platform != "darwin" or not os.access(SANDBOX, os.X_OK):
-        raise ValueError("macOS sandbox-exec이 필요합니다. 실행하지 않았습니다.")
-    executable = shutil.which(args.runtime)
-    if not executable or Path(executable).resolve().is_relative_to(root):
+    kind, _ = portable_isolation.backend(root)
+    executable = shutil.which(args.runtime) if kind == "sandbox-exec" else args.runtime
+    if not executable or (kind == "sandbox-exec" and Path(executable).resolve().is_relative_to(root)):
         raise ValueError("작업 폴더 외부의 설치된 런타임을 확인하세요.")
     if not args.arguments:
         raise ValueError("실행할 스크립트 또는 인라인 코드를 지정하세요.")

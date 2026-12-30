@@ -358,13 +358,71 @@ V600 = {
 }
 
 
+V610 = {
+    "SKILL.md": "a574d29a0f2fe3cebe2ea7b7a16db00591692e682faa8a0da47a5fbe0a0d9d96",
+    "mac/Menu.swift": "069abaac5a7936a92306313838919c1b9505a30c3589bd74f18ab8960b5d2e7a",
+    "scripts/always.py": "469c1d2c4a689642315096794b9f47fed9ace957dd4826b8e08554b7d7419446",
+    "scripts/always_service.py": "8eb2b6210de9cddace5e1529fdac30f3385509bc7b5fe60b1ae19dbee3f5a666",
+    "scripts/always_setup.py": "5ec22b8ed60945e1f4034b4047963335539aa04ac4ccf572a54d8a528e413903",
+    "scripts/always_shared.py": "80d8c907fd15aeff9b7bb019ca1f15f82f387e7d67018467377c914cb031fd42",
+    "scripts/always_web.py": "57fc395fdfef9ed8a16ff57f7c55be36663edf845da3a3bb8acb5452665c13c3",
+    "scripts/auto_isolate.py": "b1a3864a8d060236f30d7ca755e7bb0240e588ad8f4eddb05b5c97232a0de968",
+    "scripts/autosave.py": "8de795937fbe60b1f828df00b6205bfe825d93cde9134565c65b7939c05b893e",
+    "scripts/backups.py": "d3e531dbc59b8850ddad7f591332cb093bea7851b27683830ffa21700f9e94c9",
+    "scripts/compose.py": "15fc873b0ef18655b6009da729b280d518da82e6e023c959e8e2cc6f555888cc",
+    "scripts/conflicts.py": "8f56554ce4ca1565ebbab04f142fdbbe59dd6af995dd307259a71acaa49a96ad",
+    "scripts/coordination.py": "0ea393c66a45ef894c5c8a02dbecf68a0f356952b638ff0234fdbf5b9b434f5c",
+    "scripts/duet.py": "63a1659602a430f4330702ecdc4f40414d577f6c0aee70765ebe32384c90afca",
+    "scripts/duet_events.py": "0b04ed7eb852e77c97f5c301bdd20653ba08ffa92db60f1cf83d8d7bdd44b913",
+    "scripts/duet_mcp.py": "5a68468e73aab7f087f641d6da62c4b18187dd52bfe5df8ba650e2173c822adc",
+    "scripts/duet_merge.py": "93dd48896268d7e3dd12a53f6b00949bc9996b5dcdbe5e66f4c8ddb1ff58d382",
+    "scripts/duet_preview.py": "5dd313c03bfd6a9a8bc02e930ccbf2b3882a62325e9fb7f5b33b3de222af57e7",
+    "scripts/duet_runner.py": "7e17136fb387face1ad1f5f6b0638e2c18be9354dbe676c938d98c7e755009c4",
+    "scripts/duet_server.py": "680c8928467ab6990921c3f5b990354fbc1c37b502d86e6e146317346470f286",
+    "scripts/duet_ui.py": "f72871e79d02c6b6cd9c697d2d4592001671dc052d0ca2ba8b066960226a62d5",
+    "scripts/guard.py": "ff39a457ff1fd738c9aca67214d625b71de3d4862bda1cb6849dd80bf87ce2f5",
+    "scripts/history.py": "701df2c1685828190a6a49305d6ede46be1d658f1aa317d58e65afc33ca3b93b",
+    "scripts/isolate.py": "35a27c4c5fe0cacd562368651f085b333c950ff90d8a1151f3130a5ef4ed865a",
+    "scripts/live.py": "2d8ceaa6e488a1b6821fe6339c9df580611efdf1edbab072daf83a89d0dce299",
+    "scripts/peer.py": "17434de4de7819345158ba90b03714d1498e07b40a82bffe2a635b233f85efda",
+    "scripts/privacy.py": "0d9abb5ef97dd9b7d17df1c96cc580b3a1f78aedbd9a4debdf62f8817ad377ee",
+    "scripts/protect.py": "61afdbc992d7aaf7aa1f9c8ed1318671504415f057f1b7e2172b1ba80562448c",
+    "scripts/reconcile.py": "cbae07abafad02d1496b6e777ce600d5b048f50bc46b712acd04bf5ff4306ed2",
+    "scripts/relay.py": "f79acda9a5a6cf40ec280b26077b68b666ee61f9ced5c9ff1aa6c119ec910056",
+    "scripts/repo_state.py": "436be1abb18e0c70c8b3cbacb43e97a03a720c4635794c141d24bb4334c6982c",
+    "scripts/safety.py": "40fcd52c947dcba72f803d840907af85eaf18634f961cc876da30dd3e6c71002",
+    "scripts/script_targets.py": "64ef334a79e171eca972884d1e78a56ab6f482330172dab05f8c0426132572b2",
+    "scripts/shell_targets.py": "19ae6c6b14dadd3b1bd7507557d62e4e042f4a9e7e5491a334bd2654b20e7b2d",
+    "scripts/snapshots.py": "e54afabf0cbc04169d2b753b4a18d4710b2fb47e61991bceae3e1bcec7f57933",
+    "scripts/structured.py": "45dc06d99481a3a3bffdb5598258dfa92a053aabb553e5c9d45f343ca97d9f59",
+    "scripts/transaction.py": "7c0bf2800deddadf40807523f86eaefa060412c82337a75050fb55f287b9eeb3",
+    "scripts/webcheck.py": "9e951b5cb490b84533fd3a530fdf6cd2feef3d24d8787472ac0dd7efa14d08c1",
+    "scripts/writer.py": "299dfa8a40692cf3b1f0f1ab09f6e0d4526034a817e8df095031b5e1e648d43d",
+    "scripts/writer_service.py": "70c16c0c03f157709579fe933890245a770d42ee794c9bfdd1bbde4484df61ec"
+}
+
+
 def current(path):
-    if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
+    def linked(p):
+        if os.name == "nt" and os.path.lexists(p):
+            return bool(p.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+        return p.is_symlink()
+    if linked(path) or any(linked(p) for p in path.parents if p != p.parent):
         raise ValueError(f"연결된 경로입니다. {path}")
     return path.read_bytes() if path.exists() else None
 
 
 def hook_command(script, agent):
+    if os.name == "nt":
+        exe = Path(sys.executable).as_posix()
+        target = script.as_posix()
+        # Claude's explicit PowerShell shell also works without Git Bash.
+        if agent == "claude-code":
+            quote = lambda s: "'" + s.replace("'", "''") + "'"
+            return f"& {quote(exe)} -I -S -B -X utf8 {quote(target)} {agent}"
+        if any(c in exe + target for c in '$`%!"\r\n'):
+            raise ValueError("Unsupported shell characters in Codex hook path")
+        return f'"{exe}" -I -S -B -X utf8 "{target}" {agent}'
     return shlex.join([sys.executable, "-I", "-S", "-B", str(script), agent])
 
 
@@ -379,6 +437,8 @@ def register(raw, script, agent, remove):
     changed = False
     for event in ("UserPromptSubmit", "Stop", "PostToolUse", "PreToolUse"):
         group = {"hooks": [{"type": "command", "command": command, "timeout": 3}]}
+        if os.name == "nt" and agent == "claude-code":
+            group["hooks"][0]["shell"] = "powershell"
         if event == "PreToolUse":
             group["matcher"] = "^apply_patch$" if agent == "codex" else "^(Edit|Write|MultiEdit|NotebookEdit)$"
         if remove and event not in hooks:
@@ -390,8 +450,9 @@ def register(raw, script, agent, remove):
             raise TypeError("Invalid hook group")
         groups = [group]
         if event == "PreToolUse":
-            groups.append(dict(group, matcher="^Bash$"))
-        if not remove and any(row not in groups and str(script) in hook.get("command", "")
+            matcher = "^(Bash|PowerShell)$" if os.name == "nt" and agent == "claude-code" else "^Bash$"
+            groups.append(dict(group, matcher=matcher))
+        if not remove and any(row not in groups and (str(script) in hook.get("command", "") or command in hook.get("command", ""))
                               for row in rows for hook in row["hooks"]):
             raise ValueError(f"기존 ContextDuet 훅을 확인하세요. {event}")
         for entry in groups:
@@ -411,7 +472,8 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/structured.py", "scripts/structured.cjs", "scripts/webcheck.py", "scripts/webcheck.cjs",
+            for rel in ("scripts/portable_fs.py", "scripts/portable_service.py", "scripts/portable_isolation.py",
+                        "scripts/structured.py", "scripts/structured.cjs", "scripts/webcheck.py", "scripts/webcheck.cjs",
                         "scripts/reconcile.py", "scripts/compose.py", "scripts/peer.py", "scripts/coordination.py",
                         "scripts/always.py", "scripts/always_service.py", "scripts/always_setup.py",
                         "scripts/always_web.py", "scripts/always_shared.py", "mac/Menu.swift",
@@ -427,7 +489,7 @@ def changes(remove):
                     if not (source/rel).is_file():
                         raise ValueError("웹 검사기가 없습니다. 저장소에서 npm ci 및 npm run build를 실행하세요.")
                 new = (source/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -481,7 +543,16 @@ def apply(action):
         raise
 
 
+def exec_python(script, *args):
+    argv = [sys.executable, "-I", "-S", "-B", "-X", "utf8", str(script), *args]
+    if os.name == "nt":
+        # os.execv on Windows detaches from the parent and can lose stdio.
+        return subprocess.call(argv)
+    os.execv(sys.executable, argv)
+
+
 def main():
+    sys.path.insert(0, str(SOURCE.parent))
     import onboarding
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("setup", "always", "duet", "dashboard", "install", "remove-hooks", "preview", "doctor", "trust", "codex", "mcp", "mcp-install", "mcp-remove"))
@@ -499,19 +570,29 @@ def main():
         if not script.exists():
             parser.error("Run setup first.")
         args = ["setup", *opts.args] if opts.action == "setup" else opts.args
-        os.execv(sys.executable, [sys.executable, "-I", "-S", "-B", str(script), *args])
+        return exec_python(script, *args)
     if opts.action in ("duet", "dashboard"):
         script = SOURCE / "scripts" / "duet.py"
-        os.execv(sys.executable, [sys.executable, "-I", "-S", "-B", str(script), *opts.args])
+        return exec_python(script, *opts.args)
     if opts.action == "codex":
         return onboarding.launch(opts.args)
     if opts.args:
         parser.error("Only codex and duet accept additional arguments")
     if opts.action == "mcp":
         script = SOURCE/"scripts"/"duet_mcp.py"
-        os.execv(sys.executable, [sys.executable, "-I", "-S", "-B", str(script)])
+        return exec_python(script)
     if opts.action in ("preview", "install", "remove-hooks"):
         apply(opts.action)
+    if opts.action == "doctor":
+        print("ContextDuet 7.0.0 ·", sys.platform, "· Python", sys.version.split()[0])
+        if sys.platform == "darwin":
+            print("Isolation: sandbox-exec · File protection and writer service: macOS")
+        else:
+            sys.path.insert(0, str(SOURCE/"scripts"))
+            import portable_isolation
+            ok, reason = portable_isolation.probe(Path.cwd().resolve())
+            print("Isolation:", "available" if ok else "unavailable", reason)
+            print("File protection and writer service: macOS only")
     if opts.action in ("install", "doctor", "trust", "mcp-install", "mcp-remove"):
         home = Path.home().resolve()/".codex"
         def verify():
@@ -531,7 +612,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@6.1.0 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@7.0.0 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

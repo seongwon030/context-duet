@@ -20,7 +20,9 @@ import relay
 
 LABEL = 'io.github.seongwon030.contextduet'
 BASE = Path(__file__).resolve().parent
-DOMAIN = f'gui/{os.getuid()}'
+DOMAIN = f'gui/{os.getuid()}' if hasattr(os, 'getuid') else None
+
+import portable_service
 
 def definition():
     bins = []
@@ -89,9 +91,21 @@ def login(remove=False):
     raise ValueError('로그인 서비스 상태와 macOS 백그라운드 권한을 확인하세요.')
 
 
+def manage(remove=False):
+    if sys.platform == 'darwin':
+        login(remove)
+    else:
+        portable_service.login(always.home(), BASE/'always_service.py', remove)
+
+
+def show_menu():
+    link = portable_service.url(always.home())
+    print('ContextDuet ·', link or '서비스 중지 · always menu-on 명령으로 시작하세요.')
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command',choices=['peer','setup','status','off','menu-on','menu-off'])
+    parser.add_argument('command',choices=['peer','setup','status','off','menu','menu-on','menu-off'])
     parser.add_argument('--parallel',action='store_true',help='Separate editor worktrees and publish after both normal Stops')
     parser.add_argument('--web',choices=['detect','off','auto','vite','next'],default='detect')
     parser.add_argument('--web-install',action='store_true',help='Allow npm ci --ignore-scripts for missing dependencies')
@@ -99,8 +113,11 @@ def main():
     parser.add_argument('--side',choices=['codex','claude'],help='Reader of the other app’s edits')
     parser.add_argument('--path',help='Exact relative file path for a full read')
     args=parser.parse_args()
-    if args.command in ('menu-on','menu-off'):
-        login(args.command=='menu-off')
+    if args.command in ('menu','menu-on','menu-off'):
+        if args.command != 'menu':
+            manage(args.command=='menu-off')
+        if args.command != 'menu-off':
+            show_menu()
         return
     root=relay.repository()
     if args.command=='peer':
@@ -115,15 +132,21 @@ def main():
     if args.command=='setup':
         if args.web_install and args.web not in ('auto','vite','next'):
             parser.error('--web-install requires --web auto, vite or next')
-        login()
+        manage()
         cfg=always.enable(root,'parallel' if args.parallel else 'shared',args.web,args.web_install,not args.no_share)
     else:
         cfg=always.read(relay.history(root,relay.storage(root)))
     if not cfg:
         print('Always On OFF')
         return
-    print('ContextDuet 6.1.0 ·',cfg['mode'],'· web',cfg['web'],'· Live', 'on' if cfg['share'] else 'unchanged')
-    print('등록 브랜치에서 두 앱의 일반 대화를 시작하세요. macOS 메뉴바에서 상태를 볼 수 있습니다.')
+    print('ContextDuet 7.0.0 ·',cfg['mode'],'· web',cfg['web'],'· Live', 'on' if cfg['share'] else 'unchanged')
+    print('등록 브랜치에서 두 앱의 일반 대화를 시작하세요.')
+    if sys.platform == 'darwin':
+        print('macOS 메뉴바에서 상태를 볼 수 있습니다.')
+    else:
+        show_menu()
+        if sys.platform == 'win32' and cfg['web']=='detect':
+            print('Windows에서 미리보기를 시작하려면 --web auto, vite 또는 next를 선택하세요.')
     if cfg['mode']=='parallel':
         print('각 앱의 독립 편집이 끝나면 검증 후 자동 반영합니다. 원본과 다른 폴더에 직접 쓰지 마세요.')
 

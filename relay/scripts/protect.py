@@ -159,6 +159,8 @@ def activate(root, store):
 
 
 def active(root, store):
+    if sys.platform != "darwin":
+        raise ValueError("파일 잠금은 macOS에서만 지원합니다.")
     data = load(store)
     if data and data.get("service"):
         import writer
@@ -329,6 +331,11 @@ def terminal(root, store, args, generation):
 
 
 def run(root, store, args):
+    if sys.platform != "darwin":
+        if args.action == "status":
+            print("ContextDuet protect OFF · macOS 전용")
+            return
+        raise ValueError("파일 잠금은 macOS에서만 지원합니다.")
     from autosave import locked
     if not store.exists():
         if args.action in ("status","off"):

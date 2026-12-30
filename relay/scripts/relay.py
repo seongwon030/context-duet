@@ -12,12 +12,12 @@ import secrets
 import stat
 import subprocess
 import sys
-import tempfile
 import unicodedata
 
 if __name__ == "__main__" and sys.flags.isolated:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import portable_fs
 from privacy import sensitive
 from repo_state import compare, snapshot
 
@@ -66,13 +66,13 @@ def history(root, store, create=False):
 
 def checked(path, directory=False, create=False):
     if create:
-        path.mkdir(mode=0o700, exist_ok=True)
+        portable_fs.mkdir_private(path)
     try:
         info = path.lstat()
     except FileNotFoundError:
         return False
     expected = stat.S_ISDIR if directory else stat.S_ISREG
-    if not expected(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+    if not expected(info.st_mode) or not portable_fs.private(path, info):
         raise ValueError(f"전용 경로의 종류·소유자·권한을 확인하세요. {path}")
     return True
 
@@ -155,15 +155,12 @@ def conflict(folder, base, current):
 
 
 def publish(folder, base, record):
-    # A hard link publishes a complete file atomically and never replaces a winner.
-    with tempfile.NamedTemporaryFile(dir=folder, mode="w", encoding="utf-8") as tmp:
-        tmp.write(record)
-        tmp.flush()
-        os.fsync(tmp.fileno())
-        try:
-            os.link(tmp.name, revision_file(folder, base + 1))
-        except FileExistsError:
-            conflict(folder, base, latest(folder))
+    # Publish the exact UTF-8 bytes that were checksummed, including LF on Windows.
+    from backups import atomic
+    try:
+        atomic(revision_file(folder, base + 1), record.encode("utf-8"), 0o600, create_only=True)
+    except FileExistsError:
+        conflict(folder, base, latest(folder))
 
 
 def send(args, root, store, raw=None):
@@ -313,7 +310,7 @@ def manual(args, root, store, raw=None):
     store = history(root, store, create=args.cmd == "send")
     if getattr(args, "name", None):
         args.name = unicodedata.normalize("NFC", args.name)
-        if not NAME.fullmatch(args.name):
+        if not NAME.fullmatch(args.name) or not portable_fs.valid_relative(args.name):
             raise ValueError("작업 이름은 한글·영문 소문자·숫자로 시작하고 _ 및 - 포함 48자 이내입니다.")
     elif getattr(args, "name", None) == "":
         raise ValueError("작업 이름이 비었습니다.")
@@ -342,11 +339,14 @@ def manual(args, root, store, raw=None):
 
 
 if __name__ == "__main__":
+    if os.name == "nt":
+        for stream in (sys.stdin, sys.stdout, sys.stderr):
+            stream.reconfigure(encoding="utf-8")
     try:
         main()
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"ContextDuet · {exc}", file=sys.stderr)
         if isinstance(exc, PermissionError) and sys.argv[1:2] == ["send"] and "codex" in sys.argv:
-            print("인계 폴더 쓰기가 차단됐다면 프로젝트에서 npx context-duet@6.1.0 codex 로 "
+            print("인계 폴더 쓰기가 차단됐다면 프로젝트에서 npx context-duet@7.0.0 codex 로 "
                   "새로 실행한 뒤 다시 저장하세요. 기존 대화는 자동 복구되지 않습니다.", file=sys.stderr)
         sys.exit(1)

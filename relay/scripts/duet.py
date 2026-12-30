@@ -1,7 +1,6 @@
 """Local coordinator for two independent Git checkouts and one reviewed publication."""
 import argparse
 import contextlib
-import fcntl
 import os
 from pathlib import Path
 import sqlite3
@@ -15,6 +14,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import backups
+import portable_fs
 import duet_events as events
 import live
 import privacy
@@ -91,7 +91,7 @@ class Session:
     def __init__(self, root, name, custom=None, *, resume=False):
         self.root = root.resolve()
         self.name = unicodedata.normalize("NFC", name)
-        if not relay.NAME.fullmatch(self.name):
+        if not relay.NAME.fullmatch(self.name) or not portable_fs.valid_relative(self.name):
             raise ValueError("세션 이름은 한글, 영문 소문자, 숫자, _와 -를 사용해 48자 이내로 지정하세요.")
         self.store = relay.storage(self.root, True)
         history = relay.history(self.root, self.store, True)
@@ -104,12 +104,11 @@ class Session:
         self.scan = {"files":[], "revision":""}
         self.scanned = 0
         self.scan_error = ""
-        self.fd = os.open(self.folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
-            try:
-                fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise ValueError("같은 세션의 대시보드가 이미 실행 중입니다.") from None
+            self.fd = portable_fs.lock_folder(self.folder, blocking=False)
+        except BlockingIOError:
+            raise ValueError("같은 세션의 대시보드가 이미 실행 중입니다.") from None
+        try:
             self._load(custom or {}, resume)
         except Exception:
             os.close(self.fd)

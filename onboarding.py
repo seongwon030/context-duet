@@ -3,7 +3,8 @@ import json
 import os
 from pathlib import Path
 import re
-import select as polling
+import queue
+import threading
 import shlex
 import shutil
 import subprocess
@@ -28,6 +29,18 @@ def codex_path():
         if folder.is_absolute() and folder.parts[-2:] != ("node_modules", ".bin"):
             paths.append(part)
     os.environ["PATH"] = os.pathsep.join(paths)
+    if os.name == "nt":
+        # Never search the working directory for a user-level configuration tool.
+        for folder in map(Path, paths):
+            binary = folder / "codex.exe"
+            if binary.is_file():
+                return str(binary)
+            entry = folder / "node_modules/@openai/codex/bin/codex.js"
+            if entry.is_file() and (folder/"codex.cmd").is_file():
+                node = next((p/"node.exe" for p in map(Path, paths) if (p/"node.exe").is_file()), None)
+                if node:
+                    return [str(node), str(entry)]
+        raise Unsupported("Codex CLI not found on the user PATH")
     exe = shutil.which("codex") if paths else None
     if not exe:
         raise Unsupported("Codex CLI not found on the user PATH")
@@ -41,27 +54,38 @@ def rpc(method, params):
         "capabilities": {"experimentalApi": True}}}
     messages = [init, {"method": "initialized", "params": {}},
                 {"id": 2, "method": method, "params": params}]
-    with subprocess.Popen([codex_path(), "app-server", "--stdio"], cwd=Path.home(),
+    exe = codex_path()
+    command = exe if isinstance(exe, list) else [exe]
+    with subprocess.Popen([*command, "app-server", "--stdio"], cwd=Path.home(),
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL) as process:
         try:
             deadline = time.monotonic() + 10
-            buffer = b""
+            # Windows select() cannot wait on anonymous subprocess pipes.
+            replies = queue.Queue(maxsize=32)
+            def read_output():
+                try:
+                    while True:
+                        line = process.stdout.readline(8*1024*1024 + 1)
+                        replies.put(line, timeout=10)
+                        if not line or not line.endswith(b"\n"):
+                            break
+                except (OSError, ValueError, queue.Full):
+                    pass
+            reader = threading.Thread(target=read_output, daemon=True)
+            reader.start()
             for msg in messages:
                 process.stdin.write(json.dumps(msg).encode()+b"\n")
                 process.stdin.flush()
                 if "id" not in msg:
                     continue
                 while True:
-                    while b"\n" not in buffer:
-                        left = deadline - time.monotonic()
-                        if left <= 0 or not polling.select([process.stdout], [], [], left)[0]:
-                            raise RuntimeError("Codex app-server timed out")
-                        chunk = os.read(process.stdout.fileno(), 65536)
-                        if not chunk or len(buffer) > 8*1024*1024:
-                            raise RuntimeError("No usable reply from Codex app-server")
-                        buffer += chunk
-                    line, buffer = buffer.split(b"\n", 1)
+                    try:
+                        line = replies.get(timeout=max(0,deadline - time.monotonic()))
+                    except queue.Empty:
+                        raise RuntimeError("Codex app-server timed out") from None
+                    if not line.endswith(b"\n") or len(line)>8*1024*1024:
+                        raise RuntimeError("No usable reply from Codex app-server")
                     reply = json.loads(line)
                     if reply.get("id") == msg["id"]:
                         if "error" in reply:
@@ -112,10 +136,10 @@ def confirm(pending, check, ask):
 def review(action, verify, cfg, command):
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     if action == "install" and not interactive:
-        print("Installed. Run npx context-duet@6.1.0 trust in a terminal.")
+        print("Installed. Run npx context-duet@7.0.0 trust in a terminal.")
         return
     if action == "trust" and not interactive:
-        raise ValueError("Interactive terminal required. Run npx context-duet@6.1.0 trust.")
+        raise ValueError("Interactive terminal required. Run npx context-duet@7.0.0 trust.")
 
     def inspect(display=False):
         verify()
@@ -152,6 +176,9 @@ def launch(args):
     store = relay.history(root, relay.storage(root, create=True), create=True)
     print("ContextDuet · Codex session write access ·", shlex.quote(str(store)),
           file=sys.stderr, flush=True)
+    if os.name == "nt":
+        command = exe if isinstance(exe, list) else [exe]
+        return subprocess.call([*command, "--add-dir", str(store), *args])
     os.execv(exe, [exe, "--add-dir", str(store), *args])
 
 
@@ -197,6 +224,6 @@ def manage_mcp(action, script, verify):
             raise ValueError("MCP configuration change was not confirmed")
     print("Codex MCP · contextduet ·", state)
     if state == "absent" and action != "mcp-remove":
-        print("Optional desktop handoffs: npx context-duet@6.1.0 mcp-install")
+        print("Optional desktop handoffs: npx context-duet@7.0.0 mcp-install")
     if state == "disabled" and action == "mcp-install":
         raise ValueError("Enable the existing contextduet entry in Codex settings.")

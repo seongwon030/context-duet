@@ -179,6 +179,11 @@ RELAY_40 = {
 }
 
 
+V420 = {
+    "SKILL.md": "e8ad64ea3c0305ba97e4903dc973e19902fd5cbbdf2edfe9c2259507c904ed4f",
+    "scripts/relay.py": "9140c6c17bc98b2812f974afdfb7df1194a5175ea3ef2f1359ae03f177bc52c5",
+    "scripts/duet_mcp.py": "58de559605ea220711bcf3b5637477ab66ffe215cf23a462b725c66f447a71ec"
+}
 V410 = {'scripts/relay.py': '601feeb0fed8ef55a92361410d1423c1e00abf94d4ea82eed793c98c782ecb7d', 'SKILL.md': '73464408a88b24b1065c96cf3acab3194a13389dfd9ea69e56bee5234b75f83f'}
 V401 = {
     "SKILL.md": "dae901fa07c022ad1b3c4a6a91281e8d20445456e850f154a60081104f269d8c",
@@ -243,7 +248,7 @@ def changes(remove):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -300,13 +305,16 @@ def apply(action):
 def main():
     import onboarding
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("install", "remove-hooks", "preview", "doctor", "trust", "codex", "mcp-install", "mcp-remove"))
+    parser.add_argument("action", choices=("install", "remove-hooks", "preview", "doctor", "trust", "codex", "mcp", "mcp-install", "mcp-remove"))
     parser.add_argument("args", nargs=argparse.REMAINDER, help="Arguments for codex")
     opts = parser.parse_args()
     if opts.action == "codex":
         return onboarding.launch(opts.args)
     if opts.args:
         parser.error("Only codex accepts additional arguments")
+    if opts.action == "mcp":
+        script = SOURCE/"scripts"/"duet_mcp.py"
+        os.execv(sys.executable, [sys.executable, "-I", "-S", "-B", str(script)])
     for key, default in (("CODEX_HOME", ".codex"), ("CLAUDE_CONFIG_DIR", ".claude")):
         override = os.environ.get(key)
         if override and Path(override).expanduser().resolve() != Path.home().resolve()/default:
@@ -332,7 +340,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@4.2.0 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@4.2.1 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

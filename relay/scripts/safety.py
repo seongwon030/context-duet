@@ -129,15 +129,15 @@ def dependencies(before, candidate, changed):
                                  conflicts.display(provider or prior or paths[0]))
 
 
-def validate(root, store, changes):
-    stamp = snapshots.boundary(root)
+def validate(root, store, changes, *, duet=False, required_config=None):
+    stamp = snapshots.boundary(root, duet=duet)
     with tempfile.TemporaryDirectory(prefix="relay-check-") as folder:
         base = Path(folder).resolve()
         if base.is_relative_to(root):
             raise ValueError("프로젝트 밖에 검사 폴더가 필요합니다.")
         copy = base/"project"
         copy.mkdir()
-        state = isolate.files(root, (Path(n) for n in snapshots.names(root)), copy)
+        state = isolate.files(root, (Path(n) for n in snapshots.names(root, duet=duet)), copy)
         candidate = state.source.copy()
         for name, (old, new, _) in changes.items():
             if candidate.get(name) != old:
@@ -158,13 +158,16 @@ def validate(root, store, changes):
                     args = SimpleNamespace(runtime="node", arguments=["--check", str(copy/name)])
                     isolate.launch(root, base, copy, node, args, quiet=True)
         config = protect.load(store, CONFIG)
-        if config and config["scope"] == backups.scope(root):
+        registered = config and config["scope"] == backups.scope(root)
+        if required_config is not None and (not registered or config != required_config):
+            raise ValueError("검사 중 프로젝트 테스트 설정 또는 브랜치가 바뀌었습니다.")
+        if registered:
             privacy.check_command(config["argv"])
             args = SimpleNamespace(runtime="/bin/sh",arguments=["-c",shlex.join(config["argv"])])
             isolate.launch(root, base, copy, "/bin/sh", args, quiet=True)
             print("ContextDuet · 프로젝트 테스트 통과",flush=True)
     def verify():
-        if snapshots.boundary(root) != stamp or protect.load(store, CONFIG) != config:
+        if snapshots.boundary(root, duet=duet) != stamp or protect.load(store, CONFIG) != config:
             raise ValueError("충돌 · 검사 중 프로젝트 변경")
     return verify
 

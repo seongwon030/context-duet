@@ -1,8 +1,8 @@
 {
   "name": "context-duet",
-  "version": "4.3.0",
+  "version": "5.3.0",
   "mcpName": "io.github.seongwon030/contextduet",
-  "description": "Share context between Codex and Claude Code, guard against stale edits, and recover work in the same Git worktree.",
+  "description": "Run Codex and Claude Code in parallel worktrees, watch edits on a local dashboard, merge changes, and hand off context.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -18,7 +18,9 @@
     "handoff",
     "context-sharing",
     "git",
-    "hooks"
+    "hooks",
+    "git-worktree",
+    "multi-agent"
   ],
   "os": [
     "darwin"
@@ -35,10 +37,23 @@
     "README.ko.md",
     "docs/*.md",
     "docs/assets/*.svg",
-    "docs/assets/*.gif"
+    "docs/assets/*.gif",
+    "relay/web/*",
+    "web/*.cjs",
+    "web/extension/*",
+    "relay/mac/Menu.swift"
   ],
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
+  },
+  "exports": {
+    "./vite": "./web/vite.cjs",
+    "./next": "./web/next.cjs",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.28.0",
+    "magic-string": "^0.30.17"
   }
 }

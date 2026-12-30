@@ -19,6 +19,13 @@ MODES = {"guard": "오래된 편집 차단", "strict": "셸 기본 격리 및 �
 CONTROL = re.compile(r"^(?:[$/]relay|\[\$relay\]\([^\n]*/relay/SKILL\.md\))(?=\s|$)", re.I)
 
 
+def is_codex_suggestion(agent, prompt):
+    # Codex Desktop submits the composer suggestion as a separate session.
+    return agent == "codex" and prompt.lstrip().startswith(
+        "This is an app-generated request for a suggested next user message."
+    )
+
+
 def parse(prompt):
     text = unicodedata.normalize("NFC", prompt.strip())
     prefix = CONTROL.match(text)
@@ -180,6 +187,8 @@ class Links:
                     room["seen"].pop(agent, None)
 
     def claim(self):
+        if self.project.get("alwaysBranch", self.branch) != self.branch:
+            return None
         if not self.branch or self.key in self.project["excluded"]:
             return None
         room = self.project_room() or new_room()
@@ -190,7 +199,8 @@ class Links:
             source = self.draft(previous, self.agent)
             # Even a redacted turn can be in progress.
             last = source["turns"][-1] if source else {}
-            if last.get("branch_id") == self.branch and last["status"] == "미완료":
+            if (last.get("branch_id") == self.branch and last["status"] == "미완료"
+                    and not is_codex_suggestion(self.agent, last["request"])):
                 self.notice = ("ContextDuet Live · 같은 앱의 이전 대화가 작업 중이어서 이번 요청의 공유를 보류합니다. "
                                "작업이 끝난 뒤 다음 입력에서 다시 시도합니다.")
                 return None
@@ -298,7 +308,8 @@ class Links:
         now = {}
         updates = []
         for turn in source["turns"]:
-            if turn.get("link") != room["generation"]:
+            # Older installations could save a suggestion without a Stop.
+            if turn.get("link") != room["generation"] or is_codex_suggestion(self.peer, turn["request"]):
                 continue
             event = turn["event"]
             now[event] = turn["status"]

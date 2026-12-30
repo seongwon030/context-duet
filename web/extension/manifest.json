@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "ContextDuet Live Overlay",
+  "version": "5.1.0",
+  "description": "Report visible regions in local development previews to the ContextDuet dashboard.",
+  "content_scripts": [{
+    "matches": ["http://127.0.0.1/*", "http://localhost/*"],
+    "all_frames": true,
+    "js": ["bridge.js"],
+    "run_at": "document_start"
+  }]
+}

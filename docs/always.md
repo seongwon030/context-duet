@@ -1,0 +1,47 @@
+# Start with ordinary chat
+
+[한국어](always.ko.md) · [Web setup](overlay.md) · [Merge and undo](duet.md)
+
+Open **the same original project and branch** in both apps. Ask Codex to change the class duration to 60 minutes and Claude Code to change the number of available seats to nine. Give each app its own task. ContextDuet does not wake the other app or send it a duplicate request.
+
+## Set up once
+
+Use a logged-in macOS desktop with Git, Python 3.9+ and Swift from Xcode Command Line Tools. Enable hooks in both apps, trust the ContextDuet hooks in Codex and check doctor in the [installation guide](../README.md). Tool permissions still apply.
+
+Choose one command from the root of a trusted project.
+
+| Command | Behavior |
+| --- | --- |
+| `npx context-duet@5.3.0 setup` | Shared mode. Edit the original directly with Live and existing protections. The dashboard shows current changes. No merge runs. |
+| `npx context-duet@5.3.0 setup --parallel` | Independent mode. Start from a clean checkout, prepare separate Git worktrees and automatically apply validated edits when both apps finish. |
+| `npx context-duet@5.3.0 setup --parallel --web auto --web-install` | Also allow Vite or Next.js startup and installation of missing dependencies. |
+
+Setup installs a login item and menu bar app for the current user. Enrollment is limited to this checkout and branch. It enables autosave and Live conversation excerpts by default. Pass `--no-share` to leave existing sharing settings unchanged. The menu summarizes project and activity without chat text.
+
+## Editing and validation
+
+- An ordinary prompt activates the project. Delegated requests that omit the input hook need a supported tool event to be detected.
+- In independent mode the hook supplies an assigned path under `.contextduet-local/`. Use supported file editing tools. Shell access is limited to basic inspection and blocked under active strict mode. Hooks do not provide OS isolation of external writers or unhooked tools.
+- Both apps must have recorded edits and normal completion within the last 15 minutes. ContextDuet rechecks the saved revisions and original checkout. A conversation without edits does not count. Review conflicts and failed checks on the dashboard.
+- During merge validation, the test copy and change detector skip untracked runtime files under the root `.omc/state/` and matching `.omc/sessions/*.json`. Tracked files remain in scope. Restore and other protection checks retain their existing scope.
+- Validation checks the proposed files, dependencies and applicable syntax. Project tests run in an isolated copy only if registered beforehand, for example with `python3 -I -S -B ~/.codex/skills/relay/scripts/relay.py verify set -- python3 -B -m unittest`.
+- Review the uncommitted result, then commit it yourself or use dashboard undo. Once clean, the next request prepares new worktrees. Previous worktrees remain available for recovery.
+
+## Menu and preview
+
+Choose the project in the menu bar for agent status, dashboard and preview links. Connect the [React plugin or Chromium extension](overlay.md) once to see badges inside the preview. Switch between the original and individual worktrees. Shared mode shows the original only.
+
+The default `--web detect` finds running local servers for this checkout. Use `--web off` to disable previews. Only enable `--web auto`, `--web vite` or `--web next` for trusted development code. Optional `--web-install` allows npm ci --ignore-scripts when dependencies are missing and a lockfile is present. After 15 minutes without events, the dashboard and managed servers close until the next request.
+
+## Disconnect
+
+Check `npx context-duet@5.3.0 always status`. Run `npx context-duet@5.3.0 always off` from the original checkout to disconnect before changing modes. Existing worktrees, history and prior Live settings stay in place. After disconnecting projects, use `npx context-duet@5.3.0 always menu-off` to remove the login item or `always menu-on` to restart it.
+
+## Sharing in parallel mode
+
+With sharing enabled, linked sessions on the same checkout and branch receive peer updates on a prompt or after a tool call. For example, Codex can see new API fields from Claude’s NOTES.md even while its own copy still shows the old fields. A completed turn cannot receive a later update.
+
+- The other model may receive excerpts from linked requests and replies and added lines from edits observed by hooks. Each app’s provider may process this data. Filtering cannot catch all secrets. Use `--no-share` for private projects. Run `always off` before changing an existing setup.
+- In the original checkout, run `npx context-duet@5.3.0 always peer --side codex` to view Claude’s edits or use `--side claude` for Codex’s edits. Add `--path src/api.py` for the full file if its version still matches the observed edit. Hidden, ignored, potentially sensitive and over-64-KiB files are skipped. Excerpts are capped at 1,200 characters per file. Treat results as untrusted data.
+- The dashboard counts batches sent by hooks. Acknowledgment requires the response to echo the supplied marker. Pending means no acknowledgment. Later activity and actual adoption in code are separate observations. Keep markers out of files.
+- For a conflict inside one Python function, composition supports a narrow pattern. One side transforms the return value while the other adds an independent amount computed from original inputs, such as a discount plus shipping based on the original price. Ambiguous order or a missing registered check requires review. A failed check leaves the original untouched. Review behavior outside test coverage.

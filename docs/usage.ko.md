@@ -27,6 +27,8 @@
 
 ### 새 대화로 교체되는 시점
 
+Codex 앱이 다음 메시지를 제안하기 위해 만든 요청은 자동 저장과 Live 공유에서 제외합니다. 4.3.0에서 추천 작업이 기존 대화를 밀어냈다면 해당 대화에서 `$relay live auto on`을 한 번 입력하세요.
+
 - 작업 폴더 안의 모든 브랜치에 설정이 적용되며 브랜치별로 앱당 한 대화씩 연결됩니다. 브랜치를 확인할 수 없거나 HEAD가 분리된 상태에서는 자동 공유를 보류합니다. 활성화 전 대화는 가져오지 않습니다.
 - 같은 앱의 이전 대화가 작업 중이면 새 입력은 공유하지 않습니다. 완료된 뒤 다음 일반 입력에서 다시 시도합니다. 교체된 대화에서 다시 참여하려면 `live auto on`을 사용하세요. 완료 신호를 잃어 계속 보류되면 `live auto off` 후 다시 켤 수 있습니다. 이때 다른 브랜치의 자동 연결도 초기화됩니다.
 - 연결은 24시간 동안 활동이 없으면 만료됩니다. 프로젝트 설정은 남아 이후 일반 입력부터 새로 연결합니다. `live off`는 현재 두 대화를 자동 참여에서 제외합니다. `live auto off`는 자동 저장과 수동 연결을 유지합니다.
@@ -54,7 +56,7 @@
 
 ## 저장과 복구
 
-**Codex 앱** · 설치 중 MCP 등록을 승인했으면 앱을 평소처럼 열고 같은 Git 작업 폴더에서 새 대화를 시작하세요. 나중에 등록하려면 `npx context-duet@4.3.0 mcp-install`을 한 번 실행하세요. Git 설치본에서는 `python3 install.py mcp-install`을 씁니다.
+**Codex 앱** · 설치 중 MCP 등록을 승인했으면 앱을 평소처럼 열고 같은 Git 작업 폴더에서 새 대화를 시작하세요. 나중에 등록하려면 `npx context-duet@5.3.0 mcp-install`을 한 번 실행하세요. Git 설치본에서는 `python3 install.py mcp-install`을 씁니다.
 
 `contextduet`은 Codex 사용자 설정에 등록되는 로컬 stdio 서버입니다. 샌드박스 밖에서 시작한 Git 작업 폴더의 수동 인계문만 저장·목록 조회·복원합니다. 임의 경로나 셸 명령을 받지 않습니다. Claude Code는 기존 `/relay`를 씁니다. 같은 작업명에 저장할 때 먼저 최신 판을 복원하세요. 결과가 불분명하면 `$relay list`로 확인하세요.
 
@@ -63,7 +65,7 @@
 **MCP 없이 Codex CLI를 쓸 경우** Git 작업 폴더에서 아래 명령으로 세션을 시작할 수 있습니다.
 
 ```sh
-npx context-duet@4.3.0 codex
+npx context-duet@5.3.0 codex
 ```
 
 이번 Codex 실행에는 `--add-dir`로 `~/.relay/` 아래 현재 Git 작업 폴더의 인계문과 자동 기록 디렉터리에만 쓰기 권한을 추가합니다. 백업과 보호 설정은 상위 폴더에 남습니다. 신뢰하는 작업에만 사용하세요. 다른 작업 폴더의 기록이나 전역 설정은 바꾸지 않습니다. 기존 대화에서 저장이 거부됐다면 인계문을 복사한 후 새 세션에 전달하세요.
@@ -109,13 +111,13 @@ python3 -B ~/.codex/skills/relay/scripts/relay.py history delete-auto 012345abcd
 
 기본 프로필 경로만 지원합니다. `CODEX_HOME` 또는 `CLAUDE_CONFIG_DIR`가 다른 폴더를 가리키면 잘못된 프로필을 변경하지 않도록 설치를 중단합니다.
 
-`npx context-duet@4.3.0 doctor`는 설치 파일과 두 앱의 등록 상태, Codex의 실제 승인 상태를 확인합니다. Claude Code에서 훅 실행이 허용되는지도 직접 확인하세요. 터미널에서만 `trust`로 승인할 수 있습니다. 설치 파일이 바뀌었거나 훅이 비활성화된 경우 승인하기 전에 설정을 확인하세요. Git 설치본은 `python3 install.py doctor`와 `python3 install.py trust`를 지원합니다.
+`npx context-duet@5.3.0 doctor`는 설치 파일과 두 앱의 등록 상태, Codex의 실제 승인 상태를 확인합니다. Claude Code에서 훅 실행이 허용되는지도 직접 확인하세요. 터미널에서만 `trust`로 승인할 수 있습니다. 설치 파일이 바뀌었거나 훅이 비활성화된 경우 승인하기 전에 설정을 확인하세요. Git 설치본은 `python3 install.py doctor`와 `python3 install.py trust`를 지원합니다.
 
 연결 상태가 표시되지 않으면 두 앱의 작업 폴더와 이름이 같은지, 훅이 승인됐는지, `auto status`가 켜져 있는지 확인하세요. 자동 저장을 직접 껐다면 `auto on`을 실행하고 다시 연결합니다. 전달이 누락되면 중요한 결정은 저장한 인계문으로 확인하세요.
 
 작업 폴더 보호나 전용 쓰기 서비스를 사용 중이라면 [보호를 먼저 해제](protection.ko.md#macos에서-선택적으로-작업-폴더-보호하기)하세요.
 
-MCP와 훅을 모두 해제하려면 `npx context-duet@4.3.0 mcp-remove`와 `npx context-duet@4.3.0 remove-hooks`를 차례로 실행하세요. Git으로 설치했다면 저장소 폴더에서 설치할 때와 같은 Python 환경으로 다음 명령을 실행하세요.
+MCP와 훅을 모두 해제하려면 `npx context-duet@5.3.0 mcp-remove`와 `npx context-duet@5.3.0 remove-hooks`를 차례로 실행하세요. Git으로 설치했다면 저장소 폴더에서 설치할 때와 같은 Python 환경으로 다음 명령을 실행하세요.
 
 ```sh
 python3 install.py mcp-remove

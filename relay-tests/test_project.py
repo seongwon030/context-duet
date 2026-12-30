@@ -1,9 +1,13 @@
 """Project auto pairing through the two real hook entry points in temporary repos."""
+import hashlib
 import json
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 import test_live
+
+SUGGESTION = ("This is an app-generated request for a suggested next user message. "
+              "The user did not write this message. Your suggestion will appear in the composer.")
 
 
 class ProjectTests(unittest.TestCase):
@@ -17,6 +21,44 @@ class ProjectTests(unittest.TestCase):
 
     def finish(self, agent, reply, **kw):
         self.fire(agent, reply, kind="Stop", **kw)
+
+    def test_codex_suggestion_cannot_replace_chat_or_consume_peer_update(self):
+        self.enable()
+        self.fire("cx", "예약 확정")
+        self.finish("cx", "좌석 여덟 개")
+        self.assertEqual("", self.fire("cx", SUGGESTION, session="suggestion"))
+        received = self.fire("cl", "알림 17분 전")
+        self.assertIn("좌석 여덟 개", received)
+        self.assertNotIn("app-generated", received)
+        self.assertEqual("", self.fire("cx", " \n" + SUGGESTION, session="another"))
+        self.finish("cx", "앱 제안", session="another")
+        self.assertIn("알림 17분 전", self.fire("cx", "확인", turn="2"))
+        self.assertNotIn("app-generated", self.call("recover", "--list"))
+        self.assertEqual(2, len(list(self.store.glob("**/.drafts/*.json"))))
+
+    def test_codex_suggestion_ignored_without_live_but_quoted_text_is_saved(self):
+        self.call("auto", "on")
+        self.fire("cx", SUGGESTION)
+        self.assertFalse(list(self.store.glob("**/.drafts/*.json")))
+        self.fire("cx", "이 문장을 설명해줘 " + SUGGESTION, turn="real")
+        self.assertIn("이 문장을 설명해줘", self.call("recover"))
+        self.fire("cl", SUGGESTION)
+        self.assertIn("claude-code", self.call("recover", "--list"))
+
+    def test_existing_unfinished_suggestion_neither_replays_nor_blocks_new_chat(self):
+        self.enable()
+        self.fire("cx", "placeholder", session="old")
+        # Recreate the valid unfinished draft left by 4.3.0 before upgrading.
+        path, = self.store.glob("**/.drafts/*.json")
+        draft = json.loads(path.read_bytes())
+        draft.pop("checksum")
+        draft["turns"][-1]["request"] = SUGGESTION
+        raw = (json.dumps(draft, sort_keys=True) + "\n").encode()
+        draft["checksum"] = hashlib.sha256(raw).hexdigest()
+        path.write_text(json.dumps(draft))
+        self.assertEqual("", self.fire("cl", "예약 정보"))
+        self.assertIn("예약 정보", self.fire("cx", "다시 연결", session="real"))
+        self.assertIn("다시 연결", self.fire("cl", kind="PostToolUse"))
 
     def test_fresh_chats_each_way(self):
         self.call("auto", "on")
@@ -188,7 +230,6 @@ class ProjectTests(unittest.TestCase):
         self.assertNotIn("side-only data", self.fire("cl", "read"))
 
     def test_opt_in_outlives_idle_pair_without_replay(self):
-        import hashlib
         self.enable()
         self.fire("cx", "stale")
         self.finish("cx", "expired")

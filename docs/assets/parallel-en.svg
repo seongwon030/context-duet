@@ -1,0 +1,44 @@
+<svg viewBox="0 0 800 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="parallel-en-title parallel-en-desc">
+  <title id="parallel-en-title">ContextDuet 5.3</title>
+  <desc id="parallel-en-desc">Separate worktrees share decisions. Checks determine whether to apply edits or pause for review.</desc>
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" markerWidth="9" markerHeight="9" refX="10" refY="6" orient="auto">
+      <path d="M2 1 L10 6 L2 11" stroke="#c8c3b8" stroke-width="1.7" fill="none" stroke-linejoin="round"/>
+    </marker>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="0.85" fill="#c8c3b8" opacity=".17"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="380" rx="10" fill="#1c1b19"/>
+  <rect y="64" width="800" height="316" rx="10" fill="url(#dots)"/>
+  <path d="M0 64 H800" stroke="#f3f1ec" stroke-opacity=".15"/>
+  <g font-family="Geist, -apple-system, BlinkMacSystemFont, Arial, Apple SD Gothic Neo, Noto Sans KR, sans-serif" fill="#f3f1ec">
+    <g aria-hidden="true" fill="none" stroke="#e89a5c" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M28 28 H54 L46 20 M54 36 H28 L36 44"/>
+    </g>
+    <text x="68" y="41" font-size="26" font-weight="700" letter-spacing="-.8">ContextDuet</text>
+<text x="772" y="40" font-size="18" font-weight="500" fill="#c8c3b8" text-anchor="end">billing.py   /   payable()</text>
+<rect x="28" y="86" width="236" height="82" rx="9" fill="#2a2824" stroke="#73dfca" stroke-width="1.3"/>
+<text x="146" y="119" font-size="23" font-weight="700" fill="#73dfca" text-anchor="middle">Codex</text>
+<text x="146" y="146" font-size="18" font-weight="550" fill="#f3f1ec" text-anchor="middle">Shipping fees</text>
+<rect x="536" y="86" width="236" height="82" rx="9" fill="#2a2824" stroke="#ffac80" stroke-width="1.3"/>
+<text x="654" y="119" font-size="23" font-weight="700" fill="#ffac80" text-anchor="middle">Claude Code</text>
+<text x="654" y="146" font-size="18" font-weight="550" fill="#f3f1ec" text-anchor="middle">Member discounts</text>
+<text x="400" y="115" font-size="18" font-weight="550" fill="#f3f1ec" text-anchor="middle">Share decisions</text>
+<path d="M282 130H518" stroke="#c8c3b8" stroke-width="2" fill="none" marker-end="url(#open)"/>
+<path d="M518 146H282" stroke="#c8c3b8" stroke-width="2" fill="none" marker-end="url(#open)"/>
+<path d="M146 168V227H247" stroke="#c8c3b8" stroke-width="2" fill="none" marker-end="url(#open)"/>
+<path d="M654 168V227H553" stroke="#c8c3b8" stroke-width="2" fill="none" marker-end="url(#open)"/>
+<rect x="252" y="191" width="296" height="72" rx="9" fill="#2a2824" stroke="#bcb4a5" stroke-width="1.3"/>
+<text x="400" y="221" font-size="21" font-weight="700" fill="#f3f1ec" text-anchor="middle">Check merged code</text>
+<text x="400" y="247" font-size="17" font-weight="550" fill="#c8c3b8" text-anchor="middle">Run registered tests</text>
+<path d="M331 263V281H201V302" stroke="#c8c3b8" stroke-width="2" fill="none" marker-end="url(#open)"/>
+<rect x="28" y="307" width="346" height="53" rx="9" fill="#2a2824" stroke="#73dfca" stroke-width="1.3"/>
+<text x="201" y="329" font-size="15" font-weight="500" fill="#d6d2c9" text-anchor="middle">Checks pass</text>
+<text x="201" y="351" font-size="19" font-weight="650" fill="#73dfca" text-anchor="middle">Apply to checkout</text>
+<path d="M469 263V281H599V302" stroke="#c8c3b8" stroke-width="2" fill="none" marker-end="url(#open)"/>
+<rect x="426" y="307" width="346" height="53" rx="9" fill="#2a2824" stroke="#ffac80" stroke-width="1.3"/>
+<text x="599" y="329" font-size="15" font-weight="500" fill="#d6d2c9" text-anchor="middle">Conflict or failed check</text>
+<text x="599" y="351" font-size="19" font-weight="650" fill="#ffac80" text-anchor="middle">Keep both for review</text>
+  </g>
+</svg>

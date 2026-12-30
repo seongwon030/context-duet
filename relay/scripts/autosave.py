@@ -195,6 +195,14 @@ def capture(agent, event):
     records = relay.history(root, store, create=bool(control))
     if not records.exists() and not any((store / p).exists() for p in (protect.MARK, ".transaction")):
         return
+    if (records / ".duet-link").exists():
+        try:
+            import duet_events
+            duet_events.record(records, root, agent, event)
+        except Deadline:
+            raise
+        except Exception:
+            pass  # Telemetry must never interfere with the guard decision.
     folder = records / ".drafts"
     path = folder / (key + ".json")
     turn_id = event.get("turn_id") or event.get("prompt_id") or ""
@@ -213,6 +221,8 @@ def capture(agent, event):
                 if kind == "PostToolUse" and (records / ".live").exists():
                     live.output(kind, live.Links(store, agent, key, read, replace, root).collect())
                 return
+        if kind == "UserPromptSubmit" and live.is_codex_suggestion(agent, prompt):
+            return
         if control:
             if (control in ("other", "auto on") or control.startswith("on ")) and not relay.checked(records / ".auto"):
                 replace(records / ".auto", "on")
@@ -221,7 +231,15 @@ def capture(agent, event):
                 result = links.command(control, enabled(records))
                 live.output(kind, "ContextDuet Live 상태 · " + result)
             return
+        hint = ""
+        if relay.checked(records / ".always-on"):
+            import always
+            consumed, hint = always.handle(root, records, agent, key, event, turn_id)
+            if consumed:
+                return
         if not enabled(records):
+            if hint:
+                live.output(kind,hint)
             return
         if kind in ("PreToolUse", "PostToolUse"):
             if not relay.checked(records / ".live"):
@@ -341,8 +359,8 @@ def capture(agent, event):
                     turns=turns[-3:], git=git)
         data["checksum"] = relay.checksum(data, "")
         replace(path, json.dumps(data, ensure_ascii=True))
-        if links:
-            live.output(kind, links.collect())
+        if links or hint:
+            live.output(kind, "\n".join(filter(None,(hint, links.collect() if links and not hint else ""))))
         elif kind in ("Stop", "StopFailure", "Interrupt") and turns[-1].get("link") and relay.checked(records / ".live"):
             links = live.Links(store, agent, key, read, replace, root)
             notice = conflicts.check(links, turns[-1], event)
@@ -366,6 +384,8 @@ def diagnostic(records, kind, exc):
 
 def guarded(store, records, key):
     if any(os.path.lexists(store / p) for p in (protect.MARK, ".transaction")):
+        return True
+    if os.path.lexists(records / ".always-on"):
         return True
     path = records / ".live"
     if not relay.checked(path):

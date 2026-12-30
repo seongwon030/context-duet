@@ -37,4 +37,7 @@ class InstallerTests(unittest.TestCase):
                             self.assertIn("autosave.py",group["hooks"][0]["command"])
                         self.assertTrue((path.parent/"skills/relay/scripts/autosave.py").exists())
                         self.assertTrue((path.parent/"skills/relay/scripts/live.py").exists())
+                        for asset in ("bridge.js","manifest.json"):
+                            self.assertEqual((path.parent/"skills/relay/web/extension"/asset).read_bytes(),
+                                             (cli.parent/"web/extension"/asset).read_bytes())
                     self.assertEqual(data,original)

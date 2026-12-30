@@ -16,8 +16,11 @@ ID = re.compile("[a-f0-9]{64}")
 LIMIT = 8
 
 
-def names(root):
-    listing = git(root, "ls-files", "-co", "--exclude-standard", "-z")
+def names(root, *, duet=False):
+    # git ls-files applies these patterns only to untracked entries (-o).
+    # Tracked files (-c) under the same paths must remain part of the guard.
+    excludes = ("--exclude=/.omc/state/", "--exclude=/.omc/sessions/*.json") if duet else ()
+    listing = git(root, "ls-files", "-co", "--exclude-standard", *excludes, "-z")
     paths = {os.fsdecode(s) for s in listing.split(b"\0") if s}
     paths.discard(".relay-writer")
     if len(paths) > 20000:
@@ -25,9 +28,9 @@ def names(root):
     return paths
 
 
-def boundary(root):
+def boundary(root, *, duet=False):
     """Digest only. No raw bytes or secret filenames in transition records."""
-    paths = sorted(names(root))
+    paths = sorted(names(root, duet=duet))
     rows = []
     remaining = 128 * backups.MAX_BYTES
     for name in paths:

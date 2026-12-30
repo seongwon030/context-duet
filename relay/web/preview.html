@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<link rel="icon" href="data:,">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>웹 미리보기 · ContextDuet</title>
+  <link rel="stylesheet" href="/preview.css">
+  <script src="/preview.js" defer></script>
+</head>
+<body>
+  <main>
+    <p id="empty">개발 서버에 연결하고 있습니다.</p>
+    <iframe id="app" title="개발 서버 화면" referrerpolicy="no-referrer"
+            sandbox="allow-scripts allow-same-origin allow-forms" hidden></iframe>
+    <div id="overlay" aria-label="화면의 변경 영역" role="group"></div>
+  </main>
+  <aside id="panel" aria-label="ContextDuet 미리보기">
+    <button id="collapse" aria-controls="controls" aria-expanded="true" title="패널 접기">
+      <svg class="logo" viewBox="0 0 36 32" aria-hidden="true">
+        <path d="M25 6h-7a10 10 0 1 0 0 20h4" stroke="var(--claude)"/>
+        <path d="M11 26h7a10 10 0 1 0 0-20h-4" stroke="var(--codex)" transform="rotate(-37 18 16)"/>
+      </svg>
+      <strong>ContextDuet</strong>
+      <span id="phase" role="status"></span>
+      <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div id="controls">
+      <div class="row">
+        <select aria-label="미리볼 작업 폴더" id="source" disabled>
+          <option value="root">원본</option>
+          <option value="codex">Codex 작업 폴더</option>
+          <option value="claude">Claude Code 작업 폴더</option>
+        </select>
+        <button id="reload" title="미리보기 새로고침" aria-label="미리보기 새로고침" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 7m1-13v6h-6"/></svg>
+        </button>
+      </div>
+      <div class="row agents" role="group" aria-label="에이전트별 영역 표시">
+        <button id="codex" data-kind="codex" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m8-1h8"/></svg>
+          Codex <span></span>
+        </button>
+        <button id="claude" data-kind="claude" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M5 5l14 14M5 19 19 5M8 2.8l8 18.4M2.8 8l18.4 8M2.8 16 21.2 8M8 21.2l8-18.4"/></svg>
+          Claude <span></span>
+        </button>
+      </div>
+      <div class="row meta"><span id="bridge" role="status"></span><span id="tests"></span></div>
+      <p id="problem" role="alert" hidden></p>
+      <p id="codex-activity" data-kind="codex" hidden></p>
+      <p id="claude-activity" data-kind="claude" hidden></p>
+      <p id="hint" hidden>영역을 보려면 개발 플러그인이나 브라우저 확장을 연결하세요.</p>
+      <section id="inspector" aria-label="작업 및 변경 내용" hidden>
+        <div class="row"><h2 id="filename"></h2>
+          <button id="close" aria-label="변경 내용 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        </div>
+        <div id="diff"></div>
+      </section>
+      <div id="files">
+        <details id="mapped"><summary></summary><div></div></details>
+        <details id="unmapped" open><summary></summary><div></div></details>
+        <p id="no-files"></p>
+      </div>
+      <footer class="row">
+        <span id="connection" role="status">연결 중</span>
+        <a href="/">대시보드
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+        </a>
+      </footer>
+    </div>
+  </aside>
+</body>
+</html>

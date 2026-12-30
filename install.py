@@ -179,6 +179,19 @@ RELAY_40 = {
 }
 
 
+V431 = {
+    "SKILL.md": "98f0f4d8062a2d82496c4f00d0a3cf78a612600d252609e003f6f36b05aff7c7",
+    "scripts/autosave.py": "a78a9e1790aa0491ae8476f65138772fbf7b8b8e3883a16e9ef332623aed19a9",
+    "scripts/duet_mcp.py": "530f278c4ab0c8da09e7b24dc4a5ffade5512906b674029439182b2ca5a492e9",
+    "scripts/relay.py": "e7420de7a85b4d33554a85f3cf3d60d7021529a3599f30ace3c5a06680c7110f"
+}
+V430 = {
+    "SKILL.md": "c48a749174706a81dbb4381c281eeadfd0c8b3f3a615701443929ee8bce1d30d",
+    "scripts/autosave.py": "1316f3f89c06631300eec8b0d754511400bb85c6db829ca3e9fa2f692f39b5e2",
+    "scripts/duet_mcp.py": "25581aef87e128c4a8a426916feee075d401acb2f08ae790f96baf1f875a2fa2",
+    "scripts/live.py": "d71f8ace31b96127ad2f9c52ba4cf52c5461c25e908c5676376eafbe7faff93d",
+    "scripts/relay.py": "14f42f2a67fc6bf3d23da8dcea90f0e58ac5d01efa581a28df90e5e761d747fd"
+}
 V422 = {
     "SKILL.md": "9ff0a9dda0674aa355208f00e64d4c96677b587626170d3b2c39dca2240f6d78",
     "scripts/relay.py": "dfc670ad35f396f5d2d10365c252b7d90c2761686c0f5b6408f4e16478d9e8c7",
@@ -205,6 +218,73 @@ V410 = {'scripts/relay.py': '601feeb0fed8ef55a92361410d1423c1e00abf94d4ea82eed79
 V401 = {
     "SKILL.md": "dae901fa07c022ad1b3c4a6a91281e8d20445456e850f154a60081104f269d8c",
     "scripts/relay.py": "f7c88795668b9bbbce6800e35223319a27a6fda6abad5ae716c3f40034b52e6e"
+}
+
+
+V500 = {
+    "SKILL.md": "e1cb0d88e5da31de580bdd5cb91a8527b23013df0463b0cea4d79c9c6d399d85",
+    "scripts/duet.py": "d2bddc6bebcb8001824bb38636e0fe68f9dbced97c1718b5edff2f4ec1555c07",
+    "scripts/duet_mcp.py": "2d5df3ad7a60d2686b823a91e957ac0d139b43b2fd9bfe42e71692dd1f0d1fe8",
+    "scripts/duet_server.py": "91304d9407860b9d083b63ab0aafd67a07ddf8d6ba4dc6e9d29346667a2db2db",
+    "scripts/duet_ui.py": "91284e1f04e3537af78b9fdb30fe5d2bbab1b8f89476dbe93c6bb87a5d01a958",
+    "scripts/relay.py": "2ddc0253aed654386243107c654247133bc2064a523c78e2c56911742a2c85dd"
+}
+
+
+V520_PATCH = {
+    "SKILL.md": "6ce8daa61164965baf5aa13b65c9d515fdf301c9442e66b2465c8f1aa49513c9",
+    "scripts/always.py": "24ec646edf6d2c049df42e611d833fccb9ebcfeb76c0aee4aa401b73b77dbba3",
+    "scripts/always_service.py": "5aa1596ea28928497386c715c9256d555310203efc2cc6fff54c4c2141bd512b",
+    "scripts/always_setup.py": "3fc23dc1c100f9d3fd2b7f43526889322015e54694e48df713c7e088ec9961e0",
+    "scripts/autosave.py": "852d253af20b3cb79c01c10397bf944ed038b2587fe3806829cfb46ae5d4f584",
+    "scripts/duet.py": "745c470f40082793f629bf09907cd8535ebd0af5a3627167bcb23de752dfde97",
+    "scripts/duet_mcp.py": "dd76b617b2c5c42d65d432f0ba3a1511fb5bec9f4af6922cbaa3e1a305151343",
+    "scripts/duet_merge.py": "8b87c9ba94754f29f3cb75f47190c626478f7d96b99b8e33d906824b0bf693df",
+    "scripts/duet_ui.py": "eaecbf4aa51b78abefac0be496d056dd80d10b99efbf8ab614c0f0742a84ef14",
+    "scripts/relay.py": "0cce9fb93b6ad7be248120d7e2b39ba21e8b9c98e39ba9629f6942b17f04a506",
+    "scripts/safety.py": "f587e91bd89535c98e7cbfe9180d17883af20a34a9006d8134b13d595c633183"
+}
+
+V520 = {
+    "scripts/snapshots.py": "bad479d9b0a7f28b30c0b2fff430830dbaf1e36352b683301e818e2bb0bf54b6",
+    "scripts/duet_merge.py": "1c84567784fce6386e36041db614cd010f70193b9343da04aa0e0a0267140fd2",
+    "scripts/safety.py": "aa25b7b02e1a296db4a6fd35190d1978c93c516f031f71bbfd423e90c0895644",
+}
+
+V510 = {
+    "SKILL.md": "552170594a1303d8102e2e23631fa442d024a7a417b6c5ae50801985b40548bc",
+    "scripts/auto_isolate.py": "b1a3864a8d060236f30d7ca755e7bb0240e588ad8f4eddb05b5c97232a0de968",
+    "scripts/autosave.py": "b378693a66402d805916c9a2a01fb2b1b187eaf1463d41e95c20d3a0ca8ebad2",
+    "scripts/backups.py": "e756d84b2fb3731f87887732a3455e96cbd2a2ba38083baace2c28c3b66fdccb",
+    "scripts/conflicts.py": "6cf15154ecc8e99f87401cb30f4b8af7bb3248e1c750388e853c94af2e502102",
+    "scripts/duet.py": "ec8ba9bd8b6eb516f6b1c443a7a86facb7112f30bc84cbcab4be3d0018403f1b",
+    "scripts/duet_events.py": "0b04ed7eb852e77c97f5c301bdd20653ba08ffa92db60f1cf83d8d7bdd44b913",
+    "scripts/duet_mcp.py": "72958770d813d70783cf580a3e5c70a1ab4fbf1763bfe110724b1f66cedc2ecd",
+    "scripts/duet_merge.py": "9db9b4025431a3529289ce922bc28c4009fee31bfc7132f25ef874b2743cc32c",
+    "scripts/duet_preview.py": "cc1c6853c261df4aa632b50ae6bfe4da6d1cc1d647c416c986f32ccae39688cc",
+    "scripts/duet_runner.py": "7e17136fb387face1ad1f5f6b0638e2c18be9354dbe676c938d98c7e755009c4",
+    "scripts/duet_server.py": "bd64c22b574ecfc0ec088006d72af1ac7d406ecff9e108eaeae436a7f60fbb88",
+    "scripts/duet_ui.py": "cfffd0ddf7b2464611a6d0bfc6ce1cd31126acf176472ef8ee98dd37c07abb49",
+    "scripts/guard.py": "ff39a457ff1fd738c9aca67214d625b71de3d4862bda1cb6849dd80bf87ce2f5",
+    "scripts/history.py": "701df2c1685828190a6a49305d6ede46be1d658f1aa317d58e65afc33ca3b93b",
+    "scripts/isolate.py": "cc70de6286b13f4f785877343773e64548d1130a71b7156b8c6ec7cbbc0d8e82",
+    "scripts/live.py": "d3d8d74020e602023da3266b6ffa9fce60781c244a022e43dcc8c1000071675f",
+    "scripts/privacy.py": "0d9abb5ef97dd9b7d17df1c96cc580b3a1f78aedbd9a4debdf62f8817ad377ee",
+    "scripts/protect.py": "61afdbc992d7aaf7aa1f9c8ed1318671504415f057f1b7e2172b1ba80562448c",
+    "scripts/relay.py": "0075b9dbfdcaa4d4bab8e42d3397393d9eb272a46cef52e14a1fca46bd25877f",
+    "scripts/repo_state.py": "436be1abb18e0c70c8b3cbacb43e97a03a720c4635794c141d24bb4334c6982c",
+    "scripts/safety.py": "aa25b7b02e1a296db4a6fd35190d1978c93c516f031f71bbfd423e90c0895644",
+    "scripts/script_targets.py": "64ef334a79e171eca972884d1e78a56ab6f482330172dab05f8c0426132572b2",
+    "scripts/shell_targets.py": "19ae6c6b14dadd3b1bd7507557d62e4e042f4a9e7e5491a334bd2654b20e7b2d",
+    "scripts/snapshots.py": "bad479d9b0a7f28b30c0b2fff430830dbaf1e36352b683301e818e2bb0bf54b6",
+    "scripts/transaction.py": "0eeaefc68a43505525a2c64a87563951d41a2edd766c12ebab980d4af531e170",
+    "scripts/writer.py": "299dfa8a40692cf3b1f0f1ab09f6e0d4526034a817e8df095031b5e1e648d43d",
+    "scripts/writer_service.py": "70c16c0c03f157709579fe933890245a770d42ee794c9bfdd1bbde4484df61ec",
+    "web/preview.css": "2ca0e0d36450fd2deb33635245fedaf99706d5e3a53581b99c460d1ff66c0ebe",
+    "web/preview.html": "7c2328e332aa39bdb89f0caaaff81186d287287a49805cc86414602221e8e032",
+    "web/preview.js": "db3a3ef12aca2073f147c34ae42d83850610579547f81645fc642de857ed3b5f",
+    "web/extension/bridge.js": "f8196e17004e938fa98e7329a82624168bc11289836eb6b0723b47b9a157357e",
+    "web/extension/manifest.json": "7b2e75e4e1ddf7cae6493da6d5440905e1011a9a8a24bf1a112f0d2128f6ae9b"
 }
 
 
@@ -261,11 +341,18 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/privacy.py", "scripts/history.py", "scripts/duet_mcp.py", "scripts/safety.py", "scripts/snapshots.py", "scripts/transaction.py", "scripts/writer_service.py", "scripts/writer.py", "scripts/protect.py", "scripts/auto_isolate.py", "scripts/script_targets.py", "scripts/isolate.py", "scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
+            for rel in ("scripts/compose.py", "scripts/peer.py", "scripts/coordination.py",
+                        "scripts/always.py", "scripts/always_service.py", "scripts/always_setup.py",
+                        "scripts/always_web.py", "scripts/always_shared.py", "mac/Menu.swift",
+                        "web/extension/manifest.json", "web/extension/bridge.js",
+                        "web/preview.html", "web/preview.css", "web/preview.js", "scripts/duet_preview.py",
+                        "scripts/duet.py", "scripts/duet_ui.py", "scripts/duet_server.py", "scripts/duet_events.py",
+                        "scripts/duet_runner.py", "scripts/duet_merge.py", "scripts/privacy.py", "scripts/history.py", "scripts/duet_mcp.py", "scripts/safety.py", "scripts/snapshots.py", "scripts/transaction.py", "scripts/writer_service.py", "scripts/writer.py", "scripts/protect.py", "scripts/auto_isolate.py", "scripts/script_targets.py", "scripts/isolate.py", "scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
                 path = target/rel
                 existing = current(path)
-                new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel))
+                source = SOURCE.parent if rel.startswith("web/extension/") else SOURCE
+                new = (source/rel).read_bytes()
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -322,20 +409,32 @@ def apply(action):
 def main():
     import onboarding
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("install", "remove-hooks", "preview", "doctor", "trust", "codex", "mcp", "mcp-install", "mcp-remove"))
+    parser.add_argument("action", choices=("setup", "always", "duet", "dashboard", "install", "remove-hooks", "preview", "doctor", "trust", "codex", "mcp", "mcp-install", "mcp-remove"))
     parser.add_argument("args", nargs=argparse.REMAINDER, help="Arguments for codex")
     opts = parser.parse_args()
+    if opts.action not in ("duet", "dashboard", "codex", "mcp"):
+        for key, default in (("CODEX_HOME", ".codex"), ("CLAUDE_CONFIG_DIR", ".claude")):
+            override = os.environ.get(key)
+            if override and Path(override).expanduser().resolve() != Path.home().resolve()/default:
+                raise ValueError(f"Custom {key} is not supported. Expected ~/{default}.")
+    if opts.action in ("setup", "always"):
+        if opts.action == "setup":
+            apply("install")
+        script = Path.home().resolve()/".codex/skills/relay/scripts/always_setup.py"
+        if not script.exists():
+            parser.error("Run setup first.")
+        args = ["setup", *opts.args] if opts.action == "setup" else opts.args
+        os.execv(sys.executable, [sys.executable, "-I", "-S", "-B", str(script), *args])
+    if opts.action in ("duet", "dashboard"):
+        script = SOURCE / "scripts" / "duet.py"
+        os.execv(sys.executable, [sys.executable, "-I", "-S", "-B", str(script), *opts.args])
     if opts.action == "codex":
         return onboarding.launch(opts.args)
     if opts.args:
-        parser.error("Only codex accepts additional arguments")
+        parser.error("Only codex and duet accept additional arguments")
     if opts.action == "mcp":
         script = SOURCE/"scripts"/"duet_mcp.py"
         os.execv(sys.executable, [sys.executable, "-I", "-S", "-B", str(script)])
-    for key, default in (("CODEX_HOME", ".codex"), ("CLAUDE_CONFIG_DIR", ".claude")):
-        override = os.environ.get(key)
-        if override and Path(override).expanduser().resolve() != Path.home().resolve()/default:
-            raise ValueError(f"Custom {key} is not supported. Expected ~/{default}.")
     if opts.action in ("preview", "install", "remove-hooks"):
         apply(opts.action)
     if opts.action in ("install", "doctor", "trust", "mcp-install", "mcp-remove"):
@@ -357,7 +456,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@4.3.0 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@5.3.0 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

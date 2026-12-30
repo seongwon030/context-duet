@@ -91,7 +91,7 @@ def reply(msg):
     if method == "initialize":
         v = params.get("protocolVersion")
         result = dict(protocolVersion=v if v in VERSIONS else VERSIONS[0],
-                      capabilities={"tools": {}}, serverInfo=dict(name="contextduet", version="4.3.0"))
+                      capabilities={"tools": {}}, serverInfo=dict(name="contextduet", version="5.3.0"))
     elif method == "ping":
         result = {}
     elif method == "tools/list":

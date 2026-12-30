@@ -61,8 +61,6 @@ Codex와 Claude Code가 한 Git 프로젝트에서 **서로의 결정을 공유�
 
 Docker를 쓴다면 먼저 로컬 엔진에서 `docker pull node:20`을 실행하세요. `doctor`로 격리 실행 가능 여부를 확인하세요. 격리가 필요한 검사를 실행할 수 없으면 병합을 보류합니다. 외부 앱의 직접 쓰기를 제한하는 `protect`와 전용 쓰기 서비스는 macOS 전용입니다.
 
-> **7.0 시험 브랜치** · 아래 npm 명령은 배포 후 사용할 예시입니다. 지금 시험하려면 아래 Git 빌드 절차를 따르고 `npx context-duet@7.0.0` 부분을 `node "빌드한 폴더의 절대 경로/cli.cjs"`로 바꾸세요.
-
 ```sh
 npx context-duet@7.0.0 preview
 npx context-duet@7.0.0 install
@@ -89,7 +87,7 @@ npx context-duet@7.0.0 install
 <summary>Git에서 소스를 받아 빌드하기</summary>
 
 ```sh
-git clone --branch test/7.0-portable https://github.com/seongwon030/context-duet.git
+git clone https://github.com/seongwon030/context-duet.git
 cd context-duet
 npm ci
 npm run build

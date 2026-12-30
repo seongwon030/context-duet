@@ -61,8 +61,6 @@ Install Git, Python 3.9+, Node.js and npm under one user account. Sign in to Cod
 
 For Docker, run `docker pull node:20` on the local engine first. Check isolation with `doctor`. A required check that cannot run in isolation holds the merge. The optional `protect` file locks and dedicated writer for external writes are macOS-only.
 
-> **7.0 test branch** · The npm examples below apply after publication. To try the branch now, build from Git below and replace `npx context-duet@7.0.0` with `node "/absolute/path/to/context-duet/cli.cjs"`.
-
 ```sh
 npx context-duet@7.0.0 preview
 npx context-duet@7.0.0 install
@@ -89,7 +87,7 @@ npx context-duet@7.0.0 install
 <summary>Build from a Git checkout</summary>
 
 ```sh
-git clone --branch test/7.0-portable https://github.com/seongwon030/context-duet.git
+git clone https://github.com/seongwon030/context-duet.git
 cd context-duet
 npm ci
 npm run build

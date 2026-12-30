@@ -223,6 +223,8 @@ def main():
     commands.add_parser("transaction").add_argument("action", choices=("status","recover"))
     verification = commands.add_parser("verify").add_subparsers(dest="action",required=True)
     verification.add_parser("set").add_argument("command", nargs="+")
+    verification.add_parser("set-partial").add_argument("command", nargs="+")
+    verification.add_parser("off-partial")
     verification.add_parser("off")
     verification.add_parser("status")
     points = commands.add_parser("snapshot").add_subparsers(dest="action",required=True)
@@ -345,6 +347,6 @@ if __name__ == "__main__":
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"ContextDuet · {exc}", file=sys.stderr)
         if isinstance(exc, PermissionError) and sys.argv[1:2] == ["send"] and "codex" in sys.argv:
-            print("인계 폴더 쓰기가 차단됐다면 프로젝트에서 npx context-duet@6.0.0 codex 로 "
+            print("인계 폴더 쓰기가 차단됐다면 프로젝트에서 npx context-duet@6.1.0 codex 로 "
                   "새로 실행한 뒤 다시 저장하세요. 기존 대화는 자동 복구되지 않습니다.", file=sys.stderr)
         sys.exit(1)

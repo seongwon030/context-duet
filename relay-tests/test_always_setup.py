@@ -29,3 +29,30 @@ class SetupTests(unittest.TestCase):
         with patch.object(setup,'job',return_value=False), patch.object(setup.time,'sleep'):
             with self.assertRaises(ValueError):
                 setup.bootstrap(Path('/tmp/ContextDuet.plist'))
+
+    def test_updated_dependency_restarts_login_service(self):
+        import tempfile
+        import plistlib
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d).resolve()
+            base=folder/'scripts'
+            base.mkdir()
+            (folder/'mac').mkdir()
+            (folder/'mac/Menu.swift').touch()
+            (folder/'ContextDuet').touch()
+            (base/'always_service.py').touch()
+            path=folder/'Library/LaunchAgents'/(setup.LABEL+'.plist')
+            path.parent.mkdir(parents=True)
+            with patch.object(setup,'BASE',base), patch.object(setup.always,'home',return_value=folder), \
+                 patch.object(Path,'home',return_value=folder), patch.object(setup,'job',return_value=True), \
+                 patch.object(setup,'bootstrap',side_effect=lambda p:(folder/'menu.json').touch()) as start:
+                path.write_bytes(plistlib.dumps(setup.definition()))
+                path.chmod(0o600)
+                setup.login()
+                start.assert_not_called()
+                module=base/'safety.py'
+                module.touch()
+                newer=path.stat().st_mtime+2
+                os.utime(module,(newer,newer))
+                setup.login()
+                start.assert_called_once_with(path)

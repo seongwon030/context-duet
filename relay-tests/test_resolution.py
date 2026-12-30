@@ -33,7 +33,7 @@ class Review(unittest.TestCase):
     def test_asset_undo_and_ambiguous_assets(self):
         p=self.a.parent/'logo.png'
         p.write_bytes(b'\x89PNG\r\n\x1a\n\x00abc')
-        self.assertNotIn('abc',str(self.scan()))
+        self.assertNotIn('abc',str(self.scan()['files']))
         self.publish()
         self.assertEqual((self.root/p.name).read_bytes(),p.read_bytes())
         self.undo()

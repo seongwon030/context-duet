@@ -184,6 +184,10 @@ def _inputs(root, base, trees, prior=None):
             versions[name] = [mode, *(tx.version(data) for data in values)]
     config = protect.load(relay.storage(root), safety.CONFIG)
     registered = config if config and config["scope"] == scope and config.get("argv") else None
+    if prior and "checks" not in prior:
+        raise ValueError("이전 버전의 부분 반영 기록에 검사 설정이 없습니다. 되돌린 뒤 다시 병합하세요.")
+    if prior and prior["checks"] != relay.checksum(registered, ""):
+        raise ValueError("부분 반영 후 검사 설정이 변경되었습니다. 이전 설정으로 복원하거나 되돌리세요.")
     revision = relay.checksum([scope, base, sides, versions, registered, original], "")
     return scope, revision, rows, sides, registered, original
 
@@ -234,6 +238,23 @@ def _diff(name, old, new):
     return result or f"--- {before}\n+++ {after}\n"
 
 
+def _independent(rows, conflicts, registered):
+    if registered and not registered.get("partial"):
+        return set()
+    # A composed Python calculation needs the final project test, even if
+    # only documentation conflicts. Hold its dependents with it.
+    if registered:
+        conflicts = conflicts | {name for name, (old, a, b, _) in rows.items()
+                                 if name.endswith(".py") and old != a and old != b and a != b}
+    return reconcile.independent(rows, conflicts, verified=bool(registered))
+
+
+def _rejected(record, revision, name):
+    if isinstance(record, dict):
+        return record.get("revision") == revision and name in record.get("paths", [])
+    return record == revision  # Existing 6.0 sessions.
+
+
 def _plan(name, old, a, b, registered, rows, rejected):
     if name == "package-lock.json" and "package.json" in rows and all(
             v is not None and v != rows["package.json"][0] for v in rows["package.json"][1:3]):
@@ -248,7 +269,7 @@ def scan(root: Path, base: str, trees: dict, *, rejected=None, folder=None) -> d
     _, revision, rows, sides, registered, _ = _inputs(root, base, trees, prior)
     files = []
     for name, (old, a, b, _) in reconcile.moves(rows).items():
-        merged, conflict, composed = _plan(name, old, a, b, registered, rows, revision == rejected)
+        merged, conflict, composed = _plan(name, old, a, b, registered, rows, _rejected(rejected, revision, name))
         reason = ""
         if rows[name][1:3] != (a,b):
             composed = True
@@ -256,7 +277,7 @@ def scan(root: Path, base: str, trees: dict, *, rejected=None, folder=None) -> d
         elif composed:
             reason = ("원래 입력으로 각각 계산한 값과 추가분을 합쳤습니다." if name.endswith(".py")
                       else "독립된 변경을 파일 구조에 맞춰 합쳤습니다.")
-        elif conflict and revision == rejected:
+        elif conflict and _rejected(rejected, revision, name):
             reason = "병합 후보를 반영하지 못했습니다. 각 변경을 검토하세요."
         elif conflict and name.endswith(".py"):
             reason = ("독립된 계산인지 확인할 수 없습니다." if registered else
@@ -266,7 +287,7 @@ def scan(root: Path, base: str, trees: dict, *, rejected=None, folder=None) -> d
                           claude=_diff(name, old, rows[name][2]), conflict=conflict, composed=composed,
                           candidate=_diff(name, old, merged) if composed else "", reason=reason))
     conflicts = {f['path'] for f in files if f['conflict']}
-    independent = reconcile.independent(rows, conflicts, verified=bool(registered)) if not prior else set()
+    independent = _independent(rows, conflicts, registered) if not prior else set()
     return dict(files=files, revision=revision, sides=sides, independent=sorted(independent),
                 published=sorted(prior['entries']) if prior else [])
 
@@ -331,7 +352,7 @@ def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choic
             raise ValueError("충돌 선택을 확인하세요.")
         changes, conflicts = {}, set()
         for name, (old, a, b, mode) in reconcile.moves(rows).items():
-            new, conflict, _ = _plan(name, old, a, b, registered, rows, revision == rejected)
+            new, conflict, _ = _plan(name, old, a, b, registered, rows, _rejected(rejected, revision, name))
             if conflict:
                 conflicts.add(name)
                 if partial:
@@ -345,9 +366,11 @@ def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choic
                     raise ValueError("바이너리 파일의 버전을 선택하세요.")
             changes[name] = old, new, mode
         if partial:
+            if registered and not registered.get("partial"):
+                raise ValueError("부분 검사가 없어 최종 검증까지 기다립니다.")
             if prior or choices:
                 raise ValueError("이미 처리한 부분 반영입니다.")
-            independent = reconcile.independent(rows, conflicts, verified=bool(registered))
+            independent = _independent(rows, conflicts, registered)
             changes = {k:v for k,v in changes.items() if k in independent}
         elif set(choices) != conflicts:
             raise ValueError("현재 충돌 목록과 선택이 다릅니다.")
@@ -362,9 +385,12 @@ def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choic
         if not changes:
             raise ValueError("반영할 변경이 없습니다.")
         for path, (_, new, _) in changes.items():
-            structured.validate(path, new)
+            try:
+                structured.validate(path, new)
+            except ValueError as exc:
+                raise safety.CandidateFailure(str(exc), path) from exc
         _available(root, store, changes)
-        verify = safety.validate(root, store, changes, duet=True, required_config=registered)
+        verify = safety.validate(root, store, changes, duet=True, required_config=registered, partial=partial)
         created = {}
 
         def validate():
@@ -387,7 +413,8 @@ def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choic
                 entries[name] = [tx.encode(old), mode, tx.version(new)]
             folders = {**(prior["created"] if prior else {}), **created}
             tx.persist(folder, PARTIAL if partial else UNDO,
-                       dict(base=base, scope=scope, entries=entries, created=folders, sides=sides))
+                       dict(base=base, scope=scope, entries=entries, created=folders, sides=sides,
+                            checks=relay.checksum(registered, "")))
 
         try:
             _parents(root, changes, created)

@@ -98,6 +98,10 @@ def files(root, names, dest=None, strict=False, *, duet=False):
     return result
 
 
+class CheckExit(ValueError):
+    """The check ran and returned a non-zero exit code."""
+
+
 def launch(root, base, cwd, executable, args, *, quiet=False):
     env = dict(HOME=str(base), TMPDIR=str(base), PATH="/usr/bin:/bin", LANG="en_US.UTF-8",
                PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1")
@@ -131,7 +135,9 @@ def launch(root, base, cwd, executable, args, *, quiet=False):
                 pass
     if rc and quiet:
         reason = getattr(args, "errors", {}).get(rc, "프로젝트 테스트 실패")
-        raise ValueError(f"{reason} ({rc}). 반영 중단")
+        if args.runtime == "/bin/sh" and (rc < 0 or rc >= 126):
+            raise ValueError(f"검사 명령을 실행하거나 완료하지 못했습니다 ({rc}). 반영 중단")
+        raise CheckExit(f"{reason} ({rc}). 반영 중단")
     if rc:
         raise ValueError(f"격리 실행 실패 ({rc}). 원본에서 재시도하지 않았습니다.")
 

@@ -653,7 +653,7 @@ JS = r"""
     write($('#phase'), mode && ['open','running'].includes(phase) ? mode : manual ? '직접 작업 중' : phases[phase]);
     $('#phase').className = 'badge ' + (colors[phase] || '');
     $('#tests').hidden = state.always === 'shared';
-    write($('#tests span'), state.tested ? (phase==='conflict' && state.published?.length ? '선반영분 테스트 통과' : '테스트 통과') : '테스트 미실행');
+    write($('#tests span'), state.tested ? (phase==='conflict' && state.published?.length ? '선반영분 테스트 통과' : '테스트 통과') : phase==='failed' ? '반영 보류' : '테스트 미실행');
     $('#tests').classList.toggle('good', state.tested);
     // Preserve an in-progress draft if external edits arrive as the user types.
     const draft = $('#start').contains(document.activeElement) ||

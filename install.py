@@ -345,6 +345,19 @@ V532 = {
 }
 
 
+V600 = {
+    "SKILL.md": "02481fc6cc03787ae9819399b330d67d0a9f38e3df4d183eec6a15e54c2f6bc4",
+    "scripts/always_setup.py": "ee18850e84b0675a64d059b2d6824605d62c9c89fc9406854f5f9c5a5b8cef82",
+    "scripts/duet.py": "aea544e5a0fbfad1b861bbe7fb1fc22cfbe48db23b5331d2fc38ab446c857c51",
+    "scripts/duet_mcp.py": "cc47e9111f06819b6c30828f2ff3c82dbbabce17bc33dd5bea9eecb35f9385d2",
+    "scripts/duet_merge.py": "7e4ffe051dbf8b7f027d3ae3ce2687cf2aef998438a22df69fa789e7ce587c05",
+    "scripts/duet_ui.py": "46105f1f6aba581487813aca89004dcff4968f0ea3c7488d77e100c23375769b",
+    "scripts/isolate.py": "133abeca0cf16b64915db2e234e71dcbdedc7dd530e63c3d7d718ebd36fa4006",
+    "scripts/relay.py": "c4599d1f8108b2df2c0ccbfa11eea46d29c00b3566f565212d35992a70f71c98",
+    "scripts/safety.py": "056113948209aea0abb45067f99e9574a08d4d28eaa98dbee6621afac72a1cbd"
+}
+
+
 def current(path):
     if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
         raise ValueError(f"연결된 경로입니다. {path}")
@@ -414,7 +427,7 @@ def changes(remove):
                     if not (source/rel).is_file():
                         raise ValueError("웹 검사기가 없습니다. 저장소에서 npm ci 및 npm run build를 실행하세요.")
                 new = (source/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -518,7 +531,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@6.0.0 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@6.1.0 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

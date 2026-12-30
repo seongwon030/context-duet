@@ -18,6 +18,7 @@ import backups
 import duet_events as events
 import live
 import privacy
+import safety
 import protect
 import relay
 import transaction
@@ -263,7 +264,7 @@ class Session:
                         published=published,
                         canMerge=len(d["confirmed"])==2 and not self.scan_error and d["phase"] in ("conflict","failed"))
 
-    def _background(self, work):
+    def _background(self, work, *, stage=None):
         def execute():
             try:
                 work()
@@ -273,9 +274,15 @@ class Session:
                     phase = "failed" if len(self.data["confirmed"])==2 else "stopped"
                     if self.data["phase"] == "merged":
                         phase = "merged"  # refused undo must not enable a second publish
-                    if phase == "failed" and any(f["composed"] for f in self.scan["files"]):
-                        self.data["rejected"] = self.scan["revision"]
-                        self.scanned = 0  # reopen manual choices for this candidate only
+                    if phase == "failed" and stage:
+                        msg = ("부분 반영 실패 · " if stage == "partial" else "최종 반영 실패 · ") + msg
+                        if isinstance(exc, safety.CandidateFailure) and exc.path and any(
+                                f["composed"] and f["path"] == exc.path for f in self.scan["files"]):
+                            revision = self.scan["revision"]
+                            old = self.data.get("rejected")
+                            paths = set(old["paths"]) if isinstance(old, dict) and old["revision"] == revision else set()
+                            self.data["rejected"] = dict(revision=revision, paths=sorted(paths | {exc.path}))
+                            self.scanned = 0
                     self._phase(phase, events.label(msg,240))
         self.worker = threading.Thread(target=execute, name="duet-operation", daemon=True)
         self.worker.start()
@@ -303,7 +310,7 @@ class Session:
             raise ValueError("충돌한 각 파일의 변경을 선택하세요.")
         revision = self.scan["revision"]
         self.data["tested"] = False
-        self._phase("merging","병합 후보를 검증하고 있습니다.")
+        self._phase("merging", "부분 반영 후보를 검증하고 있습니다." if partial else "최종 병합 후보를 검증하고 있습니다.")
         def publish():
             self._check()
             result = duet_merge.merge(self.root,self.data["base"],self.trees,self.folder,revision,choices,
@@ -319,7 +326,7 @@ class Session:
                     self._refresh(True)
                     return
                 self._phase("merged",f'{result["count"]}개 파일을 원본 작업 폴더에 반영했습니다.')
-        self._background(publish)
+        self._background(publish, stage="partial" if partial else "final")
 
     def action(self, payload):
         if not isinstance(payload,dict):

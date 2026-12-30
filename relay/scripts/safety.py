@@ -121,7 +121,13 @@ def dependencies(before, candidate, changed):
                                  conflicts.display(provider or prior or paths[0]))
 
 
-def validate(root, store, changes, *, duet=False, required_config=None):
+class CandidateFailure(ValueError):
+    def __init__(self, message, path=None):
+        super().__init__(message)
+        self.path = path
+
+
+def validate(root, store, changes, *, duet=False, required_config=None, partial=False):
     stamp = snapshots.boundary(root, duet=duet)
     with tempfile.TemporaryDirectory(prefix="relay-check-") as folder:
         base = Path(folder).resolve()
@@ -149,9 +155,17 @@ def validate(root, store, changes, *, duet=False, required_config=None):
             raise ValueError("검사 중 프로젝트 테스트 설정 또는 브랜치가 바뀌었습니다.")
         webcheck.verify(root, copy, candidate, changes, registered=registered)
         if registered:
-            privacy.check_command(config["argv"])
-            args = SimpleNamespace(runtime="/bin/sh",arguments=["-c",shlex.join(config["argv"])])
-            isolate.launch(root, base, copy, "/bin/sh", args, quiet=True)
+            command = config.get("partial") if partial else config["argv"]
+            if not command:
+                raise ValueError("부분 검사를 등록하거나 최종 병합을 기다리세요.")
+            privacy.check_command(command)
+            args = SimpleNamespace(runtime="/bin/sh",arguments=["-c",shlex.join(command)])
+            try:
+                isolate.launch(root, base, copy, "/bin/sh", args, quiet=True)
+            except isolate.CheckExit as exc:
+                # A project-wide exit status does not identify a file in a batch.
+                path = next(iter(changes)) if len(changes) == 1 else None
+                raise CandidateFailure(str(exc), path) from exc
             print("ContextDuet · 프로젝트 테스트 통과",flush=True)
     def verify():
         if snapshots.boundary(root, duet=duet) != stamp or protect.load(store, CONFIG) != config:
@@ -162,7 +176,12 @@ def validate(root, store, changes, *, duet=False, required_config=None):
 def configure(root, store, args):
     from autosave import locked
     with locked(store):
-        if args.action == "set":
+        current = protect.load(store, CONFIG)
+        scope = backups.scope(root)
+        if args.action in ("set-partial", "off-partial") and not (
+                current and current["scope"] == scope and current.get("argv")):
+            raise ValueError("먼저 현재 브랜치에서 verify set으로 최종 검사를 등록하세요.")
+        if args.action in ("set", "set-partial"):
             command = args.command
             if not command or not command[0] or not shutil.which(command[0]):
                 raise ValueError("verify set -- 실행파일 [인자]를 지정하세요.")
@@ -171,8 +190,17 @@ def configure(root, store, args):
                 raise ValueError("작업 폴더 외부의 런타임을 지정하세요.")
             argv = [str(path), *command[1:]]
             privacy.check_command(argv)
-            protect.save(store, dict(argv=argv, scope=backups.scope(root)), CONFIG)
+            if args.action == "set-partial":
+                protect.save(store, dict(current, partial=argv), CONFIG)
+            else:
+                # Replacing the final gate must not silently inherit an older partial gate.
+                protect.save(store, dict(argv=argv, scope=scope), CONFIG)
+        elif args.action == "off-partial":
+            current.pop("partial", None)
+            protect.save(store, current, CONFIG)
         elif args.action == "off":
             (store/CONFIG).unlink(missing_ok=True)
         data = protect.load(store, CONFIG)
-        print("ContextDuet verify", "ON" if data and data["scope"] == backups.scope(root) else "OFF")
+        enabled = data and data["scope"] == scope
+        print("ContextDuet verify", "ON" if enabled else "OFF",
+              "· partial", "ON" if enabled and data.get("partial") else "OFF")

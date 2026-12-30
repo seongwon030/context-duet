@@ -15,15 +15,15 @@
 1. 터미널에서 설치할 내용을 미리 보고 [설치 프로그램](install.py)과 [훅 코드](relay/scripts/autosave.py)를 확인한 뒤 설치하세요.
 
    ```sh
-   npx context-duet@5.3.0 preview
-   npx context-duet@5.3.0 install
+   npx context-duet@5.3.1 preview
+   npx context-duet@5.3.1 install
    ```
 
 2. 첫 번째 질문에서 Codex 훅 5개와 설치 경로를 확인하고 승인하세요. **훅은 Codex 샌드박스 밖에서 실행됩니다.** 두 번째 질문은 [데스크톱 수동 인계](#수동-인계)에 쓰는 MCP 등록 여부입니다. 필요할 때만 승인하세요.
-3. 아래 명령으로 Codex 훅 5개가 신뢰 상태인지, Claude Code 훅 5개가 등록됐는지 확인하세요. 나중에 승인하려면 `npx context-duet@5.3.0 trust`를 실행하거나 Codex의 `/hooks`에서 ContextDuet 항목을 검토하세요.
+3. 아래 명령으로 Codex 훅 5개가 신뢰 상태인지, Claude Code 훅 5개가 등록됐는지 확인하세요. 나중에 승인하려면 `npx context-duet@5.3.1 trust`를 실행하거나 Codex의 `/hooks`에서 ContextDuet 항목을 검토하세요.
 
    ```sh
-   npx context-duet@5.3.0 doctor
+   npx context-duet@5.3.1 doctor
    ```
 
 <details>
@@ -62,7 +62,7 @@ python3 install.py preview
 > 등록한 작업 폴더와 브랜치에서 앞으로 여는 대화도 자동 저장과 공유 대상이 됩니다. 요청·답변 일부와 코드 변경 발췌가 상대 모델 제공자에게 전달될 수 있습니다. 새 공유를 켜지 않으려면 아래 명령에 `--no-share`를 붙이세요. 기존 Live 설정은 유지됩니다.
 
 ```sh
-npx context-duet@5.3.0 setup --parallel
+npx context-duet@5.3.1 setup --parallel
 ```
 
 **프로젝트 테스트**를 사용하려면 두 앱에 작업을 맡기기 전에 원본 폴더에서 검증 명령을 등록하세요. 다음은 Python unittest를 쓰는 예시입니다. 신뢰하는 명령만 등록하세요.
@@ -81,10 +81,11 @@ python3 -I -S -B ~/.codex/skills/relay/scripts/relay.py verify set -- python3 -B
 ![두 작업 폴더가 결정을 공유하고 병합 후보를 검증합니다. 통과하면 원본에 반영하고 충돌하거나 검증에 실패하면 양쪽 작업본을 보존합니다.](docs/assets/parallel-ko.svg)
 
 - **작업 중**에는 메뉴바에서 담당 앱별 변경 파일과 코드 차이, 최근 활동을 확인하세요. 각 앱은 다음 입력이나 도구 실행 직후에 새 정보를 받습니다. 전달과 응답의 확인 표시는 구분되며, 실제 코드 반영 여부는 변경 내역에서 확인하세요. 대기 중인 앱을 자동으로 깨우지는 않습니다.
+- **종료 직전**에 아직 받지 못한 결정 문서, API 계약, 실패 기록이 있으면 해당 앱에 한 번 더 작업을 요청합니다. 이미 전달한 내용은 확인 표시가 없어도 다시 보내지 않습니다.
 - **양쪽 편집이 끝나면** 합친 변경을 검증합니다. 일반 병합은 등록된 프로젝트 테스트가 없어도 진행될 수 있습니다. 같은 Python 함수에서 겹친 변경은 할인된 가격에 원가 기준 배송비를 더하는 것처럼 독립된 계산을 구분할 수 있고, 등록한 테스트가 통과할 때만 자동으로 합칩니다.
 - **병합에 성공하면** 원본에 미커밋 변경으로 남습니다. 확인 후 직접 커밋하거나 대시보드에서 되돌리세요. 충돌이 모호하거나 검증에 실패하면 양쪽 작업본을 보존하고 검토를 기다립니다.
 
-등록 상태는 `npx context-duet@5.3.0 always status`로 확인하고, 연결은 `npx context-duet@5.3.0 always off`로 해제합니다. [상대 코드 조회와 메뉴바 관리](docs/always.ko.md) · [충돌 검토와 복구](docs/duet.ko.md)
+등록 상태는 `npx context-duet@5.3.1 always status`로 확인하고, 연결은 `npx context-duet@5.3.1 always off`로 해제합니다. [상대 코드 조회와 메뉴바 관리](docs/always.ko.md) · [충돌 검토와 복구](docs/duet.ko.md)
 
 ## 다섯 가지 과제와 세 가지 작업 방식
 
@@ -114,15 +115,15 @@ macOS에서 실제 Codex 데스크톱 앱과 Claude Code CLI에 가상 프로젝
 | 하고 싶은 일 | 시작 방법 |
 | --- | --- |
 | 개발 중인 웹에서 담당자 확인 | [웹 오버레이](docs/overlay.ko.md)를 Chromium 확장 또는 React용 Vite·Next.js 연동으로 설정하세요. 원본, 각 작업본, 병합 결과를 전환할 수 있습니다. |
-| 하나의 목표를 두 CLI에 분담 | `npx context-duet@5.3.0 duet booking`을 실행하고 터미널에 표시된 비공개 로컬 주소를 여세요. [직접 작업과 자동 실행](docs/duet.ko.md) |
+| 하나의 목표를 두 CLI에 분담 | `npx context-duet@5.3.1 duet booking`을 실행하고 터미널에 표시된 비공개 로컬 주소를 여세요. [직접 작업과 자동 실행](docs/duet.ko.md) |
 | 같은 원본 폴더에서 편집 | 새 프로젝트에서 `--parallel` 없이 `setup`을 실행하세요. [공유 모드](docs/always.ko.md)에서는 원본을 직접 수정합니다. |
 | 기존 대화 사이에 맥락 공유 | [이름으로 두 대화를 연결](docs/usage.ko.md#두-대화를-직접-지정하기)하세요. 같은 작업 폴더와 브랜치의 이후 대화도 연결하려면 Codex에 `$relay live auto on` 또는 Claude Code에 `/relay live auto on`을 입력하세요. |
 
 ## 수동 인계
 
-MCP 등록 후 Codex 앱을 평소처럼 열고 `$relay send weekly`를 입력하세요. Claude Code에서 `/relay resume weekly`로 이어받고 `/relay send weekly`로 돌려줍니다. Codex에서 `$relay resume weekly`로 최신 판을 확인하세요. 등록을 건너뛰었다면 `npx context-duet@5.3.0 mcp-install`을 실행한 뒤 새 대화를 여세요.
+MCP 등록 후 Codex 앱을 평소처럼 열고 `$relay send weekly`를 입력하세요. Claude Code에서 `/relay resume weekly`로 이어받고 `/relay send weekly`로 돌려줍니다. Codex에서 `$relay resume weekly`로 최신 판을 확인하세요. 등록을 건너뛰었다면 `npx context-duet@5.3.1 mcp-install`을 실행한 뒤 새 대화를 여세요.
 
-**MCP만 연결하려면** Git 작업 폴더에서 `npx -y context-duet@5.3.0 mcp`를 stdio 명령으로 사용하세요. [공식 MCP 레지스트리의 ContextDuet](https://registry.modelcontextprotocol.io/?q=ContextDuet)은 수동 인계 도구 세 개를 제공합니다. 이 방식은 훅이나 메뉴바를 설치하지 않습니다.
+**MCP만 연결하려면** Git 작업 폴더에서 `npx -y context-duet@5.3.1 mcp`를 stdio 명령으로 사용하세요. [공식 MCP 레지스트리의 ContextDuet](https://registry.modelcontextprotocol.io/?q=ContextDuet)은 수동 인계 도구 세 개를 제공합니다. 이 방식은 훅이나 메뉴바를 설치하지 않습니다.
 
 ![Codex와 Claude Code가 주간 차트 작업과 빠진 일요일 테스트를 주고받습니다.](docs/assets/live-ko.svg)
 

@@ -15,15 +15,15 @@ Use the same macOS account for both apps. Install Git, Python 3.9+, Node.js with
 1. Preview the [installer](install.py) changes and review the [hooks](relay/scripts/autosave.py). Then install from a terminal.
 
    ```sh
-   npx context-duet@5.3.0 preview
-   npx context-duet@5.3.0 install
+   npx context-duet@5.3.1 preview
+   npx context-duet@5.3.1 install
    ```
 
 2. Review the five Codex hooks before accepting the first prompt. **They run outside the Codex sandbox.** The second prompt is optional and registers MCP for [manual desktop handoffs](#manual-handoffs).
-3. Check the installation. Look for five trusted Codex hooks and five registered Claude Code hooks. To approve later, run `npx context-duet@5.3.0 trust` or review the ContextDuet entries in Codex `/hooks`.
+3. Check the installation. Look for five trusted Codex hooks and five registered Claude Code hooks. To approve later, run `npx context-duet@5.3.1 trust` or review the ContextDuet entries in Codex `/hooks`.
 
    ```sh
-   npx context-duet@5.3.0 doctor
+   npx context-duet@5.3.1 doctor
    ```
 
 <details>
@@ -62,7 +62,7 @@ From the root of a trusted, **clean Git checkout on a branch**, run once per pro
 > Setup enables autosave and sharing on the enrolled checkout and branch, including future conversations. Excerpts of prompts, replies and changed code may reach the other model provider. Add `--no-share` to the command below to skip enabling sharing. Existing Live settings stay in place.
 
 ```sh
-npx context-duet@5.3.0 setup --parallel
+npx context-duet@5.3.1 setup --parallel
 ```
 
 **Before starting either task**, register your project check in the original checkout. This example uses Python’s unittest discovery. Only register trusted commands.
@@ -81,10 +81,11 @@ Open the **same original folder** in fresh chats in both apps. Hooks direct each
 ![Two worktrees exchange decisions and submit a combined candidate. Passing checks allow an update. A conflict or failed check keeps both versions for review.](docs/assets/parallel-en.svg)
 
 - **While editing**, use the menu bar to see each app’s files, diffs and recent activity. Updates arrive on the next prompt or after a tool call. Delivery, an optional acknowledgment and adoption in code are separate. An idle app stays idle.
+- **Just before a turn ends**, an unseen decision document, API contract or failure report can trigger one more pass. Missing acknowledgments alone never trigger a retry.
 - **When both apps finish editing**, ContextDuet validates the combined changes. Ordinary merges can proceed without a registered project test. Combining conflicting edits inside one Python function requires a passing registered test and a supported pattern, such as a transformed price plus an independent shipping charge based on the original price.
 - **After a successful merge**, review the uncommitted changes in the original checkout. Commit them yourself or undo from the dashboard. Ambiguous conflicts and failed checks leave both worktrees available for review.
 
-Run `npx context-duet@5.3.0 always status` to check enrollment or `npx context-duet@5.3.0 always off` to disconnect. [Read a peer’s changes and manage the menu bar](docs/always.md) · [Review conflicts and undo](docs/duet.md)
+Run `npx context-duet@5.3.1 always status` to check enrollment or `npx context-duet@5.3.1 always off` to disconnect. [Read a peer’s changes and manage the menu bar](docs/always.md) · [Review conflicts and undo](docs/duet.md)
 
 ## Five tasks, three workflows
 
@@ -114,15 +115,15 @@ One run per task and workflow, using fresh delegated Codex app chats and fresh C
 | Goal | Start here |
 | --- | --- |
 | See who is editing each part of a website | [Live Overlay](docs/overlay.md) for Chromium or React with Vite or Next.js. Switch between the original, each worktree and the merged view. |
-| Split one goal between both CLIs | Run `npx context-duet@5.3.0 duet booking` and open the private local URL. [Direct and automatic sessions](docs/duet.md) |
+| Split one goal between both CLIs | Run `npx context-duet@5.3.1 duet booking` and open the private local URL. [Direct and automatic sessions](docs/duet.md) |
 | Edit one shared checkout | Choose `setup` without `--parallel` on a fresh project. [Shared mode](docs/always.md) applies edits directly. |
 | Share context between two existing chats | Use [named Live pairing](docs/usage.md#pair-two-specific-chats), or enable `$relay live auto on` in Codex or `/relay live auto on` in Claude Code for future chats on this checkout and branch. |
 
 ## Manual handoffs
 
-After MCP registration, open Codex normally. Send `$relay send weekly`, then use `/relay resume weekly` and `/relay send weekly` in Claude Code. Back in Codex, run `$relay resume weekly`. If you skipped registration, use `npx context-duet@5.3.0 mcp-install` and open a fresh chat.
+After MCP registration, open Codex normally. Send `$relay send weekly`, then use `/relay resume weekly` and `/relay send weekly` in Claude Code. Back in Codex, run `$relay resume weekly`. If you skipped registration, use `npx context-duet@5.3.1 mcp-install` and open a fresh chat.
 
-**MCP only** · From the Git worktree, start `npx -y context-duet@5.3.0 mcp` over stdio. [ContextDuet in the official MCP Registry](https://registry.modelcontextprotocol.io/?q=ContextDuet) provides three manual handoff tools. This option installs no hooks or menu bar.
+**MCP only** · From the Git worktree, start `npx -y context-duet@5.3.1 mcp` over stdio. [ContextDuet in the official MCP Registry](https://registry.modelcontextprotocol.io/?q=ContextDuet) provides three manual handoff tools. This option installs no hooks or menu bar.
 
 ![Codex and Claude Code hand off a weekly chart and its missing Sunday test.](docs/assets/live-en.svg)
 

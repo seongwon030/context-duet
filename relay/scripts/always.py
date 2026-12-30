@@ -1,5 +1,6 @@
 """Per-checkout consent and short, bounded event records for Always On."""
 import coordination
+import json
 import shlex
 import os
 from pathlib import Path
@@ -221,10 +222,27 @@ def handle(root, records, agent, key, event, turn):
     if kind in ('Stop','StopFailure','Interrupt'):
         if (not member or member['key']!=key or member['turn']!=turn or member['status']!='working'):
             return False,''
-        ok = (kind=='Stop' and not event.get('stop_hook_active') and not event.get('error')
+        continued = member.get('continued', False)
+        ok = (kind=='Stop' and (continued or not event.get('stop_hook_active')) and not event.get('error')
               and bool((event.get('last_assistant_message') or '').strip()))
         if parallel and ok:
             coordination.observe(cfg,side,event,note)
+            if turn and cfg['share'] and not continued:
+                try:
+                    late = coordination.deliver(root,cfg,side,note,stopping=True)
+                except duet.ERRORS as exc:
+                    autosave.diagnostic(records,kind,exc)
+                else:
+                    if late:
+                        # Keep both the autosave draft and merge gate open for this turn.
+                        member.update(continued=True,time=now)
+                        note(cfg,side,'continued','종료 직전 새 자료 전달 · 작업 계속 요청')
+                        protect.save(records,cfg,MARK)
+                        reason = ('종료 직전에 새 자료가 도착했습니다. 원래 사용자 요청 범위에서만 '
+                                  '필요한 변경을 마무리하고, 관련이 없으면 그대로 종료하세요. '
+                                  + hint + late)
+                        print(json.dumps(dict(decision='block',reason=reason),ensure_ascii=False),flush=True)
+                        return True,''
         member.update(status='done' if ok else 'interrupted',time=now)
         if parallel and ok and turn and member['files'] and member.get('edited'):
             import duet_merge

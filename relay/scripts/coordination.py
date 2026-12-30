@@ -68,11 +68,15 @@ def turn_hash(value):
     return hashlib.sha256(str(value).encode()).hexdigest()[:24] if value else ''
 
 
-def deliver(root, cfg, side, note):
+def deliver(root, cfg, side, note, *, stopping=False):
     member = cfg['members'][side]
     seen = member.get('seen', {})
     batch = []
-    for row in updates(root, cfg, side):
+    # Never bounce final replies between hosts or retry an unacknowledged batch.
+    rows = view(root, cfg, side) if stopping else updates(root, cfg, side)
+    for row in rows:
+        if stopping and row['kind'] not in ('decision', 'api', 'failure'):
+            continue
         key = row.get('path') or ':'+row['kind']
         if seen.get(key) != row['version']:
             batch.append(row)

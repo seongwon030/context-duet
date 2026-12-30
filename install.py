@@ -231,6 +231,15 @@ V500 = {
 }
 
 
+V530 = {
+    "SKILL.md": "ba5d6b83edfb539b03f806bc4e011260e967b4e5b1ec23776471c9b5d2095bc6",
+    "scripts/always.py": "85b86c871bece104e9e1f2e45b22a60db791c2ee371e6d1459d76506334c542d",
+    "scripts/always_setup.py": "16b4507231ab32983ee7b82befa8ae757095ca4382df229b2b2f122eee7a08ec",
+    "scripts/coordination.py": "ce421df865bc0f65a29c71df68ea061c6bf4600735548749d19e90721c45c8aa",
+    "scripts/duet_mcp.py": "ce4e364f5d45bb6e576704c94ece1a92f9589f10ff182cabbf248b1e4deffa8e",
+    "scripts/relay.py": "677c758aa794ebd8ab38f98fbed0fcbcbfb12ebde5f9c523f4b52358d03312f1"
+}
+
 V520_PATCH = {
     "SKILL.md": "6ce8daa61164965baf5aa13b65c9d515fdf301c9442e66b2465c8f1aa49513c9",
     "scripts/always.py": "24ec646edf6d2c049df42e611d833fccb9ebcfeb76c0aee4aa401b73b77dbba3",
@@ -352,7 +361,7 @@ def changes(remove):
                 existing = current(path)
                 source = SOURCE.parent if rel.startswith("web/extension/") else SOURCE
                 new = (source/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -456,7 +465,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@5.3.0 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@5.3.1 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

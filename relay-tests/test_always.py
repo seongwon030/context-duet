@@ -27,8 +27,8 @@ class AlwaysTests(unittest.TestCase):
         self.addCleanup(env.stop)
         self.records = relay.history(self.root,relay.storage(self.root,True),True)
 
-    def setup_pair(self):
-        cfg = always.enable(self.root, 'parallel','off',False,True)
+    def setup_pair(self, share=True):
+        cfg = always.enable(self.root, 'parallel','off',False,share)
         runtime = always_service.Runtime(self.root,self.records,cfg)
         self.addCleanup(runtime.close)
         return runtime
@@ -89,7 +89,11 @@ class AlwaysTests(unittest.TestCase):
         self.edit(rt,'cx','home.txt','new')
         rt.sync()
         self.assertEqual(rt.session.data['phase'],'open')
-        self.fire('cl','complete','Stop')
+        late = self.fire('cl','complete','Stop',raw=True)
+        self.assertEqual(late.get('decision'), 'block')
+        self.assertIn('home.txt', late['reason'])
+        self.assertFalse(self.fire('cl','complete','Stop',raw=True,stop_hook_active=True))
+        self.assertTrue(always.read(self.records)['members']['claude'].get('stamp'))
         (rt.session.trees['codex']/'home.txt').write_text('after')
         rt.sync()
         self.assertEqual(rt.session.data['phase'],'open')

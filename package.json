@@ -1,6 +1,6 @@
 {
   "name": "context-duet",
-  "version": "5.3.0",
+  "version": "5.3.1",
   "mcpName": "io.github.seongwon030/contextduet",
   "description": "Run Codex and Claude Code in parallel worktrees, watch edits on a local dashboard, merge changes, and hand off context.",
   "license": "MIT",

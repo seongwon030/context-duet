@@ -54,7 +54,7 @@ Each agent receives new excerpts at its next ordinary prompt or after a tool fin
 
 ## Save and recover
 
-**Codex desktop** · If you accepted MCP registration during setup, open the app normally and start a fresh chat in the same Git worktree. To register later, run `npx context-duet@4.2.2 mcp-install` once or use `python3 install.py mcp-install` from a Git installation.
+**Codex desktop** · If you accepted MCP registration during setup, open the app normally and start a fresh chat in the same Git worktree. To register later, run `npx context-duet@4.3.0 mcp-install` once or use `python3 install.py mcp-install` from a Git installation.
 
 Codex registers `contextduet` as a local stdio server in user settings. It runs outside the sandbox and only saves, lists and reads manual handoffs for the Git worktree it starts in. It accepts no arbitrary paths or shell commands. Claude Code continues to use `/relay`. Resume the latest revision before updating a task. If a save is uncertain, check `$relay list` first.
 
@@ -63,10 +63,10 @@ Check registration with `doctor`. Use `mcp-remove` to unregister this server and
 **For Codex CLI without MCP**, start a session from the Git worktree with the following command.
 
 ```sh
-npx context-duet@4.2.2 codex
+npx context-duet@4.3.0 codex
 ```
 
-The launcher passes this worktree’s `~/.relay/<id>` to Codex via `--add-dir` for this run only. That directory also contains checkpoints, backups and protection settings. Use this with trusted work. Other worktrees and global settings are unchanged. If a save failed in an existing chat, copy the handoff into the new session.
+The launcher grants Codex write access to this checkout’s history subdirectory under `~/.relay/` via `--add-dir` for this run only. Backup and protection settings stay in the parent directory. Use this with trusted work. Other worktrees and global settings are unchanged. If a save failed in an existing chat, copy the handoff into the new session.
 
 | Action | Codex | Claude Code |
 | --- | --- | --- |
@@ -85,21 +85,37 @@ The launcher passes this worktree’s `~/.relay/<id>` to Codex via `--add-dir` f
 ## Privacy and limits
 
 - ContextDuet stores data under `~/.relay/`, outside the project, with owner-only permissions and no additional encryption. Autosave can start when you first use ContextDuet in a worktree. It covers ordinary turns in that worktree, including unpaired sessions. **Enabling project pairing opts future chats into sharing.**
-- Autosave retains the latest three turns per session, up to 600 characters per request and 1,000 per reply, plus Git state. Inactive checkpoints drop out of the list after seven days and are pruned on a later save. Named handoffs persist separately.
+- Autosave retains the latest three turns per session, up to 600 characters per request and 1,000 per reply, plus Git state. Checkpoints expire after seven days without updates. The next save, `auto` command, `recover` or `history status` in the checkout deletes expired files. There is no background timer. Named handoffs persist separately.
 - Live shares up to 400 characters per request and 600 per reply from those recent turns. **Excerpts become part of the receiving AI service’s input.** Tool output is not forwarded directly, but replies can quote it. Sensitive-text filters can miss secrets.
 - `live off` ends the pair. `auto off` also stops checkpointing and disconnects all pairs in this worktree. Neither erases saved data or messages already received.
+
+## Manage saved history
+
+ContextDuet separates records by checkout and Git directory identity. Replacing a repository at the same path starts with empty history and no inherited pairing or consent. After upgrading, restart both apps and reconnect Live before editing together. Re-enable any desired strict mode. Check `auto status` for the most recent hook failure category, event and timestamp.
+
+Run these commands at a terminal inside the intended checkout. Replace `weekly` and the example ID with the exact target. Deleting a task removes every revision. Deleting a checkpoint removes that session’s saved turns. Stop active sharing before deleting its records.
+
+```sh
+python3 -B ~/.codex/skills/relay/scripts/relay.py history status
+python3 -B ~/.codex/skills/relay/scripts/relay.py history delete weekly --confirm
+python3 -B ~/.codex/skills/relay/scripts/relay.py history delete-auto 012345abcdef --confirm
+```
+
+For records from 4.2.2 or earlier, first verify that the previous checkout at this path was yours. `history legacy --confirm` lists old task names and unexpired session IDs. Use `history import weekly --confirm` or `history import-auto 012345abcdef --confirm` with the same Python command. Each import copies one selection, refuses collisions and leaves the original intact. No Live membership or consent is imported. Deleting a copy leaves the original and any messages already delivered intact.
+
+Manual notes, checkpoints, backups and snapshots share credential and contact checks. Excerpts use additional checks for pasted data. Never include secrets in command arguments, including project verification commands. Hosts may retain tool input. The local MCP accepts lines of up to 256 KiB and lists up to 50 tasks at a time. Use the returned offset to continue.
 
 ## Troubleshooting and removal
 
 Setup supports the default profile locations. If `CODEX_HOME` or `CLAUDE_CONFIG_DIR` points elsewhere, setup stops before changing the wrong profile.
 
-`npx context-duet@4.2.2 doctor` checks installed files, hook registration in both apps and Codex trust. Also check that Claude Code allows hooks to run. Approval with `trust` requires an interactive terminal. Review any changed files or disabled hooks first. Git installs support `python3 install.py doctor` and `python3 install.py trust`.
+`npx context-duet@4.3.0 doctor` checks installed files, hook registration in both apps and Codex trust. Also check that Claude Code allows hooks to run. Approval with `trust` requires an interactive terminal. Review any changed files or disabled hooks first. Git installs support `python3 install.py doctor` and `python3 install.py trust`.
 
 If a chat shows no connection status, check the worktree, matching names, hook approvals and `auto status`. If you previously disabled autosave, run `auto on` before pairing. If delivery is missing, verify important decisions with a saved handoff.
 
 If worktree protection or the writer service is active, [turn it off first](protection.md#optional-worktree-protection-on-macos).
 
-To disable both integrations, run `npx context-duet@4.2.2 mcp-remove` and `npx context-duet@4.2.2 remove-hooks`. For a Git checkout, run the commands below in the checkout with the same Python interpreter you installed with.
+To disable both integrations, run `npx context-duet@4.3.0 mcp-remove` and `npx context-duet@4.3.0 remove-hooks`. For a Git checkout, run the commands below in the checkout with the same Python interpreter you installed with.
 
 ```sh
 python3 install.py mcp-remove

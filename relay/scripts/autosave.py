@@ -17,6 +17,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import relay
+import privacy
 import live
 import conflicts
 import guard
@@ -26,24 +27,13 @@ import auto_isolate
 import protect
 from repo_state import compare, snapshot
 
-TTL = 7 * 86400
+TTL = relay.DRAFT_TTL
 KEY = re.compile(r"[0-9a-f]{12}")
 REDACTED = "[민감할 수 있는 내용 생략]"
-PRIVATE = re.compile(
-    r"(?m)(?:^\s*(?:export\s+)?[A-Z_][A-Z_0-9]{1,}\s*=|"
-    r"(?i:(?:^|\s)(?:--(?:password|passwd|secret|token|api-key|user)|-u|-p)(?:\s+|=)\S+)|"
-    r"(?i:\b(?:\w+_)?(?:pass|pwd|access_key|private_key)\s*[:=])|"
-    r"(?i:비밀번호|비번|비밀키|인증번호|암호는|\b(?:password|passwd|pwd|secret|token|api[_ -]?key)\s+"
-    r"|(?:password|token|api[_-]?key|secret|authorization|cookie)"
-    r"[\s\"']*[:=]|[\w.+-]+@[\w.-]+\.\w+|(?:\d[- ]?){10,}|[a-z0-9_+/=-]{36,}|"
-    r"<(?:environment_context|system-reminder|instructions)>|BEGIN [^\n]*KEY))"
-)
-
-
 def excerpt(text, limit):
     if not isinstance(text, str) or not text.strip():
         return "[텍스트 없음]"
-    if relay.SENSITIVE.search(text) or PRIVATE.search(text):
+    if privacy.sensitive(text) or privacy.EXCERPT.search(text):
         return REDACTED
     text = re.sub(r"(~~~|\x60{3}).*?(?:\1|$)",
                   "[코드 생략]", text, flags=re.S)
@@ -80,18 +70,36 @@ def enabled(store):
         return False
     marker = store / ".auto"
     if relay.checked(marker):
-        return marker.read_text() == "on"
+        value = marker.read_text()
+        if value not in ("on", "off"):
+            raise ValueError("자동 저장 설정이 손상되었습니다. auto on 또는 auto off를 선택하세요.")
+        return value == "on"
     return any(relay.NAME.fullmatch(p.name) and relay.latest(p) for p in store.iterdir())
 
 
 def configure(store, mode):
-    if mode != "status":
-        with locked(store):
-            replace(store / ".auto", mode)
-            if mode == "off" and relay.checked(store / ".live"):
-                (store / ".live").unlink()
+    if store.exists():
+        with locked(store.parent):
+            # A broken checkpoint must not prevent revoking consent.
+            if mode != "status":
+                set_mode(store, mode)
+            try:
+                list(valid_files(store / ".drafts", prune=True))
+            except (OSError, ValueError):
+                print("일부 자동 기록을 정리하지 못했습니다. 기록 경로와 권한을 확인하세요.")
+            diagnostic = store / ".hook-error"
+            if mode == "status" and relay.checked(diagnostic):
+                error = json.loads(diagnostic.read_bytes())
+                if error["event"] in EVENTS and error["category"] in ("timeout", "state", "internal"):
+                    print("최근 훅 오류 ·", error["event"], error["category"], int(error["time"]))
     print("작업 폴더 자동 저장 설정", "ON" if enabled(store) else "OFF")
     print("설정과 실제 훅 실행은 별개입니다. 최근 기록은 recover --list로 확인하세요.")
+
+
+def set_mode(store, mode):
+    replace(store / ".auto", mode)
+    if mode == "off" and relay.checked(store / ".live"):
+        (store / ".live").unlink()
 
 
 def valid_files(folder, prune=False):
@@ -102,7 +110,7 @@ def valid_files(folder, prune=False):
                 continue
             if not relay.checked(p):
                 continue
-            if p.lstat().st_mtime < cutoff:
+            if p.lstat().st_mtime <= cutoff:
                 if prune:
                     p.unlink(missing_ok=True)
             else:
@@ -125,7 +133,11 @@ def recover(root, store, key, listing):
     if key is not None and not KEY.fullmatch(key):
         raise ValueError("recover --list에 표시된 12자리 ID를 사용하세요.")
     rows = []
-    for path in valid_files(store / ".drafts"):
+    paths = []
+    if store.exists():
+        with locked(store.parent):
+            paths = list(valid_files(store / ".drafts", prune=True))
+    for path in paths:
         if key and path.stem != key:
             continue
         try:
@@ -155,54 +167,64 @@ def recover(root, store, key, listing):
             print("답변 ·", turn["reply"])
 
 
+EVENTS = {"UserPromptSubmit", "Stop", "StopFailure", "Interrupt", "PreToolUse", "PostToolUse"}
+
+
+def session_key(agent, sid):
+    return hashlib.sha256((agent + "\0" + sid).encode()).hexdigest()[:12]
+
+
 def capture(agent, event):
     kind = event.get("hook_event_name")
     sid, cwd = event.get("session_id"), event.get("cwd")
     if (agent not in relay.AGENTS or not sid or not isinstance(sid, str)
             or not cwd or not os.path.isabs(cwd) or event.get("agent_id")
-            or kind not in {"UserPromptSubmit", "Stop", "StopFailure", "Interrupt", "PreToolUse", "PostToolUse"}):
+            or kind not in EVENTS):
         return
     prompt = event.get("prompt") or ""
     control = live.parse(prompt) if kind == "UserPromptSubmit" else None
-    if kind == "PreToolUse" and event.get("tool_name") not in conflicts.TOOLS | {"Bash"}:
+    if control == "history":
         return
-    if kind in ("PreToolUse", "PostToolUse") and not any(
-            any((Path.home()/".relay").glob("*/"+marker)) for marker in (".live", protect.MARK, ".transaction")):
+    if kind == "PreToolUse" and event.get("tool_name") not in conflicts.TOOLS | {"Bash"}:
         return
     root = relay.repository(cwd)
     store = relay.storage(root, create=bool(control))
     if not store.exists():
         return
-    key = hashlib.sha256((agent + "\0" + sid).encode()).hexdigest()[:12]
-    folder = store / ".drafts"
+    key = session_key(agent, sid)
+    records = relay.history(root, store, create=bool(control))
+    if not records.exists() and not any((store / p).exists() for p in (protect.MARK, ".transaction")):
+        return
+    folder = records / ".drafts"
     path = folder / (key + ".json")
     turn_id = event.get("turn_id") or event.get("prompt_id") or ""
-    with hook_lock(store, kind, path, turn_id):
+    with locked(store):
         if kind == "PreToolUse" and (store / ".transaction").exists():
             guard.deny("미완료된 반영이 있습니다. 터미널에서 transaction recover를 확인하세요.")
             return
         if (store / protect.MARK).exists():
             try:
                 protect.hook(root, store, agent, key, event, turn_id)
-            except Exception:
+            except Exception as exc:
+                diagnostic(records, kind, exc)
                 if kind == "PreToolUse":
                     guard.deny("보호 모드 · 격리 또는 연결 확인 실패. 원본에서 직접 실행하지 마세요.")
             if kind in ("PreToolUse","PostToolUse"):
-                if kind == "PostToolUse" and (store / ".live").exists():
+                if kind == "PostToolUse" and (records / ".live").exists():
                     live.output(kind, live.Links(store, agent, key, read, replace, root).collect())
                 return
         if control:
-            if (control in ("other", "auto on") or control.startswith("on ")) and not relay.checked(store / ".auto"):
-                replace(store / ".auto", "on")
+            if (control in ("other", "auto on") or control.startswith("on ")) and not relay.checked(records / ".auto"):
+                replace(records / ".auto", "on")
             if control != "other":
                 links = live.Links(store, agent, key, read, replace, root)
-                result = links.command(control, enabled(store))
+                result = links.command(control, enabled(records))
                 live.output(kind, "ContextDuet Live 상태 · " + result)
             return
-        if not enabled(store):
+        if not enabled(records):
             return
         if kind in ("PreToolUse", "PostToolUse"):
-            if not relay.checked(store / ".live"):
+            if not relay.checked(records / ".live"):
                 return
             links = live.Links(store, agent, key, read, replace, root)
             room = links.active()
@@ -286,7 +308,7 @@ def capture(agent, event):
             if not prompt or (turn_id and turns and turns[-1]["id"] == turn_id):
                 return
             turns.append(dict(id=turn_id, request=excerpt(prompt, 600), status="미완료"))
-            if relay.checked(store / ".live"):
+            if relay.checked(records / ".live"):
                 try:
                     links = live.Links(store, agent, key, read, replace, root)
                     if turns[-1]["request"] == REDACTED:
@@ -295,7 +317,8 @@ def capture(agent, event):
                         links = None
                     else:
                         links.tag(turns[-1])
-                except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, AttributeError):
+                except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                    diagnostic(records, kind, exc)
                     links = None
         else:
             if not turns or turns[-1]["status"] != "미완료":
@@ -320,7 +343,7 @@ def capture(agent, event):
         replace(path, json.dumps(data, ensure_ascii=True))
         if links:
             live.output(kind, links.collect())
-        elif kind in ("Stop", "StopFailure", "Interrupt") and turns[-1].get("link") and relay.checked(store / ".live"):
+        elif kind in ("Stop", "StopFailure", "Interrupt") and turns[-1].get("link") and relay.checked(records / ".live"):
             links = live.Links(store, agent, key, read, replace, root)
             notice = conflicts.check(links, turns[-1], event)
             if notice and kind == "Stop":
@@ -331,34 +354,51 @@ class Deadline(Exception):
     """Distinct from OSError so Git's error fallback cannot swallow the timer."""
 
 
-@contextmanager
-def hook_lock(store, kind, path, turn_id):
+def diagnostic(records, kind, exc):
+    category = ("timeout" if isinstance(exc, Deadline) else
+                "state" if isinstance(exc, (ValueError, OSError, KeyError)) else "internal")
     try:
-        with locked(store):
-            yield
-    except Exception as exc:
-        # Even while the lock is busy, the last atomically saved membership is
-        # available. Do not rely on a valid draft to reject a strict edit.
-        if kind == "PreToolUse" and (store / protect.MARK).exists():
-            guard.deny("보호 상태 확인 실패. 다시 시도하세요.")
-            raise
-        if kind != "PreToolUse" or not (store / ".live").exists():
-            raise
-        try:
-            if not relay.checked(store / ".live"):
-                raise ValueError
-            state = json.loads((store / ".live").read_bytes())
-            rooms = [*state["rooms"].values(), *state.get("project", {}).get("branches", {}).values()]
-            strict = any(r.get("mode") == "strict" and path.stem in r["members"].values() for r in rooms)
-        except (ValueError, OSError, TypeError, KeyError, AttributeError):
-            strict = True
-        if strict:
-            guard.deny("strict · 연결 상태를 확인할 수 없습니다. 작업을 중단했습니다.")
-        elif isinstance(exc, Deadline) and turn_id and relay.checked(path):
-            turn = read(path)["turns"][-1]
-            if turn.get("link") and turn["id"] == turn_id and turn["status"] == "미완료":
-                guard.deny("다른 편집의 반영이 끝난 후 다시 시도하세요.")
-        raise
+        if relay.checked(records, directory=True):
+            replace(records / ".hook-error", json.dumps(dict(event=kind, category=category, time=int(time.time()))))
+    except Exception:
+        pass  # No private fallback logs if the store itself is inaccessible.
+
+
+def guarded(store, records, key):
+    if any(os.path.lexists(store / p) for p in (protect.MARK, ".transaction")):
+        return True
+    path = records / ".live"
+    if not relay.checked(path):
+        return False
+    state = json.loads(path.read_bytes())
+    if state.pop("checksum") != relay.checksum(state, ""):
+        return True
+    rooms = [*state["rooms"].values(), *state.get("project", {}).get("branches", {}).values()]
+    return any(r.get("mode") != "warn" and key in r["members"].values() for r in rooms)
+
+
+def hook_failure(agent, event, exc):
+    # A lock timeout must result in exactly one decision. Locate the state even
+    # if Git failed before capture could obtain the lock.
+    if not isinstance(event, dict) or event.get("hook_event_name") not in EVENTS:
+        return
+    kind = event["hook_event_name"]
+    try:
+        here = Path(event["cwd"]).resolve()
+        root = next((p for p in (here, *here.parents) if (p/".git").exists()), None)
+        if not root:
+            return
+        store = relay.storage(root)
+        if not store.exists():
+            return
+        records = relay.history(root, store)
+        diagnostic(records, kind, exc)
+        key = session_key(agent, event["session_id"])
+        deny = guarded(store, records, key)
+    except Exception:
+        deny = True
+    if kind == "PreToolUse" and deny:
+        guard.deny("보호 상태 확인 실패 · auto status를 확인하고 다시 시도하세요.")
 
 
 def timeout(*_):
@@ -366,13 +406,16 @@ def timeout(*_):
 
 
 if __name__ == "__main__":
-    # A recovery failure must neither block the agent nor print private input.
+    # Emit no original event, transcript or exception text.
     signal.signal(signal.SIGALRM, timeout)
     signal.setitimer(signal.ITIMER_REAL, 1.5)
+    event = {}
     try:
-        # Include full-file Write and Read events, with a bounded input buffer.
-        capture(sys.argv[1], json.loads(sys.stdin.buffer.read(16 * 1024 * 1024 + 1)))
-    except Exception:
-        pass
+        raw = sys.stdin.buffer.read(16 * 1024 * 1024 + 1)
+        event = json.loads(raw)
+        capture(sys.argv[1], event)
+    except Exception as exc:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        hook_failure(sys.argv[1], event, exc)
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)

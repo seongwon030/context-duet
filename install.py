@@ -179,6 +179,18 @@ RELAY_40 = {
 }
 
 
+V422 = {
+    "SKILL.md": "9ff0a9dda0674aa355208f00e64d4c96677b587626170d3b2c39dca2240f6d78",
+    "scripts/relay.py": "dfc670ad35f396f5d2d10365c252b7d90c2761686c0f5b6408f4e16478d9e8c7",
+    "scripts/autosave.py": "f8e0813fae016a46b4010e5505e371b508c57813948f6e792174f476bddfb0cc",
+    "scripts/live.py": "e7200b6bee0bae1a7ef32f630bba864bbc9c90bedd67b7ddad91170041aa53e9",
+    "scripts/backups.py": "a84b778132d655e82e6f331829f68ac359c8c3fcfab6a1a32b6f0e552d775ee4",
+    "scripts/conflicts.py": "45f4dad2981dee8484bef071de6946a6bd7fd26d490357d567e7f3da3154bc42",
+    "scripts/auto_isolate.py": "45ddc5674c4a10cc1bdb1927c8900561277cb4c5b762f888ff26428afc105e3e",
+    "scripts/safety.py": "017031ce60f6f3157fbe734c33a27e0ca75da1b92bb854f8369c728bf04638a2",
+    "scripts/snapshots.py": "775f106074103f9f50ef505ad2fa2b2e68562995a7a37b4100173c68c567d10f",
+    "scripts/duet_mcp.py": "f15712d09d94809ea4bd9326bf0899014fec8be068dc2122d8288e36d3e613d3"
+}
 V421 = {
     "SKILL.md": "0ba8e7a9200aa7ff5988cc2e0b57b8dd15da0b52ef806a43eb753970ab3d2907",
     "scripts/relay.py": "8bd0da015d3820a852ab3c99252d83c0b8ef02f4091b8592e8ec9b9348a97106",
@@ -249,11 +261,11 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/duet_mcp.py", "scripts/safety.py", "scripts/snapshots.py", "scripts/transaction.py", "scripts/writer_service.py", "scripts/writer.py", "scripts/protect.py", "scripts/auto_isolate.py", "scripts/script_targets.py", "scripts/isolate.py", "scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
+            for rel in ("scripts/privacy.py", "scripts/history.py", "scripts/duet_mcp.py", "scripts/safety.py", "scripts/snapshots.py", "scripts/transaction.py", "scripts/writer_service.py", "scripts/writer.py", "scripts/protect.py", "scripts/auto_isolate.py", "scripts/script_targets.py", "scripts/isolate.py", "scripts/backups.py", "scripts/shell_targets.py", "scripts/guard.py", "scripts/conflicts.py", "scripts/live.py", HOOK, *V1):
                 path = target/rel
                 existing = current(path)
                 new = (SOURCE/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -345,7 +357,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@4.2.2 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@4.3.0 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

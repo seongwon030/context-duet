@@ -15,6 +15,7 @@ import conflicts
 import isolate
 import protect
 import relay
+import privacy
 import snapshots
 import transaction as tx
 
@@ -158,6 +159,7 @@ def validate(root, store, changes):
                     isolate.launch(root, base, copy, node, args, quiet=True)
         config = protect.load(store, CONFIG)
         if config and config["scope"] == backups.scope(root):
+            privacy.check_command(config["argv"])
             args = SimpleNamespace(runtime="/bin/sh",arguments=["-c",shlex.join(config["argv"])])
             isolate.launch(root, base, copy, "/bin/sh", args, quiet=True)
             print("ContextDuet · 프로젝트 테스트 통과",flush=True)
@@ -177,7 +179,9 @@ def configure(root, store, args):
             path = Path(shutil.which(command[0])).resolve()
             if path.is_relative_to(root):
                 raise ValueError("작업 폴더 외부의 런타임을 지정하세요.")
-            protect.save(store, dict(argv=[str(path),*command[1:]],scope=backups.scope(root)), CONFIG)
+            argv = [str(path), *command[1:]]
+            privacy.check_command(argv)
+            protect.save(store, dict(argv=argv, scope=backups.scope(root)), CONFIG)
         elif args.action == "off":
             (store/CONFIG).unlink(missing_ok=True)
         data = protect.load(store, CONFIG)

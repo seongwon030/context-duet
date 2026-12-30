@@ -25,6 +25,8 @@ def parse(prompt):
     if not prefix:
         return None
     parts = text[prefix.end():].split()
+    if parts and parts[0].lower() == "history":
+        return "history"
     if not parts or parts[0].lower() != "live":
         return "other"
     if len(text.splitlines()) != 1:
@@ -64,7 +66,9 @@ def branch_id(root):
 
 def worktree_id(root):
     """A new checkout can reuse the same absolute path and branch name."""
-    directory = Path(os.fsdecode(git(root, "rev-parse", "--absolute-git-dir").removesuffix(b"\n")))
+    directory = root / ".git"
+    if not directory.is_dir():  # linked worktrees keep a .git file
+        directory = Path(os.fsdecode(git(root, "rev-parse", "--absolute-git-dir").removesuffix(b"\n")))
     info = directory.stat()
     identity = (str(directory.resolve()), info.st_dev, info.st_ino, getattr(info, "st_birthtime", None))
     return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
@@ -77,7 +81,7 @@ def new_room():
 
 class Links:
     def __init__(self, store, agent, key, read, replace, root):
-        self.path = store / ".live"
+        self.path = relay.history(root, store) / ".live"
         self.store = store
         self.agent = agent
         self.key = key
@@ -272,9 +276,11 @@ class Links:
     def draft(self, key, agent):
         if not re.fullmatch("[0-9a-f]{12}", key):
             raise ValueError("invalid session key")
-        folder = self.store / ".drafts"
+        folder = self.path.parent / ".drafts"
         path = folder / (key + ".json")
         if not relay.checked(folder, directory=True) or not relay.checked(path):
+            return None
+        if time.time() - path.stat().st_mtime >= relay.DRAFT_TTL:
             return None
         source = self.read(path)
         if source["agent"] != agent:

@@ -24,23 +24,23 @@ Use seCall to find **why you chose Monday last month**. Use ContextDuet to ask t
 
 ## Install
 
-> Already using Relay? ContextDuet keeps the `$relay` and `/relay` commands and reads existing handoffs and backups from `~/.relay/`.
+> Already using Relay? Keep using `$relay` and `/relay`. After upgrading from 4.2.2 or earlier, [select previous handoffs to import](docs/usage.md#manage-saved-history) and reconnect Live. Backups stay in place.
 
 You'll need Git, Python 3.9+, and the Codex and Claude Code CLIs under the same macOS account.
 
 **1. Preview the changes in a terminal.** Sign in to both apps first. Preview leaves your settings untouched. Install creates missing `~/.codex/hooks.json` and `~/.claude/settings.json` files and keeps existing settings.
 
 ```sh
-npx context-duet@4.2.2 preview
+npx context-duet@4.3.0 preview
 ```
 
 **2. Review the [installer](install.py) and [hook code](relay/scripts/autosave.py), then install.**
 
 ```sh
-npx context-duet@4.2.2 install
+npx context-duet@4.3.0 install
 ```
 
-**MCP only** · Start `npx -y context-duet@4.2.2 mcp` over stdio from the Git worktree. Find [ContextDuet in the official MCP Registry](https://registry.modelcontextprotocol.io/?q=ContextDuet) under `io.github.seongwon030/contextduet`. This exposes three manual handoff tools for Codex without installing skills or hooks. Skip this if you already registered the server during setup.
+**MCP only** · Start `npx -y context-duet@4.3.0 mcp` over stdio from the Git worktree. Find [ContextDuet in the official MCP Registry](https://registry.modelcontextprotocol.io/?q=ContextDuet) under `io.github.seongwon030/contextduet`. This exposes three manual handoff tools for Codex without installing skills or hooks. Skip this if you already registered the server during setup.
 
 <details>
 <summary>Install with Git without npm</summary>
@@ -57,9 +57,9 @@ Review the files, then run `python3 install.py install` in the same directory.
 
 **3. Review the Codex hooks together.** Check the installation path and the five entries below. Enter `y` to approve them. These hooks run outside the Codex sandbox. The default is no. Other hooks keep their existing trust settings.
 
-**4. For desktop handoffs**, enter `y` at the second prompt to register the local `contextduet` MCP server once. Open fresh chats in both apps in the same Git worktree. If you skipped this step, run `npx context-duet@4.2.2 mcp-install`.
+**4. For desktop handoffs**, enter `y` at the second prompt to register the local `contextduet` MCP server once. Open fresh chats in both apps in the same Git worktree. If you skipped this step, run `npx context-duet@4.3.0 mcp-install`.
 
-To approve later, run `npx context-duet@4.2.2 trust`. Check the installation with `npx context-duet@4.2.2 doctor`. If your Codex version cannot check the hooks automatically, open `/hooks` and review only the five entries for this installation’s `relay/scripts/autosave.py`.
+To approve later, run `npx context-duet@4.3.0 trust`. Check the installation with `npx context-duet@4.3.0 doctor`. If your Codex version cannot check the hooks automatically, open `/hooks` and review only the five entries for this installation’s `relay/scripts/autosave.py`.
 
 <details>
 <summary>Which five hooks should I see?</summary>

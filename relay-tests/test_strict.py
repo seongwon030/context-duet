@@ -130,7 +130,7 @@ class StrictTests(unittest.TestCase):
     def test_strict_damaged_draft_and_lock_contention_fail_closed(self):
         self.strict()
         store = next(self.store.rglob(".live")).parent
-        fd = os.open(store,os.O_RDONLY)
+        fd = os.open(store.parent,os.O_RDONLY)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
             self.assertEqual(self.route("sh run",turn="control").get("permissionDecision"),"deny")

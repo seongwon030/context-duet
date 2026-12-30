@@ -96,7 +96,7 @@ class AutoTests(unittest.TestCase):
 
     def test_busy_live_lock_does_not_run_dynamic_script(self):
         self.start()
-        fd = os.open(next(self.store.rglob(".live")).parent, os.O_RDONLY)
+        fd = os.open(next(self.store.rglob(".live")).parent.parent, os.O_RDONLY)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
             self.assertEqual(self.route("""python3 -c "exec('print(1)')" """).get("permissionDecision"), "deny")

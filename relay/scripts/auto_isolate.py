@@ -115,6 +115,8 @@ def strict_shell(links, turn, event):
 def route(links, turn, event, request):
     """Record metadata only. The host evaluates and runs the replacement."""
     argv, entry, source = request.args
+    if relay.sensitive(" ".join(argv)):
+        raise ValueError("민감정보로 보이는 명령 인자는 격리 실행할 수 없습니다.")
     room = links.active()
     now = time.time()
     jobs = {k:v for k,v in room.get("jobs", {}).items() if v["expires"] > now}
@@ -138,7 +140,7 @@ def context(root, store, agent, key, nonce, argv, claimed=None, cwd=None):
         raise ValueError("유효하지 않은 실행 요청")
     if relay.checked(store / protect.MARK):
         links = protect.Links(root, store, agent, key)
-    elif enabled(store):
+    elif enabled(relay.history(root, store)):
         links = live.Links(store, agent, key, read, replace, root)
     else:
         raise ValueError("유효하지 않은 실행 요청")
@@ -183,7 +185,7 @@ def plan(links, turn, job, copy, before, after):
         raced = old != baseline
         new = check_file(copy, name, after[name])[0] if name in after else None
         target = conflicts.identify(root, root, name)
-        if not target or target[2] != name or backups.busy(store, name):
+        if not target or target[2] != name or backups.busy(root, store, name):
             raise ValueError("충돌 · 편집 예약 또는 대상 경로 변경")
         keys = list(guard._keys(scope, target))
         if old is not None and room.get("guard_overflow") and not any(k in records for k in keys):
@@ -260,9 +262,9 @@ def main(agent, key, nonce, *argv):
         if agent == "codex" and subprocess.run(
                 [isolate.SANDBOX, "-p", "(version 1)(allow default)(deny network*)(deny file-write*)",
                  "/usr/bin/true"], timeout=3, capture_output=True).returncode:
-            command = shlex.join([*runner(), agent, key, nonce, *argv])
-            raise ValueError("중첩 격리 불가. 원본을 실행하지 마세요. 이 일회용 ContextDuet 명령만 "
-                             "개별 실행 승인을 요청하세요. 영구 규칙 금지.\n" + command)
+            raise ValueError(f"중첩 격리 불가 · 작업 {nonce[:8]}. 원본을 실행하지 마세요. "
+                             "이미 표시된 일회용 ContextDuet 격리 명령의 범위를 확인한 후 "
+                             "해당 명령만 개별 승인하세요. 확인할 수 없으면 중단하세요.")
         del links.active()["jobs"][nonce]
         links.save()
     entry = None
@@ -288,6 +290,9 @@ def main(agent, key, nonce, *argv):
 if __name__ == "__main__":
     try:
         main(*sys.argv[1:])
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+    except (OSError, subprocess.SubprocessError):
+        print("ContextDuet · 격리 실행 오류. 원본을 확인하세요.", file=sys.stderr)
+        sys.exit(1)
+    except (ValueError, RuntimeError) as exc:
         print(f"ContextDuet · {exc}", file=sys.stderr)
         sys.exit(1)

@@ -1,8 +1,9 @@
-"""ContextDuet 4.2 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
+"""ContextDuet 4.3 — worktree-local handoffs, recovery and live sharing. Python 3.9+."""
 import argparse
 from datetime import datetime
 import difflib
 import hashlib
+import heapq
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ import unicodedata
 if __name__ == "__main__" and sys.flags.isolated:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from privacy import sensitive
 from repo_state import compare, snapshot
 
 LABELS = {
@@ -27,11 +29,6 @@ LABELS = {
 AGENTS = {"codex": "/relay", "claude-code": "$relay"}
 NAME = re.compile(r"[a-z0-9가-힣][a-z0-9가-힣_-]{0,47}")
 TURN = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}:[0-9]{1,8}", re.I)
-SENSITIVE = re.compile(
-    r"(?i)(?:\b(?:bearer|basic)\s+[a-z0-9._+/=-]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY"
-    r"|(?:password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*\S+"
-    r"|(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)[\w-]{12,}|://[^/\s]+:[^/\s]+@)"
-)
 
 
 def repository(cwd=None):
@@ -53,6 +50,18 @@ def storage(root, create=False):
     if checked(base, directory=True, create=create):
         checked(store, directory=True, create=create)
     return store
+
+
+DRAFT_TTL = 7 * 86400
+
+
+def history(root, store, create=False):
+    """Keep service state and locks stable, scope conversations to the actual checkout."""
+    import live
+    folder = store / (".history-" + live.worktree_id(root))
+    if checked(store, directory=True):
+        checked(folder, directory=True, create=create)
+    return folder
 
 
 def checked(path, directory=False, create=False):
@@ -116,7 +125,7 @@ def draft(raw=None):
         if not isinstance(value, str) or not value.strip() or "\0" in value:
             raise ValueError(f"비어 있거나 잘못된 필드입니다. {key}")
         data[key] = value.strip()
-        if SENSITIVE.search(value):
+        if sensitive(value):
             raise ValueError(f"민감정보로 보이는 값을 빼고 다시 작성하세요. {key}")
     goal = data["goal"]
     if len(goal.splitlines()) != 1 or len(goal) > 150:
@@ -177,17 +186,22 @@ def send(args, root, store, raw=None):
         print("Git 일부 확인 불가 · " + str(meta["git"]["unknown"][:10]))
 
 
-def catalog(store):
-    rows = []
-    if store.exists():
-        for path in store.iterdir():
-            name = unicodedata.normalize("NFC", path.name)
-            if NAME.fullmatch(name):
-                folder = store / name
-                version = latest(folder)
-                if version:
-                    rows.append(read(folder, version)[0])
-    return sorted(rows, key=lambda row: row["time"], reverse=True)
+def catalog(store, count=None):
+    def entries():
+        if store.exists():
+            for path in store.iterdir():
+                name = unicodedata.normalize("NFC", path.name)
+                if NAME.fullmatch(name):
+                    version = latest(path)
+                    if version:
+                        row = read(path, version)[0]
+                        yield {k: row[k] for k in ("time", "name", "agent", "version", "goal")}
+    # Stable order even for saves in the same second. Keep only the page prefix.
+    def order(row):
+        return row["time"], row["name"]
+    if count is not None:
+        return heapq.nlargest(count, entries(), key=order)
+    return sorted(entries(), key=order, reverse=True)
 
 
 def resume(root, store, name):
@@ -231,6 +245,13 @@ def main():
     restore.add_argument("path")
     restore.add_argument("version")
     restore.add_argument("--expect", required=True)
+    history_cmd = commands.add_parser("history").add_subparsers(dest="action", required=True)
+    history_cmd.add_parser("status")
+    history_cmd.add_parser("legacy", allow_abbrev=False).add_argument("--confirm", action="store_true", required=True)
+    for action in ("import", "import-auto", "delete", "delete-auto"):
+        operation = history_cmd.add_parser(action, allow_abbrev=False)
+        operation.add_argument("target")
+        operation.add_argument("--confirm", action="store_true", required=True)
     auto = commands.add_parser("auto")
     auto.add_argument("mode", choices=("on","off","status"), default="status", nargs="?")
     recovery = commands.add_parser("recover")
@@ -274,7 +295,11 @@ def main():
     if args.cmd in ("backup", "restore"):
         import backups
         return backups.run(root, store, args)
+    if args.cmd == "history":
+        from history import manage
+        return manage(root, store, args)
     if args.cmd in ("recover", "auto"):
+        store = history(root, store, create=create)
         from autosave import configure, recover
         if args.cmd == "auto":
             return configure(store, args.mode)
@@ -283,6 +308,7 @@ def main():
 
 
 def manual(args, root, store, raw=None):
+    store = history(root, store, create=args.cmd == "send")
     if getattr(args, "name", None):
         args.name = unicodedata.normalize("NFC", args.name)
         if not NAME.fullmatch(args.name):
@@ -290,14 +316,23 @@ def manual(args, root, store, raw=None):
     elif getattr(args, "name", None) == "":
         raise ValueError("작업 이름이 비었습니다.")
     if args.cmd == "send":
-        return send(args, root, store, raw)
+        from autosave import locked
+        with locked(store.parent):
+            return send(args, root, store, raw)
     if args.cmd == "resume" and args.name:
         return resume(root, store, args.name)
-    rows = catalog(store)
+    limit = getattr(args, "limit", None)
+    offset = getattr(args, "offset", 0)
+    rows = catalog(store, offset + limit + 1 if limit else None)
+    more = limit and len(rows) > offset + limit
+    if limit:
+        rows = rows[offset:offset + limit]
     if args.cmd == "resume" and len(rows) == 1:
         return resume(root, store, rows[0]["name"])
     for r in rows:
         print(f"{r['name']} · {r['version']}판 · {r['agent']} · {r['time']} · {r['goal']}")
+    if more:
+        print(f"다음 목록 · list offset={offset + limit}")
     if not rows:
         print("이 Git 작업 트리에 저장한 인계가 없습니다.")
     if args.cmd == "resume":
@@ -310,6 +345,6 @@ if __name__ == "__main__":
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"ContextDuet · {exc}", file=sys.stderr)
         if isinstance(exc, PermissionError) and sys.argv[1:2] == ["send"] and "codex" in sys.argv:
-            print("인계 폴더 쓰기가 차단됐다면 프로젝트에서 npx context-duet@4.2.2 codex 로 "
+            print("인계 폴더 쓰기가 차단됐다면 프로젝트에서 npx context-duet@4.3.0 codex 로 "
                   "새로 실행한 뒤 다시 저장하세요. 기존 대화는 자동 복구되지 않습니다.", file=sys.stderr)
         sys.exit(1)

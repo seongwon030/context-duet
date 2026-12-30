@@ -81,8 +81,11 @@ class FirstRun(unittest.TestCase):
         self.cli("codex", "-C", "/", cwd=child, ok=False)
         self.assertFalse((self.home/".relay").exists())
         path = self.home/".relay"/hashlib.sha256(os.fsencode(repo)).hexdigest()[:24]
-        self.assertEqual(self.cli("codex", "exec", "--json", "hello", cwd=child).splitlines()[:4],
-                         ["--add-dir", str(path), "exec", "--json"])
+        args = self.cli("codex", "exec", "--json", "hello", cwd=child).splitlines()
+        self.assertEqual([args[0], *args[2:4]], ["--add-dir", "exec", "--json"])
+        self.assertEqual(Path(args[1]).parent, path)
+        self.assertRegex(Path(args[1]).name, r"^\.history-[a-f0-9]{64}$")
+        path = Path(args[1])
         self.assertEqual(path.stat().st_mode & 0o777, 0o700)
         self.assertFalse((path/".auto").exists())
         self.assertFalse((self.home/".codex/config.toml").exists())

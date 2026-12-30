@@ -17,7 +17,6 @@ MAX_BYTES = 1024 * 1024
 MAX_TOTAL = 64 * MAX_BYTES
 MAX_COUNT = 512
 PER_FILE = 5
-CREDENTIAL = re.compile(r"""(?i)["']?(?:password|passwd|secret|api[_-]?key|access[_-]?token|authorization|private[_-]?key|token)["']?\s*[:=]\s*\S""")
 VERSION = re.compile(r"([a-f0-9]{64})\.([a-f0-9]{64})\.bak")
 PRIVATE = re.compile(r"(?i)(?:^\.env|^\.netrc|^\.npmrc|^\.pypirc|^\.ssh|^\.aws|^\.gnupg|^id_(rsa|ed25519|ecdsa)|"
                      r"passw(or)?d|secret|credential|token|api[_-]?key|\.key$|\.pem$|\.p12$|\.pfx$|\.jks$)")
@@ -79,7 +78,7 @@ def read_file(root, name):
                 raise ValueError("파일이 바뀌었습니다.")
             data = f.read(MAX_BYTES+1)
         text = data.decode("utf-8")
-        if len(data) > MAX_BYTES or b"\0" in data or relay.SENSITIVE.search(text) or CREDENTIAL.search(text):
+        if len(data) > MAX_BYTES or b"\0" in data or relay.sensitive(text):
             raise ValueError("민감하거나 지원하지 않는 파일입니다.")
         return data, info.st_mode & 0o777
     finally:
@@ -99,6 +98,8 @@ def versions(folder, prefix=""):
 
 
 def save(folder, prefix, data):
+    if len(data) > MAX_BYTES or b"\0" in data or relay.sensitive(data.decode("utf-8")):
+        raise ValueError("민감하거나 지원하지 않는 파일입니다.")
     relay.checked(folder, directory=True, create=True)
     version = digest(data)
     dest = folder / f"{prefix}.{version}.bak"
@@ -171,8 +172,8 @@ def capture(links, snapshots):
         save(links.store / ".backups", key(identity, name), data)
 
 
-def busy(store, name):
-    state = store / ".live"
+def busy(root, store, name):
+    state = relay.history(root, store) / ".live"
     if not relay.checked(state):
         return False
     data = json.loads(state.read_bytes())
@@ -210,13 +211,13 @@ def run(root, store, args):
             return
         import transaction
         transaction.ready(store)
-        if args.expect != current or busy(store, name):
+        if args.expect != current or busy(root, store, name):
             raise ValueError("파일이 바뀌었거나 편집 중입니다. backup으로 다시 확인하세요.")
         match = next((row for row in rows if row[2] == args.version), None)
         if not match or match[3] > MAX_BYTES:
             raise ValueError("해당 백업이 없습니다.")
         data = match[-1].read_bytes()
-        if digest(data) != args.version:
+        if digest(data) != args.version or relay.sensitive(data.decode('utf-8')):
             raise ValueError("백업 무결성 검사 실패")
         if current == args.version:
             print("이미 같은 내용입니다.")

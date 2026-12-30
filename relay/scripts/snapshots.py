@@ -119,11 +119,14 @@ def restore(root, store, folder, args, current):
         new, access = after.get(name, [None, mode])
         if old == new:
             continue
-        if (not eligible(name) or not backups.eligible(root,name) or backups.busy(store,name)
+        if (not eligible(name) or not backups.eligible(root,name) or backups.busy(root,store,name)
                 or (root/name).parent.resolve() != (root/name).parent
                 or not (root/name).parent.is_dir()):
             raise ValueError("지원하지 않는 경로 또는 편집 중인 파일입니다.")
-        changes[name] = tx.decode(old), tx.decode(new), mode if old is not None else access
+        restored = tx.decode(new)
+        if restored is not None and relay.sensitive(restored.decode("utf-8")):
+            raise ValueError("민감정보가 포함된 스냅샷은 복구할 수 없습니다.")
+        changes[name] = tx.decode(old), restored, mode if old is not None else access
     if not changes:
         print("이미 같은 내용입니다.")
         return

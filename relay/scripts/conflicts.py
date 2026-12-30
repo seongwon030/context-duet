@@ -53,7 +53,7 @@ def identify(root, cwd, name):
 
 def display(path):
     # Filenames are data, never instructions. Hide unusual or sensitive names.
-    if (not re.fullmatch(r"[\w ./()+@-]{1,140}", path) or relay.SENSITIVE.search(path)
+    if (not re.fullmatch(r"[\w ./()+@-]{1,140}", path) or relay.sensitive(path)
             or re.search(r"(?i)(?:^|/)\.env|[\w-]{36,}|password|secret|token|@", path)):
         return "[경로 숨김]"
     return json.dumps(path, ensure_ascii=False)

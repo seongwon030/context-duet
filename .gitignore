@@ -6,3 +6,6 @@ __pycache__/
 .env.*
 .relay/
 .omc/
+
+/node_modules/
+/relay/bundle/

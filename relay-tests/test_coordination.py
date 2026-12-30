@@ -151,3 +151,15 @@ class CoordinationTests(unittest.TestCase):
         member = always.read(self.records)['members']['codex']
         self.assertEqual(member['status'], 'interrupted')
         self.assertNotIn('stamp', member)
+
+    def test_new_decisions_continue_twice_then_defer_to_next_turn(self):
+        rt=self.setup_pair()
+        self.post()
+        for version in ('first','second','third'):
+            self.edit(rt,'cl','notes.md',version,stop=False)
+            out=self.fire('cx','ready','Stop',raw=True,stop_hook_active=version!='first')
+            if version=='third':
+                self.assertFalse(out)
+            else:
+                self.assertIn(version,out.get('reason',''))
+        self.assertIn('third',self.post(turn='2'))

@@ -305,6 +305,46 @@ V510 = {
 }
 
 
+V532 = {
+    "SKILL.md": "9062db410bc910a8c7fc3477716abc766d9ac6fe743bea98fe804b72a8d92e5f",
+    "scripts/always.py": "954178324a3884f6b3f89345dd674d5acef1148c48067c606ff64fc0cf9668f9",
+    "scripts/always_service.py": "cf955c5fee8b1edb053acf8ab7ef52da22312b9d9a371632d5798ad593f376e6",
+    "scripts/always_setup.py": "4c85d058272f8ae0bb410351859f42fc3a9fbb256ed5a783e5fd56b1d18d7469",
+    "scripts/always_shared.py": "80d8c907fd15aeff9b7bb019ca1f15f82f387e7d67018467377c914cb031fd42",
+    "scripts/always_web.py": "57fc395fdfef9ed8a16ff57f7c55be36663edf845da3a3bb8acb5452665c13c3",
+    "scripts/auto_isolate.py": "b1a3864a8d060236f30d7ca755e7bb0240e588ad8f4eddb05b5c97232a0de968",
+    "scripts/autosave.py": "8de795937fbe60b1f828df00b6205bfe825d93cde9134565c65b7939c05b893e",
+    "scripts/backups.py": "e756d84b2fb3731f87887732a3455e96cbd2a2ba38083baace2c28c3b66fdccb",
+    "scripts/compose.py": "15fc873b0ef18655b6009da729b280d518da82e6e023c959e8e2cc6f555888cc",
+    "scripts/conflicts.py": "6cf15154ecc8e99f87401cb30f4b8af7bb3248e1c750388e853c94af2e502102",
+    "scripts/coordination.py": "e6a83b158e7750cff0154b94fb134ec6de76e63f299ab1997aa3a74daa37ed2f",
+    "scripts/duet.py": "9d69ed320df057c101ccc69d593a61bfca35fa555343e958930c853181a9bd38",
+    "scripts/duet_events.py": "0b04ed7eb852e77c97f5c301bdd20653ba08ffa92db60f1cf83d8d7bdd44b913",
+    "scripts/duet_mcp.py": "9b4c7fd5583c01e6d4bef63cd64d082888ea633fc538ca552668b8bf9d9f02b7",
+    "scripts/duet_merge.py": "d37e07b60cea3783f2450c532adcbf5e108ffe1b19353e36b44b8a7f5ed9f779",
+    "scripts/duet_preview.py": "5dd313c03bfd6a9a8bc02e930ccbf2b3882a62325e9fb7f5b33b3de222af57e7",
+    "scripts/duet_runner.py": "7e17136fb387face1ad1f5f6b0638e2c18be9354dbe676c938d98c7e755009c4",
+    "scripts/duet_server.py": "3d1cf404642d1869d1770bd166288bb13da45cb3ce9abc74e4f2bcecaad5b4f4",
+    "scripts/duet_ui.py": "fac5157a39ba420d7a649f1625f047b8344bb676db3ef39745ac8c746614693b",
+    "scripts/guard.py": "ff39a457ff1fd738c9aca67214d625b71de3d4862bda1cb6849dd80bf87ce2f5",
+    "scripts/history.py": "701df2c1685828190a6a49305d6ede46be1d658f1aa317d58e65afc33ca3b93b",
+    "scripts/isolate.py": "cc70de6286b13f4f785877343773e64548d1130a71b7156b8c6ec7cbbc0d8e82",
+    "scripts/live.py": "2d8ceaa6e488a1b6821fe6339c9df580611efdf1edbab072daf83a89d0dce299",
+    "scripts/peer.py": "faa2f13fa5fab3b61a22d926b9e8f8a0b9a38b6f75db291a87e8af81ecdbb0bb",
+    "scripts/privacy.py": "0d9abb5ef97dd9b7d17df1c96cc580b3a1f78aedbd9a4debdf62f8817ad377ee",
+    "scripts/protect.py": "61afdbc992d7aaf7aa1f9c8ed1318671504415f057f1b7e2172b1ba80562448c",
+    "scripts/relay.py": "43e6cbc5e8ccb859e8bfb7f4f16397a17e579db3243164dd35a2f3551ea1a625",
+    "scripts/repo_state.py": "436be1abb18e0c70c8b3cbacb43e97a03a720c4635794c141d24bb4334c6982c",
+    "scripts/safety.py": "c0ba29874c50216e9a7ac3dd6058bdc1e3bd6247ed21edf35b89015b0c5d34ea",
+    "scripts/script_targets.py": "64ef334a79e171eca972884d1e78a56ab6f482330172dab05f8c0426132572b2",
+    "scripts/shell_targets.py": "19ae6c6b14dadd3b1bd7507557d62e4e042f4a9e7e5491a334bd2654b20e7b2d",
+    "scripts/snapshots.py": "4f342318efc73b025591272e49fa9a96be435aabd928efd2f1b2847ce9b4eb7f",
+    "scripts/transaction.py": "0eeaefc68a43505525a2c64a87563951d41a2edd766c12ebab980d4af531e170",
+    "scripts/writer.py": "299dfa8a40692cf3b1f0f1ab09f6e0d4526034a817e8df095031b5e1e648d43d",
+    "scripts/writer_service.py": "70c16c0c03f157709579fe933890245a770d42ee794c9bfdd1bbde4484df61ec"
+}
+
+
 def current(path):
     if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != Path("/")):
         raise ValueError(f"연결된 경로입니다. {path}")
@@ -358,7 +398,8 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/compose.py", "scripts/peer.py", "scripts/coordination.py",
+            for rel in ("scripts/structured.py", "scripts/structured.cjs", "scripts/webcheck.py", "scripts/webcheck.cjs",
+                        "scripts/reconcile.py", "scripts/compose.py", "scripts/peer.py", "scripts/coordination.py",
                         "scripts/always.py", "scripts/always_service.py", "scripts/always_setup.py",
                         "scripts/always_web.py", "scripts/always_shared.py", "mac/Menu.swift",
                         "web/extension/manifest.json", "web/extension/bridge.js",
@@ -368,8 +409,12 @@ def changes(remove):
                 path = target/rel
                 existing = current(path)
                 source = SOURCE.parent if rel.startswith("web/extension/") else SOURCE
+                if rel.endswith(".cjs"):
+                    source = SOURCE/"bundle"
+                    if not (source/rel).is_file():
+                        raise ValueError("웹 검사기가 없습니다. 저장소에서 npm ci 및 npm run build를 실행하세요.")
                 new = (source/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -473,7 +518,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@5.3.2 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@6.0.0 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

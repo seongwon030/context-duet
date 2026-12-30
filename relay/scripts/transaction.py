@@ -63,7 +63,7 @@ def finish(store):
 def check(root, scope, name, data, mode=None):
     if backups.scope(root) != scope:
         raise ValueError("충돌 · 작업 폴더 또는 브랜치가 변경됐습니다.")
-    current, access = backups.read_file(root, name)
+    current, access = backups.read_file(root, name, assets=True)
     if current != data or (data is not None and mode is not None and mode != access):
         raise ValueError("충돌 · 파일이 바뀌었습니다. 원본을 다시 확인하세요.")
 
@@ -105,7 +105,7 @@ def recover(root, store):
         raise ValueError("복구 진행 기록을 확인할 수 없습니다.")
     for name, entry in list(doc["entries"].items())[:progress["attempted"]]:
         before, mode, after = decode(entry[0]), entry[1], entry[2]
-        current, _ = backups.read_file(root, name)
+        current, _ = backups.read_file(root, name, assets=True)
         if current == before:
             continue
         # Original eligibility was checked before the transaction. The batch

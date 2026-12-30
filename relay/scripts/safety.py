@@ -1,9 +1,7 @@
 """Three-way reconciliation, peer diff checks and isolated candidate validation."""
 import ast
 from collections import Counter
-import os
 from pathlib import Path
-import re
 import shlex
 import shutil
 import subprocess
@@ -18,6 +16,7 @@ import relay
 import privacy
 import snapshots
 import transaction as tx
+import webcheck
 
 CONFIG = ".verify"
 
@@ -91,24 +90,17 @@ def module(name, data):
                 for a in node.names:
                     stem = a.name.replace(".","/")
                     imports.append(([stem+".py",stem+"/__init__.py"],set()))
-    elif Path(name).suffix in JS:
-        text = data.decode("utf8")
-        exports.update(re.findall(r"\bexport\s+(?:async\s+)?(?:function|class|const|let|var)\s+(\w+)",text))
-        for match in re.finditer(r"""(?:\bimport\s*(?:\{([^}]*)\}\s*from\s*|[\w$]+\s+from\s*)?|\brequire\s*\(\s*)['"](\.[^'"\n]*)['"]""", text):
-            spec = os.path.normpath(os.path.join(os.path.dirname(name),match[2]))
-            fields = {x.strip().split()[0] for x in (match[1] or "").split(",") if x.strip()}
-            imports.append(([spec]+[spec+ext for ext in JS]+[spec+"/index"+ext for ext in JS],fields))
     return exports, imports
 
 
-JS = (".js",".jsx",".mjs",".cjs",".ts",".tsx")
-
-
 def dependencies(before, candidate, changed):
+    if not any(name.endswith(".py") for name in changed):
+        return
+
     def scan(files, final):
         result = {}
         for name, data in files.items():
-            if not name.endswith((".py",*JS)):
+            if not name.endswith(".py"):
                 continue
             try:
                 result[name] = module(name, data)
@@ -124,7 +116,7 @@ def dependencies(before, candidate, changed):
             removed = prior and (not provider or (old[prior][0] & fields) - new[provider][0])
             added = name in changed and (paths, fields) not in old.get(name, (None, []))[1]
             unresolved = added and provider and provider.endswith(".py") and fields - new[provider][0]
-            if removed or unresolved or (added and not provider and Path(name).suffix in JS):
+            if removed or unresolved:
                 raise ValueError("의존성 충돌 · "+conflicts.display(name)+" → "+
                                  conflicts.display(provider or prior or paths[0]))
 
@@ -137,7 +129,7 @@ def validate(root, store, changes, *, duet=False, required_config=None):
             raise ValueError("프로젝트 밖에 검사 폴더가 필요합니다.")
         copy = base/"project"
         copy.mkdir()
-        state = isolate.files(root, (Path(n) for n in snapshots.names(root, duet=duet)), copy)
+        state = isolate.files(root, (Path(n) for n in snapshots.names(root, duet=duet)), copy, duet=duet)
         candidate = state.source.copy()
         for name, (old, new, _) in changes.items():
             if candidate.get(name) != old:
@@ -151,16 +143,11 @@ def validate(root, store, changes, *, duet=False, required_config=None):
                 path.parent.mkdir(parents=True,exist_ok=True)
                 path.write_bytes(new)
         dependencies(state.source, candidate, changes)
-        for name in changes:
-            if name in candidate and name.endswith((".js",".cjs",".mjs")):
-                node = shutil.which("node")
-                if node and not Path(node).resolve().is_relative_to(root):
-                    args = SimpleNamespace(runtime="node", arguments=["--check", str(copy/name)])
-                    isolate.launch(root, base, copy, node, args, quiet=True)
         config = protect.load(store, CONFIG)
         registered = config and config["scope"] == backups.scope(root)
         if required_config is not None and (not registered or config != required_config):
             raise ValueError("검사 중 프로젝트 테스트 설정 또는 브랜치가 바뀌었습니다.")
+        webcheck.verify(root, copy, candidate, changes, registered=registered)
         if registered:
             privacy.check_command(config["argv"])
             args = SimpleNamespace(runtime="/bin/sh",arguments=["-c",shlex.join(config["argv"])])

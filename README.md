@@ -19,6 +19,8 @@ Open the same folder in both apps. In parallel mode, ContextDuet gives each app 
 
 *The 5.3.2 dashboard replaying the [billing experiment](#five-tasks-three-workflows). The interface is in Korean with English captions.*
 
+**Web merges in 6.0** · If Codex adds a test ID and Claude adds an accessible name to the same button, ContextDuet checks both changes together. If they set the return window to 14 and 30 days, the existing value stays in place. Pick a side or edit the disputed region on the [dashboard](docs/duet.md) to run the checks again.
+
 ## Contents
 
 - [Why ContextDuet](#why-contextduet) · [Features](#features)
@@ -52,13 +54,13 @@ Both apps need the same rule. **Applications close at 6 p.m. sharp.** When one a
 On the same Mac account, install Git, Python 3.9+, Node.js with npm, and Xcode Command Line Tools. Install the Codex and Claude Code CLIs and sign in to both tools.
 
 ```sh
-npx context-duet@5.3.2 preview
-npx context-duet@5.3.2 install
+npx context-duet@6.0.0 preview
+npx context-duet@6.0.0 install
 ```
 
 1. Review the [installer](install.py) and [hooks](relay/scripts/autosave.py). **Codex hooks run outside the sandbox.** Approve the five ContextDuet hooks in your terminal.
 2. For manual handoffs in Codex desktop, accept the MCP registration prompt. You can skip it for parallel editing.
-3. Run `npx context-duet@5.3.2 doctor`. Look for five trusted Codex hooks and five registered Claude Code hooks. To approve pending hooks, run `npx context-duet@5.3.2 trust`.
+3. Run `npx context-duet@6.0.0 doctor`. Look for five trusted Codex hooks and five registered Claude Code hooks. To approve pending hooks, run `npx context-duet@6.0.0 trust`.
 
 <details>
 <summary>Which five hooks should I see?</summary>
@@ -74,11 +76,13 @@ npx context-duet@5.3.2 install
 </details>
 
 <details>
-<summary>Install with Git without npm</summary>
+<summary>Build from a Git checkout</summary>
 
 ```sh
 git clone https://github.com/seongwon030/context-duet.git
 cd context-duet
+npm ci
+npm run build
 python3 install.py preview
 ```
 
@@ -96,7 +100,7 @@ In the original folder of a trusted Git project, switch to a branch with at leas
 > Setup enables autosave and Live sharing by default. Future chats on this checkout and branch can connect too. The other model provider may process excerpts of prompts, replies and code. Add `--no-share` to skip enabling sharing. Existing Live settings stay in place.
 
 ```sh
-npx context-duet@5.3.2 setup --parallel
+npx context-duet@6.0.0 setup --parallel
 ```
 
 This installs a macOS login item and menu bar app. To let both apps edit the original checkout directly, choose [shared mode](docs/always.md) by omitting `--parallel` during setup.
@@ -132,11 +136,11 @@ Select your project in the macOS menu bar and click **대시보드 열기** (Ope
 - Expand **병합 후보** (merge candidate) to compare the combined code with each app’s edits. After a successful update, the file row reads **원본 반영 완료** (applied).
 - Changes remain uncommitted. Review and commit them or click **원본 되돌리기** (undo). If a check fails or a conflict needs a decision, both worktrees stay available for review.
 
-Both apps must finish editing to trigger automatic merging. If one app only reviewed code, check the [merge requirements](docs/always.md). For browser previews, see the [web overlay guide](docs/overlay.md).
+A review-only turn can count when both apps finish normally and the files match the recorded revisions. See [merge requirements](docs/always.md) and [web previews](docs/overlay.md).
 
 ## Manual handoffs and MCP
 
-When you work in one app at a time, give the task a name. If you skipped MCP registration for Codex desktop, run `npx context-duet@5.3.2 mcp-install` and open a new chat.
+When you work in one app at a time, give the task a name. If you skipped MCP registration for Codex desktop, run `npx context-duet@6.0.0 mcp-install` and open a new chat.
 
 | Step | Chat | Command |
 | --- | --- | --- |
@@ -147,7 +151,7 @@ When you work in one app at a time, give the task a name. If you skipped MCP reg
 
 ![Codex and Claude Code pass a weekly chart and its missing Sunday test back and forth.](docs/assets/live-en.svg)
 
-The [official MCP Registry entry](https://registry.modelcontextprotocol.io/?q=ContextDuet) exposes `send`, `list` and `resume`. For MCP alone, use `npx -y context-duet@5.3.2 mcp` as a stdio command from your Git worktree. This installs no hooks or menu bar app.
+The [official MCP Registry entry](https://registry.modelcontextprotocol.io/?q=ContextDuet) exposes `send`, `list` and `resume`. For MCP alone, use `npx -y context-duet@6.0.0 mcp` as a stdio command from your Git worktree. This installs no hooks or menu bar app.
 
 ## Stale edits in a shared folder
 
@@ -196,9 +200,9 @@ One run per task and workflow, using fresh delegated Codex app chats and fresh C
 
 | Where | Command | Purpose |
 | --- | --- | --- |
-| Terminal | `npx context-duet@5.3.2 always status` | Check project enrollment |
-| Terminal | `npx context-duet@5.3.2 always off` | Disconnect this project |
-| Terminal | `npx context-duet@5.3.2 duet booking` | Start a session with one goal for both CLIs |
+| Terminal | `npx context-duet@6.0.0 always status` | Check project enrollment |
+| Terminal | `npx context-duet@6.0.0 always off` | Disconnect this project |
+| Terminal | `npx context-duet@6.0.0 duet booking` | Start a session with one goal for both CLIs |
 | Codex / Claude Code | `$relay live on weekly` / `/relay live on weekly` | [Pair two specific chats](docs/usage.md#pair-two-specific-chats) |
 | Codex / Claude Code | `$relay recover --list` / `/relay recover --list` | Find an interrupted chat |
 
@@ -212,6 +216,7 @@ ContextDuet stores unencrypted data under `~/.relay/`. Once you use ContextDuet 
 
 ## Release notes
 
+- **6.0.0** · Merge web files by structure, check types, apply independent changes early and resolve conflicts by region.
 - **5.3.2** · The dashboard separates delivery counts from response markers. File rows and expanded diffs reflect a completed merge or undo.
 - **5.3.1** · In parallel mode with sharing enabled, an unseen decision document, API contract or failure report can trigger one more pass just before a turn ends. Completed chats stay idle.
 - **5.3.0** · Apps share decisions and code across worktrees. ContextDuet can combine supported Python calculations after a project test passes.

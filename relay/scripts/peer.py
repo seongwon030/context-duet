@@ -93,7 +93,7 @@ def _kind(name, added):
     return "code"
 
 
-def _change(tree, root, name, mark, entry, full):
+def _change(tree, root, name, mark, entry, full, overlay):
     data, mode = backups.read_file(tree, name)
     if not data or len(data) > MAX_BYTES:
         return
@@ -105,7 +105,13 @@ def _change(tree, root, name, mark, entry, full):
         return
     # Verify original bytes against the Git blob before comparing. Never emit
     # removed lines, and never reread the worker after checking its digest.
-    old, _ = duet_merge._baseline(root, name, entry)
+    if name in overlay:
+        old, access = duet_merge._read(root, name)
+        version, mode = overlay[name]
+        if (backups.digest(old) if old is not None else "missing") != version or (old is not None and access != mode):
+            return
+    else:
+        old, _ = duet_merge._baseline(root, name, entry)
     if data == old:
         return
     prior = Counter((old or b"").decode().splitlines())
@@ -138,6 +144,7 @@ def changes(root, cfg, side, *, path=None):
         if not names:
             return []
         ignored = _ignored(root, names) | _ignored(tree, names)
+        overlay = duet_merge._overlay(tree, cfg["base"])
         entries = {}
         for row in git(root, "--literal-pathspecs", "ls-tree", "-z", cfg["base"], "--", *names).split(b"\0"):
             if row:
@@ -150,7 +157,7 @@ def changes(root, cfg, side, *, path=None):
             if name in ignored:
                 continue
             try:
-                row = _change(tree, root, name, marks[name], entries.get(name), path is not None)
+                row = _change(tree, root, name, marks[name], entries.get(name), path is not None, overlay)
                 if row:
                     rows.append(row)
             except (OSError, ValueError):

@@ -152,3 +152,13 @@ class PeerTests(unittest.TestCase):
         item.parent.symlink_to(self.tree / "real", target_is_directory=True)
         self.record("app.py", "print(1)")
         self.assertEqual([row["path"] for row in self.read()], ["app.py"])
+
+    def test_next_routes_are_visible_but_private_paths_are_not(self):
+        name='@shop/[id]/api.ts'
+        (self.tree/'@shop').mkdir()
+        self.record(name,'export const item = 3')
+        self.record('tokens.css','body{color:red}')
+        self.record('PasswordInput.tsx','export function PasswordInput(){}')
+        self.record('access-token.txt','private')
+        self.record('mail@example.com','private')
+        self.assertEqual({r['path'] for r in self.read()},{name,'tokens.css','PasswordInput.tsx'})

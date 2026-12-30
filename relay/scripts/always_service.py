@@ -30,16 +30,73 @@ ERRORS = duet.ERRORS + (KeyError, TypeError)
 
 
 class Parallel(duet.Session):
-    """Only hooks can mark work complete. Human review and undo remain available."""
+    """Hooks can auto-approve. A human may explicitly confirm the reviewed revision."""
+    def _config(self):
+        cfg=always.read(self.folder.parent.parent)
+        if not cfg or cfg['name']!=self.name or cfg['branch']!=live.branch_id(self.root):
+            raise ValueError('프로젝트 연결이 종료되었습니다.')
+        return cfg
+
+    def _waiting(self,cfg):
+        if self.data['phase'] not in ('open','stopped'):
+            return '',False
+        if self.scan_error:
+            return self.scan_error,False
+        reasons=[]
+        now=time.time()
+        for side in duet.SIDES:
+            member=cfg['members'].get(side)
+            app=duet.NAMES[side]
+            if not member:
+                return app+' 연결 대기',False
+            if now-member['time']>=IDLE:
+                reasons.append(app+' 완료 확인 만료')
+            elif member['status']=='working':
+                return app+' 응답 완료 대기',False
+            elif member['status']!='done':
+                reasons.append(app+' 작업 중단')
+            elif not member.get('stamp'):
+                reasons.append(app+' 변경 확인 필요')
+            elif member['stamp']!=self.scan.get('sides',{}).get(side):
+                reasons.append(app+' 완료 후 변경됨')
+        if not self.scan['files']:
+            return '반영할 변경이 없습니다.',False
+        if self.data['phase']=='stopped':
+            reasons.append('세션 중단')
+        if self.data.get('retrySeq')==cfg['seq']:
+            reasons.append('검사 중단 후 변경 확인 필요')
+        return ' · '.join(reasons),bool(reasons)
+
+    def approve(self,cfg):
+        self.approval=(self.folder.parent.parent,self.name,cfg['seq'])
+        self.data['confirmed']=self.scan['sides'].copy()
+        self._begin_merge({})
+
     def action(self,payload):
-        if not isinstance(payload,dict) or payload.get('action') not in ('merge','undo'):
+        if not isinstance(payload,dict) or payload.get('action') not in ('merge','undo','retry'):
             raise ValueError('작업 완료는 앱에서 감지합니다.')
-        return super().action(payload)
+        with self.lock:
+            cfg=self._config()
+            if payload['action']=='retry':
+                if self.worker and self.worker.is_alive():
+                    raise ValueError('진행 중인 작업을 기다리세요.')
+                self._refresh(True)
+                if not self._waiting(cfg)[1] or payload.get('revision')!=self.scan['revision']:
+                    raise ValueError('완료 상태와 변경을 다시 확인하세요.')
+                return self.approve(cfg)
+            if payload['action']=='merge':
+                if any(m['status']=='working' and time.time()-m['time']<IDLE
+                       for m in cfg['members'].values()):
+                    raise ValueError('진행 중인 작업을 기다리세요.')
+                self.approval=(self.folder.parent.parent,self.name,cfg['seq'])
+            return super().action(payload)
 
     def state(self):
-        result = super().state()
-        result['always'] = 'parallel'
-        return result
+        with self.lock:
+            result=super().state()
+            result['always']='parallel'
+            result['waiting'],result['canRetry']=self._waiting(self._config())
+            return result
 
 
 class Runtime:
@@ -111,25 +168,25 @@ class Runtime:
                 session.feed(row)
             self.position = row['seq']
         self.cfg = cfg
-        if not self.parallel or session.data['phase']!='open':
+        if not self.parallel or self.checked_seq==cfg['seq']:
             return
-        if self.checked_seq==cfg['seq']:
-            return
-        pair = cfg['members']
+        pair=cfg['members']
         if not all(pair.get(side,{}).get('status')=='done' and pair[side].get('stamp')
-                   and time.time()-pair[side]['time']<IDLE for side in duet.SIDES):
+                   for side in duet.SIDES):
             return
         with session.lock:
-            self.checked_seq=cfg['seq']
-            session._refresh(True)
-            stamps = {side:pair[side]['stamp'] for side in duet.SIDES}
-            if session.scan['sides']!=stamps:
-                session.data['message']='완료 후 변경이 있어 자동 병합을 보류했습니다.'
+            if session.data['phase'] not in ('open','failed'):
                 return
-            # Recheck the exact completed turns under the publication lock.
-            session.approval = (self.records,cfg['name'],cfg['seq'])
-            session.data['confirmed']=stamps
-            session._begin_merge({})
+            self.checked_seq=cfg['seq']
+            try:
+                session._refresh(True)
+            except ValueError:
+                # A later clean scan must not silently resume an interrupted approval.
+                session.data['retrySeq']=cfg['seq']
+                session._save()
+                return
+            if session.data['phase']=='open' and not session._waiting(cfg)[0]:
+                session.approve(cfg)
 
     def summary(self):
         cfg = self.cfg
@@ -187,7 +244,8 @@ def run():
             keep = set()
             for records,root,cfg in enrolled(folder):
                 summary = dict(project=root.name,branch='',phase='대화 대기',codex='대기',claude='대기',url='',preview=False)
-                if time.time()-cfg['updated']<IDLE:
+                # Keep a grace period for manual confirmation after the hook timeout.
+                if time.time()-cfg['updated']<(IDLE*2 if cfg['mode']=='parallel' else IDLE):
                     try:
                         if records in active and active[records].cfg['name']!=cfg['name']:
                             active.pop(records).close()

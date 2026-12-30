@@ -8,6 +8,7 @@ import secrets
 import time
 
 import autosave
+import backups
 import conflicts
 import duet
 import guard
@@ -15,6 +16,8 @@ import live
 import protect
 import relay
 import shell_targets
+import snapshots
+import transaction as tx
 from repo_state import git, fingerprint
 
 MARK = '.always-on'
@@ -39,9 +42,54 @@ def coordinates(root):
     return store, relay.history(root,store,True)
 
 
-def prepare(root, name):
+def _carry(root,folder,cfg,phase):
+    """Only re-use verified images of earlier publications, never unrelated edits."""
+    import duet_merge
+    base=cfg['base']
+    if git(root,'rev-parse','HEAD').decode().strip()!=base:
+        return {}
+    overlay=duet_merge._overlay(Path(cfg['trees']['codex']),base)
+    if overlay!=duet_merge._overlay(Path(cfg['trees']['claude']),base):
+        raise ValueError('기준이 서로 다릅니다.')
+    if phase=='merged':
+        receipt=protect.load(folder,duet_merge.UNDO)
+        if not receipt or receipt['base']!=base or receipt['scope']!=backups.scope(root):
+            raise ValueError('이전 병합 기록을 확인하세요.')
+        overlay.update({name:[version,mode] for name,(_,mode,version) in receipt['entries'].items()})
+    if not overlay:
+        return {}
+    if len(overlay)>backups.MAX_COUNT or git(root,'diff','--cached','--name-only','-z','--'):
+        raise ValueError('이전 변경 수 또는 스테이징을 확인하세요.')
+    images={}
+    remaining=backups.MAX_TOTAL
+    for name,(version,mode) in overlay.items():
+        if not snapshots.eligible(name) or relay.sensitive(name):
+            raise ValueError('이전 반영 경로를 확인하세요.')
+        data,access=duet_merge._read(root,name)
+        remaining-=len(data or b'')
+        if remaining<0 or tx.version(data)!=version or (data is not None and mode!=access):
+            raise ValueError('병합 후 원본이 변경되었습니다.')
+        images[name]=(data,mode)
+    return images
+
+
+def _seed(tree,base,images):
+    entries={}
+    for name,(data,mode) in images.items():
+        path=protect.member(tree,name)
+        if data is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+            backups.atomic(path,data,mode)
+        entries[name]=[tx.version(data),mode]
+    protect.save(relay.history(tree,relay.storage(tree)),dict(base=base,entries=entries),'.always-base')
+
+
+def prepare(root,name,images=None,expected=None):
     """Keep both checkouts writable under the original app's project permission."""
-    duet.clean(root)
+    if not images:
+        duet.clean(root)
     parent = root/LOCAL
     marker = parent/'.gitignore'
     if not os.path.lexists(parent):
@@ -53,12 +101,17 @@ def prepare(root, name):
     folder = parent/name
     folder.mkdir(mode=0o700)
     base = git(root,'rev-parse','HEAD').decode().strip()
+    if images and base!=expected:
+        raise ValueError('기준 커밋이 변경되었습니다.')
     paths = {}
     for side in duet.SIDES:
         dest = folder/side
         git(root,'-c','core.hooksPath=/dev/null','worktree','add','-q','--detach',str(dest),base)
         paths[side] = str(dest)
-    with duet.Session(root,name,paths) as session:
+    with duet.Session(root,name,paths,resume=bool(images)) as session:
+        if images:
+            for tree in session.trees.values():
+                _seed(tree,base,images)
         return paths,session.data['ids'],base
 
 
@@ -162,24 +215,42 @@ def _reading(command):
         return False
 
 
-def _ready(root, records, cfg, kind):
-    """Rotate on a fresh request after commit or undo. Keep old trees for recovery."""
-    state = protect.load(records/'.duets'/cfg['name'],'session')
-    phase = state['phase']
+def _ready(root,records,cfg,event,side,key,turn):
+    """Rotate on a fresh request. Keep old trees for recovery."""
+    folder=records/'.duets'/cfg['name']
+    state=protect.load(folder,'session')
+    phase=state['phase']
+    kind=event['hook_event_name']
     if phase=='open':
         return True
-    if phase not in duet.ENDING or kind not in ('UserPromptSubmit','PreToolUse'):
+    args=event.get('tool_input')
+    command=args.get('command') if isinstance(args,dict) and event.get('tool_name')=='Bash' else None
+    fresh=(kind=='UserPromptSubmit' or (kind=='PreToolUse' and turn
+           and isinstance(command,str) and command and LOCAL not in command and _reading(command)))
+    if phase=='failed' and not relay.checked(folder/'.duet-partial'):
+        member=cfg['members'].get(side,{})
+        if member.get('key')!=key or not turn:
+            return False
+        if member['status']=='working' and turn==member['turn']:
+            return True
+        if (fresh and turn!=member['turn']
+                and cfg.get('reworks',0)<coordination.MAX_REWORK):
+            cfg['reworks']=cfg.get('reworks',0)+1
+            note(cfg,side,'working','검증 실패 후 재작업')
+            return True
         return False
-    if phase=='merged' and git(root,'rev-parse','HEAD').decode().strip()==cfg['base']:
+    if phase not in duet.ENDING or not fresh:
         return False
-    try:
-        duet.clean(root)
-    except ValueError:
+    if turn and any(member['turn']==turn and member['key']==key for member in cfg['members'].values()):
         return False
     name='always-'+secrets.token_hex(6)
-    trees,ids,base=prepare(root,name)
+    try:
+        images=_carry(root,folder,cfg,phase)
+        trees,ids,base=prepare(root,name,images,cfg['base'])
+    except duet.ERRORS:
+        return False
     cfg.setdefault('consentId',cfg['name'])
-    cfg.update(name=name,trees=trees,ids=ids,base=base,members={},events=[],seq=0,updated=0)
+    cfg.update(name=name,trees=trees,ids=ids,base=base,members={},events=[],seq=0,updated=0,reworks=0)
     protect.save(records,cfg,MARK)
     protect.save(home(),dict(root=str(root),records=str(records.resolve()),name=name),relay.storage(root).name+'.project')
     return True
@@ -189,6 +260,21 @@ def peer_view(root, side, path=None):
     store = relay.storage(root)
     with autosave.locked(store):
         return coordination.view(root, read(relay.history(root, store)), side, path)
+
+
+def _track(path):
+    # Never store a hidden filename in the project record or its event stream.
+    return (path if conflicts.display(path) != '[경로 숨김]' else
+            ':' + backups.digest(os.fsencode(path)))
+
+
+def _complete(tree,base,member):
+    import duet_merge
+    stamp,names = duet_merge._worker(tree,base)
+    versions=member.get('versions',{})
+    if all(versions.get(_track(n)) and versions[_track(n)]==fingerprint(tree,n) for n in names):
+        member['stamp']=stamp
+        member['review']=not names
 
 
 def handle(root, records, agent, key, event, turn):
@@ -203,8 +289,9 @@ def handle(root, records, agent, key, event, turn):
     parallel = cfg['mode']=='parallel'
     if kind=='UserPromptSubmit' and not (event.get('prompt') or '').strip():
         return False,''
-    if parallel and not _ready(root,records,cfg,kind):
-        reason='ContextDuet · 이전 작업을 확인하세요. 병합 결과를 커밋하거나 복구한 뒤 새 요청으로 시작하세요.'
+    turn = coordination.turn_hash(turn)
+    if parallel and not _ready(root,records,cfg,event,side,key,turn):
+        reason='ContextDuet · 이전 작업을 이어갈 수 없습니다. 대시보드의 검증 결과와 원본 변경 내역을 확인하세요.'
         if pre:
             guard.deny(reason)
         return pre or post,reason if kind=='UserPromptSubmit' else ''
@@ -218,7 +305,6 @@ def handle(root, records, agent, key, event, turn):
             raise ValueError('독립 작업 폴더가 변경되었습니다.')
     now = time.time()
     member = cfg['members'].get(side)
-    turn = coordination.turn_hash(turn)
     if kind in ('Stop','StopFailure','Interrupt'):
         if (not member or member['key']!=key or member['turn']!=turn or member['status']!='working'):
             return False,''
@@ -227,7 +313,8 @@ def handle(root, records, agent, key, event, turn):
               and bool((event.get('last_assistant_message') or '').strip()))
         if parallel and ok:
             coordination.observe(cfg,side,event,note)
-            if turn and cfg['share'] and not continued:
+            if (turn and cfg['share'] and int(continued)<coordination.MAX_CONTINUATIONS
+                    and (not continued or event.get('stop_hook_active'))):
                 try:
                     late = coordination.deliver(root,cfg,side,note,stopping=True)
                 except duet.ERRORS as exc:
@@ -235,7 +322,7 @@ def handle(root, records, agent, key, event, turn):
                 else:
                     if late:
                         # Keep both the autosave draft and merge gate open for this turn.
-                        member.update(continued=True,time=now)
+                        member.update(continued=int(continued)+1,time=now)
                         note(cfg,side,'continued','종료 직전 새 자료 전달 · 작업 계속 요청')
                         protect.save(records,cfg,MARK)
                         reason = ('종료 직전에 새 자료가 도착했습니다. 원래 사용자 요청 범위에서만 '
@@ -244,14 +331,15 @@ def handle(root, records, agent, key, event, turn):
                         print(json.dumps(dict(decision='block',reason=reason),ensure_ascii=False),flush=True)
                         return True,''
         member.update(status='done' if ok else 'interrupted',time=now)
-        if parallel and ok and turn and member['files'] and member.get('edited'):
-            import duet_merge
-            stamp,names = duet_merge._worker(tree,cfg['base'])
-            if (names and names==set(member['files']) and
-                    all(member.get('versions',{}).get(n) and
-                        member['versions'][n]==fingerprint(tree,n) for n in names)):
-                member['stamp']=stamp
-        note(cfg,side,member['status'],'응답 완료' if ok else '작업 중단')
+        if parallel and ok and turn:
+            try:
+                _complete(tree,cfg['base'],member)
+            except duet.ERRORS as exc:
+                autosave.diagnostic(records,kind,exc)
+        status='응답 완료' if ok else '작업 중단'
+        if member.get('review'):
+            status='편집 취소 · 남은 변경 없음' if member.get('edited') else '검토 완료 · 변경 없음'
+        note(cfg,side,member['status'],status)
         protect.save(records,cfg,MARK)
         return False,''
     if member and member['key']!=key and (member['status']=='working' and now-member['time']<1800
@@ -297,20 +385,22 @@ def handle(root, records, agent, key, event, turn):
                     deny=hint
                 continue
             path=item[2]
-            display=conflicts.display(path)
-            if display=='[경로 숨김]':
+            hidden=conflicts.display(path)=='[경로 숨김]'
+            if hidden and (not parallel or relay.sensitive(path) or not snapshots.eligible(path)):
                 continue
+            label,public=('[경로 숨김]',None) if hidden else (path,path)
             if tool=='Read':
-                note(cfg,side,'read','읽기 · '+path,path)
+                note(cfg,side,'read','읽기 · '+label,public)
             elif pre:
-                note(cfg,side,'edit','편집 요청 · '+path,path)
+                note(cfg,side,'edit','편집 요청 · '+label,public)
             elif not event.get('error') and not event.get('tool_error'):
-                if path not in member['files'] and len(member['files'])<256:
-                    member['files'].append(path)
-                if parallel and path in member['files']:
-                    member['versions'][path]=fingerprint(tree,path)
+                key_path=_track(path)
+                if key_path not in member['files'] and len(member['files'])<256:
+                    member['files'].append(key_path)
+                if parallel and key_path in member['files']:
+                    member['versions'][key_path]=fingerprint(tree,path)
                     member['edited']=True
-                note(cfg,side,'change','변경 · '+path,path)
+                note(cfg,side,'change','변경 · '+label,public)
     if parallel and cfg['share'] and (post or kind=='UserPromptSubmit'):
         coordination.observe(cfg,side,event,note)
         try:

@@ -22,6 +22,8 @@ PROFILE = """(version 1)
 (allow file-write* (subpath (param "WORK")))
 """
 MAX_BYTES = 128 * 1024 * 1024
+DUET_FILES = 50000
+DUET_BYTES = 512 * 1024 * 1024
 
 
 class Baseline(dict):
@@ -50,9 +52,11 @@ def checked_tree(root):
                 raise ValueError("링크와 특수 파일은 반영할 수 없습니다.")
 
 
-def files(root, names, dest=None, strict=False):
+def files(root, names, dest=None, strict=False, *, duet=False):
     result = Baseline()
-    remaining = MAX_BYTES
+    limit = DUET_FILES if duet else 10000
+    capacity = DUET_BYTES if duet else MAX_BYTES
+    remaining = capacity
     for name in names:
         if not name or ".git" in name.parts or name.is_absolute() or ".." in name.parts:
             continue
@@ -73,8 +77,8 @@ def files(root, names, dest=None, strict=False):
             if strict:
                 raise ValueError("격리 파일 변경 거부")
             continue
-        if len(result) >= 10000 or info.st_size > remaining:
-            raise ValueError("격리 사본 한도 초과 (10,000개 파일, 128 MiB)")
+        if len(result) >= limit or info.st_size > remaining:
+            raise ValueError(f"격리 사본 한도 초과 ({limit:,}개 파일, {capacity >> 20} MiB)")
         with os.fdopen(os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
             if not os.path.samestat(info, os.fstat(f.fileno())):
                 raise ValueError("사본 준비 중 원본 파일이 바뀌었습니다.")
@@ -97,6 +101,11 @@ def files(root, names, dest=None, strict=False):
 def launch(root, base, cwd, executable, args, *, quiet=False):
     env = dict(HOME=str(base), TMPDIR=str(base), PATH="/usr/bin:/bin", LANG="en_US.UTF-8",
                PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1")
+    if args.runtime == "webcheck" and os.getenv("NODE_PATH"):
+        # Source checkout only. The distributed JS helper bundles its parser.
+        env["NODE_PATH"] = os.pathsep.join(
+            p for p in os.environ["NODE_PATH"].split(os.pathsep)
+            if os.path.isabs(p) and not Path(p).resolve().is_relative_to(root))
     if args.runtime == "/bin/sh":
         # No inherited startup scripts, package tokens or project PATH entries.
         dirs = []
@@ -121,7 +130,8 @@ def launch(root, base, cwd, executable, args, *, quiet=False):
             except ProcessLookupError:
                 pass
     if rc and quiet:
-        raise ValueError(f"프로젝트 테스트 실패 ({rc}). 반영 중단")
+        reason = getattr(args, "errors", {}).get(rc, "프로젝트 테스트 실패")
+        raise ValueError(f"{reason} ({rc}). 반영 중단")
     if rc:
         raise ValueError(f"격리 실행 실패 ({rc}). 원본에서 재시도하지 않았습니다.")
 

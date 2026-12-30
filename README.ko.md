@@ -19,6 +19,8 @@ Codex와 Claude Code가 한 Git 프로젝트에서 **서로의 결정을 공유�
 
 *5.3.2 대시보드에서 [결제 실험](#다섯-가지-과제와-세-가지-작업-방식)을 재생한 화면입니다.*
 
+**6.0 웹 병합** · 같은 결제 버튼에 Codex가 테스트용 속성을, Claude가 접근성 이름을 추가하면 두 속성을 함께 검사합니다. 반품 기한을 각각 14일과 30일로 바꿨다면 기존 값을 유지합니다. [대시보드](docs/duet.ko.md)에서 충돌 구간을 직접 고치거나 한쪽을 고르면 다시 검사합니다.
+
 ## 목차
 
 - [ContextDuet이 필요한 이유](#contextduet이-필요한-이유) · [주요 기능](#주요-기능)
@@ -52,13 +54,13 @@ Codex와 Claude Code가 한 Git 프로젝트에서 **서로의 결정을 공유�
 같은 Mac 계정에 Git, Python 3.9 이상, Node.js와 npm, Xcode Command Line Tools를 준비하세요. Codex와 Claude Code CLI를 설치하고 두 도구에 로그인하세요.
 
 ```sh
-npx context-duet@5.3.2 preview
-npx context-duet@5.3.2 install
+npx context-duet@6.0.0 preview
+npx context-duet@6.0.0 install
 ```
 
 1. [설치 대상](install.py)과 [훅](relay/scripts/autosave.py)을 검토하세요. **Codex 훅은 샌드박스 밖에서 실행됩니다.** 터미널에서 ContextDuet 훅 5개를 승인하세요.
 2. Codex 앱에서 수동 인계도 사용하려면 이어서 MCP 등록을 승인하세요. 동시 작업만 한다면 건너뛰어도 됩니다.
-3. `npx context-duet@5.3.2 doctor`로 Codex 훅 5개가 신뢰 상태이고 Claude Code 훅 5개가 등록됐는지 확인하세요. 승인 대기 중이면 `npx context-duet@5.3.2 trust`를 실행하세요.
+3. `npx context-duet@6.0.0 doctor`로 Codex 훅 5개가 신뢰 상태이고 Claude Code 훅 5개가 등록됐는지 확인하세요. 승인 대기 중이면 `npx context-duet@6.0.0 trust`를 실행하세요.
 
 <details>
 <summary>승인할 훅 5개 확인하기</summary>
@@ -74,11 +76,13 @@ npx context-duet@5.3.2 install
 </details>
 
 <details>
-<summary>npm 없이 Git으로 설치하기</summary>
+<summary>Git에서 소스를 받아 빌드하기</summary>
 
 ```sh
 git clone https://github.com/seongwon030/context-duet.git
 cd context-duet
+npm ci
+npm run build
 python3 install.py preview
 ```
 
@@ -96,7 +100,7 @@ python3 install.py preview
 > 기본 설정은 자동 저장과 Live 공유를 켭니다. 이후 같은 작업 폴더와 브랜치에서 시작한 대화도 연결됩니다. 대화와 코드 발췌를 상대 모델 제공자가 처리할 수 있습니다. 공유를 새로 켜지 않으려면 아래 명령에 `--no-share`를 추가하세요. 기존 Live 설정은 유지됩니다.
 
 ```sh
-npx context-duet@5.3.2 setup --parallel
+npx context-duet@6.0.0 setup --parallel
 ```
 
 이 명령은 macOS 로그인 항목과 메뉴바 앱을 설치합니다. 원본을 두 앱이 직접 편집하는 [공유 모드](docs/always.ko.md)를 원하면 처음 설정할 때 `--parallel`을 빼세요.
@@ -132,11 +136,11 @@ macOS 메뉴바에서 프로젝트를 선택하고 **대시보드 열기**를 �
 - **병합 후보**를 펼치면 두 앱의 변경과 합친 코드를 비교할 수 있습니다. 검증이 끝나 원본에 반영되면 파일에 **원본 반영 완료**가 표시됩니다.
 - 반영된 코드는 미커밋 상태입니다. 검토 후 직접 커밋하거나 **원본 되돌리기**를 누르세요. 충돌이 모호하거나 검증이 실패하면 양쪽 작업본을 보존합니다.
 
-두 앱 모두 편집을 마쳐야 자동 병합이 시작됩니다. 한 앱이 검토만 했다면 [병합 조건](docs/always.ko.md#작업과-검증)을 확인하세요. 웹 작업은 [브라우저 연결 안내](docs/overlay.ko.md)를 참고하세요.
+한쪽이 검토만 해도 양쪽의 정상 종료와 변경 상태를 확인하면 병합할 수 있습니다. [병합 조건](docs/always.ko.md#작업과-검증)과 [웹 미리보기](docs/overlay.ko.md)를 참고하세요.
 
 ## 수동 인계와 MCP
 
-두 앱을 번갈아 쓸 때는 작업에 이름을 붙여 인계하세요. Codex 앱에서 MCP 등록을 건너뛰었다면 `npx context-duet@5.3.2 mcp-install`을 실행하고 새 대화를 여세요.
+두 앱을 번갈아 쓸 때는 작업에 이름을 붙여 인계하세요. Codex 앱에서 MCP 등록을 건너뛰었다면 `npx context-duet@6.0.0 mcp-install`을 실행하고 새 대화를 여세요.
 
 | 순서 | 채팅창 | 명령 |
 | --- | --- | --- |
@@ -147,7 +151,7 @@ macOS 메뉴바에서 프로젝트를 선택하고 **대시보드 열기**를 �
 
 ![두 앱이 주간 차트 작업과 일요일 테스트를 주고받는 과정](docs/assets/live-ko.svg)
 
-[공식 MCP 레지스트리](https://registry.modelcontextprotocol.io/?q=ContextDuet)에서 제공하는 도구는 `send`, `list`, `resume`입니다. MCP만 사용하려면 Git 작업 폴더에서 `npx -y context-duet@5.3.2 mcp`를 stdio 명령으로 등록하세요. 이 방식은 훅이나 메뉴바를 설치하지 않습니다.
+[공식 MCP 레지스트리](https://registry.modelcontextprotocol.io/?q=ContextDuet)에서 제공하는 도구는 `send`, `list`, `resume`입니다. MCP만 사용하려면 Git 작업 폴더에서 `npx -y context-duet@6.0.0 mcp`를 stdio 명령으로 등록하세요. 이 방식은 훅이나 메뉴바를 설치하지 않습니다.
 
 ## 공유 폴더의 덮어쓰기 방지
 
@@ -196,9 +200,9 @@ macOS에서 실제 Codex 데스크톱 앱과 Claude Code CLI에 가상 프로젝
 
 | 실행 위치 | 명령 | 용도 |
 | --- | --- | --- |
-| 터미널 | `npx context-duet@5.3.2 always status` | 프로젝트 연결 상태 확인 |
-| 터미널 | `npx context-duet@5.3.2 always off` | 이 프로젝트의 자동 작업 연결 해제 |
-| 터미널 | `npx context-duet@5.3.2 duet booking` | 두 CLI에 한 목표를 맡길 세션 시작 |
+| 터미널 | `npx context-duet@6.0.0 always status` | 프로젝트 연결 상태 확인 |
+| 터미널 | `npx context-duet@6.0.0 always off` | 이 프로젝트의 자동 작업 연결 해제 |
+| 터미널 | `npx context-duet@6.0.0 duet booking` | 두 CLI에 한 목표를 맡길 세션 시작 |
 | Codex / Claude Code | `$relay live on weekly` / `/relay live on weekly` | [두 대화만 직접 연결](docs/usage.ko.md#두-대화를-직접-지정하기) |
 | Codex / Claude Code | `$relay recover --list` / `/relay recover --list` | 중단한 대화 찾기 |
 
@@ -212,6 +216,7 @@ ContextDuet은 `~/.relay/`에 기록을 암호화 없이 저장합니다. Contex
 
 ## 업데이트 이력
 
+- **6.0.0** · 웹 파일 구조 병합, 타입 검사, 독립 변경 우선 반영과 구간별 충돌 해결을 지원합니다.
 - **5.3.2** · 전달 건수와 응답 표식을 구분하고 파일 목록과 상세 화면에 병합·복구 결과를 표시합니다.
 - **5.3.1** · 독립 모드에서 공유 중인 앱이 종료 직전에 새 결정 문서, API 계약 또는 실패 기록을 받으면 같은 요청을 한 번 더 이어갑니다. 이미 끝난 대화는 깨우지 않습니다.
 - **5.3.0** · 독립 작업 폴더 간에 결정과 코드 변경을 공유하고, 지원하는 Python 계산을 테스트 후 합칩니다.

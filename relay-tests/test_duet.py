@@ -165,6 +165,13 @@ class DuetTests(unittest.TestCase):
             res = client.getresponse()
             self.assertEqual(res.status,403)
             res.read()
+        body=json.dumps(dict(action='merge', choices={'large':{'hunks':[{'text':'a'*70000}]}}))
+        with patch.object(self.session,'action') as action:
+            client.request('POST','/action',body,dict(auth,**{'Content-Type':'application/json'}))
+            res=client.getresponse()
+            self.assertEqual(res.status,200)
+            res.read()
+            action.assert_called_once_with(json.loads(body))
         client.request('GET','/events',headers=auth)
         res=client.getresponse()
         self.assertEqual(res.status,200)
@@ -174,3 +181,28 @@ class DuetTests(unittest.TestCase):
             if b'real event' in res.readline():
                 return
         self.fail('missing live file update')
+
+class PartialSession(unittest.TestCase):
+    git = DuetTests.git
+    setUp = DuetTests.setUp
+    done = DuetTests.done
+    finish = DuetTests.finish
+
+    def test_partial_then_resolve_and_undo(self):
+        (self.cx/'home.txt').write_text('left')
+        (self.cl/'home.txt').write_text('right')
+        (self.cl/'Guide.md').write_text('## notes')
+        self.finish()
+        preview = self.session.state()
+        self.assertEqual(preview['phase'],'conflict')
+        self.assertEqual(preview['published'],['Guide.md'])
+        self.assertEqual(self.file.read_text(),'start')
+        self.session.action(dict(action='merge',revision=preview['revision'],
+                                 choices={'home.txt':{'hunks':[{'text':'both'}]}}))
+        self.session.join(15)
+        self.assertEqual(self.session.state()['phase'],'merged')
+        self.assertEqual(self.file.read_text(),'both')
+        self.session.action(dict(action='undo'))
+        self.session.join(15)
+        self.assertEqual(self.file.read_text(),'start')
+        self.assertFalse((self.root/'Guide.md').exists())

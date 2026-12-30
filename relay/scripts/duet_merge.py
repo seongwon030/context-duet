@@ -12,6 +12,8 @@ import unicodedata
 import autosave
 import backups
 import compose
+import reconcile
+import structured
 import protect
 import relay
 from repo_state import git, snapshot
@@ -21,6 +23,7 @@ import transaction as tx
 
 SIDES = ("codex", "claude")
 UNDO = ".duet-undo"
+PARTIAL = ".duet-partial"
 
 
 def _checked(operation):
@@ -42,12 +45,25 @@ def _state(tree):
     return state
 
 
-def _original(root, base, allowed=()):
+def _original(root, base):
     state = _state(root)
-    if (state["head"] != base or state["files"].keys() - set(allowed)
-            or git(root, "diff", "--cached", "--name-only", "-z", "--")):
-        raise ValueError("원본 커밋 또는 작업 폴더가 바뀌었습니다. 변경 사항을 확인하세요.")
-    return backups.scope(root)
+    if state["head"] != base or git(root, "diff", "--cached", "--name-only", "-z", "--"):
+        raise ValueError("원본 커밋 또는 스테이징이 변경되었습니다.")
+    return state["files"]
+
+
+def _overlay(tree, base):
+    doc = protect.load(relay.history(tree, relay.storage(tree)), ".always-base")
+    if not doc:
+        return {}
+    if doc["base"] != base:
+        raise ValueError("이전 병합 기준이 바뀌었습니다.")
+    return doc["entries"]
+
+
+def _matches(root, name, version, mode):
+    data, access = _read(root, name)
+    return tx.version(data) == version and (data is None or mode == access)
 
 
 def _worker(tree, base):
@@ -70,12 +86,18 @@ def _worker(tree, base):
         paths = git(tree, "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
                     "--name-only", "-z", base, state["head"], "--")
         names.update(p.decode() for p in paths.split(b"\0") if p)
-    return relay.checksum([base, state["head"], state["files"]], ""), names
+    overlay = _overlay(tree, base)
+    for name, (version, mode) in overlay.items():
+        if _matches(tree, name, version, mode):
+            names.discard(name)
+        else:
+            names.add(name)
+    return relay.checksum([base, state["head"], state["files"], overlay], ""), names
 
 
 def _read(tree, name):
     try:
-        return backups.read_file(tree, name)
+        return backups.read_file(tree, name, assets=True)
     except FileNotFoundError:
         # read_file returns None for a missing leaf but raises for missing parents.
         return None, 0o600
@@ -95,13 +117,27 @@ def _baseline(root, name, entry):
     raise ValueError("원본 파일이 기준 커밋과 다르거나 지원하지 않는 형식입니다.")
 
 
-def _inputs(root, base, trees):
+def _inputs(root, base, trees, prior=None):
     if (set(trees) != set(SIDES) or len({root, *trees.values()}) != 3
             or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", base)):
         raise ValueError("기준 커밋과 두 작업 폴더를 확인하세요.")
-    scope = _original(root, base)
+    original = _original(root, base)
+    scope = backups.scope(root)
+    overlay = _overlay(trees["codex"], base)
+    if overlay != _overlay(trees["claude"], base):
+        raise ValueError("두 작업의 이전 반영 기준이 다릅니다.")
     workers = {side: _worker(trees[side], base) for side in SIDES}
     names = sorted(workers["codex"][1] | workers["claude"][1])
+    sides = {s: workers[s][0] for s in SIDES}
+    if prior:
+        if prior["base"]!=base or prior["scope"]!=scope or prior["sides"]!=sides:
+            raise ValueError("부분 반영 후 작업이 변경되었습니다. 복구 후 다시 확인하세요.")
+        for name, (_, mode, version) in prior["entries"].items():
+            if not _matches(root, name, version, mode):
+                raise ValueError("부분 반영 후 원본이 수정되었습니다.")
+        names = [n for n in names if n not in prior["entries"]]
+    if set(names).intersection(original).difference(overlay):
+        raise ValueError("병합 대상 원본이 수정되었습니다. 사용자 변경을 확인하세요.")
     if len(names) > backups.MAX_COUNT:
         raise ValueError("병합 대상 파일 수가 한도를 넘었습니다.")
     entries = {}
@@ -120,7 +156,12 @@ def _inputs(root, base, trees):
                 or not backups.eligible(root, name)):
             raise ValueError("비공개 경로 또는 지원하지 않는 파일이 있습니다.")
         seen.add(canonical)
-        old, mode = _baseline(root, name, entries.get(name))
+        if name in overlay:
+            if not _matches(root, name, *overlay[name]):
+                raise ValueError("이전 반영 파일이 변경되었습니다.")
+            old, mode = _read(root, name)
+        else:
+            old, mode = _baseline(root, name, entries.get(name))
         incoming = {}
         for side in SIDES:
             data = old
@@ -141,11 +182,10 @@ def _inputs(root, base, trees):
         if values[1:] != (old, old):
             rows[name] = (*values, mode)
             versions[name] = [mode, *(tx.version(data) for data in values)]
-    sides = {s: workers[s][0] for s in SIDES}
     config = protect.load(relay.storage(root), safety.CONFIG)
     registered = config if config and config["scope"] == scope and config.get("argv") else None
-    revision = relay.checksum([scope, base, sides, versions, registered], "")
-    return scope, revision, rows, sides, registered
+    revision = relay.checksum([scope, base, sides, versions, registered, original], "")
+    return scope, revision, rows, sides, registered, original
 
 
 def _combine(name, old, a, b, allow_composition):
@@ -153,11 +193,25 @@ def _combine(name, old, a, b, allow_composition):
         return a, False, False
     if a == old:
         return b, False, False
+    if backups.asset(name):
+        return None, True, False
+    if name.lower().endswith(('.css', '.json', '.yaml', '.yml')):
+        # A line merge can hide conflicting CSS shorthands and duplicate mapping keys.
+        merged = structured.candidate(name, old, a, b)
+        if merged is None or len(merged) > backups.MAX_BYTES:
+            return None, True, False
+        if relay.sensitive(merged.decode()):
+            raise ValueError("병합 결과에 민감정보가 포함되어 있습니다.")
+        return merged, False, True
     composed = False
     try:
         merged = safety.merge(old, a, b)
+        # Clean line merges can still duplicate attributes or object keys.
+        structured.validate(name, merged)
     except ValueError:
         merged = compose.candidate(old, a, b) if allow_composition and name.endswith(".py") else None
+        if merged is None and old is not None and a is not None and b is not None:
+            merged = structured.candidate(name,old,a,b)
         if merged is None or len(merged) > backups.MAX_BYTES:
             return None, True, False
         composed = True
@@ -169,6 +223,8 @@ def _combine(name, old, a, b, allow_composition):
 def _diff(name, old, new):
     if old == new:
         return ""
+    if backups.asset(name):
+        return f"바이너리 · {len(old or b'')} → {len(new or b'')} bytes"
     before = "/dev/null" if old is None else "a/" + name
     after = "/dev/null" if new is None else "b/" + name
     lines = difflib.unified_diff((old or b"").decode().splitlines(True),
@@ -178,24 +234,41 @@ def _diff(name, old, new):
     return result or f"--- {before}\n+++ {after}\n"
 
 
+def _plan(name, old, a, b, registered, rows, rejected):
+    if name == "package-lock.json" and "package.json" in rows and all(
+            v is not None and v != rows["package.json"][0] for v in rows["package.json"][1:3]):
+        return old, False, False
+    result = _combine(name, old, a, b, registered)
+    return (None, True, False) if rejected and result[2] else result
+
+
 @_checked
-def scan(root: Path, base: str, trees: dict, *, rejected=None) -> dict:
-    _, revision, rows, sides, registered = _inputs(root, base, trees)
+def scan(root: Path, base: str, trees: dict, *, rejected=None, folder=None) -> dict:
+    prior = protect.load(folder, PARTIAL) if folder else None
+    _, revision, rows, sides, registered, _ = _inputs(root, base, trees, prior)
     files = []
-    for name, (old, a, b, _) in rows.items():
-        merged, conflict, composed = _combine(name, old, a, b, registered and revision != rejected)
+    for name, (old, a, b, _) in reconcile.moves(rows).items():
+        merged, conflict, composed = _plan(name, old, a, b, registered, rows, revision == rejected)
         reason = ""
-        if composed:
-            reason = "원래 입력으로 각각 계산한 값과 추가분을 합쳤습니다."
-        elif conflict and revision == rejected and name.endswith(".py"):
+        if rows[name][1:3] != (a,b):
+            composed = True
+            reason = "파일 이동과 상대의 내용 변경을 합쳤습니다."
+        elif composed:
+            reason = ("원래 입력으로 각각 계산한 값과 추가분을 합쳤습니다." if name.endswith(".py")
+                      else "독립된 변경을 파일 구조에 맞춰 합쳤습니다.")
+        elif conflict and revision == rejected:
             reason = "병합 후보를 반영하지 못했습니다. 각 변경을 검토하세요."
         elif conflict and name.endswith(".py"):
             reason = ("독립된 계산인지 확인할 수 없습니다." if registered else
                       "프로젝트 테스트를 등록해야 계산을 조합할 수 있습니다.")
-        files.append(dict(path=name, codex=_diff(name, old, a),
-                          claude=_diff(name, old, b), conflict=conflict, composed=composed,
+        hunks = reconcile.hunks(reconcile.regions(old,a,b)) if conflict and not backups.asset(name) else []
+        files.append(dict(path=name, hunks=hunks, codex=_diff(name, old, rows[name][1]),
+                          claude=_diff(name, old, rows[name][2]), conflict=conflict, composed=composed,
                           candidate=_diff(name, old, merged) if composed else "", reason=reason))
-    return dict(files=files, revision=revision, sides=sides)
+    conflicts = {f['path'] for f in files if f['conflict']}
+    independent = reconcile.independent(rows, conflicts, verified=bool(registered)) if not prior else set()
+    return dict(files=files, revision=revision, sides=sides, independent=sorted(independent),
+                published=sorted(prior['entries']) if prior else [])
 
 
 def _parents(root, changes, created):
@@ -241,7 +314,7 @@ def _available(root, store, changes):
 
 @_checked
 def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choices: dict, *,
-          approval=None, rejected=None) -> dict:
+          approval=None, rejected=None, partial=False) -> dict:
     store = _ready(root, folder)
     with autosave.locked(store):
         if approval:
@@ -250,44 +323,71 @@ def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choic
             current_config = always.read(records)
             if not current_config or (current_config['name'],current_config['seq']) != (name, sequence):
                 raise ValueError('작업 상태가 바뀌어 반영을 보류했습니다.')
-        scope, current, rows, sides, registered = _inputs(root, base, trees)
+        prior = protect.load(folder, PARTIAL)
+        scope, current, rows, sides, registered, original = _inputs(root, base, trees, prior)
         if current != revision or relay.checked(folder / UNDO):
             raise ValueError("작업 내용이 바뀌었거나 이미 반영되었습니다. 다시 확인하세요.")
         if not isinstance(choices, dict):
             raise ValueError("충돌 선택을 확인하세요.")
         changes, conflicts = {}, set()
-        for name, (old, a, b, mode) in rows.items():
-            new, conflict, _ = _combine(name, old, a, b, registered and revision != rejected)
+        for name, (old, a, b, mode) in reconcile.moves(rows).items():
+            new, conflict, _ = _plan(name, old, a, b, registered, rows, revision == rejected)
             if conflict:
                 conflicts.add(name)
-                if choices.get(name) not in SIDES:
-                    raise ValueError("충돌 파일마다 반영할 쪽을 선택하세요.")
-                new = a if choices[name] == "codex" else b
+                if partial:
+                    continue
+                choice = choices.get(name)
+                if choice in SIDES:
+                    new = a if choice == "codex" else b
+                elif not backups.asset(name):
+                    new = reconcile.resolve(reconcile.regions(old,a,b), choice)
+                else:
+                    raise ValueError("바이너리 파일의 버전을 선택하세요.")
             changes[name] = old, new, mode
-        if set(choices) != conflicts:
+        if partial:
+            if prior or choices:
+                raise ValueError("이미 처리한 부분 반영입니다.")
+            independent = reconcile.independent(rows, conflicts, verified=bool(registered))
+            changes = {k:v for k,v in changes.items() if k in independent}
+        elif set(choices) != conflicts:
             raise ValueError("현재 충돌 목록과 선택이 다릅니다.")
         if not changes:
             return dict(count=0, tested=False)
+        if "package.json" in changes:
+            import webcheck
+            previous = _overlay(trees["codex"], base).get(webcheck.LOCK)
+            webcheck.prepare_lock(root, changes, previous)
+        if "package-lock.json" in changes and changes["package-lock.json"][:2]==(None,None):
+            changes.pop("package-lock.json")
+        if not changes:
+            raise ValueError("반영할 변경이 없습니다.")
+        for path, (_, new, _) in changes.items():
+            structured.validate(path, new)
         _available(root, store, changes)
         verify = safety.validate(root, store, changes, duet=True, required_config=registered)
         created = {}
 
         def validate():
-            if _inputs(root, base, trees)[1] != revision:
+            if _inputs(root, base, trees, prior)[1] != revision:
                 raise ValueError("검사 중 작업 내용이 바뀌었습니다.")
             verify()
 
         def complete():
             if any(_worker(trees[s], base)[0] != sides[s] for s in SIDES):
                 raise ValueError("반영 중 참여자의 작업이 바뀌었습니다.")
-            _original(root, base, changes)
-            entries = {}
+            after = _original(root, base)
+            untouched = lambda files: {k:v for k,v in files.items() if k not in changes}
+            if untouched(original) != untouched(after):
+                raise ValueError("반영 중 원본이 변경되었습니다.")
+            entries = dict(prior["entries"]) if prior else {}
             for name, (old, new, mode) in changes.items():
                 if not backups.eligible(root, name):
                     raise ValueError("병합 결과가 복구 대상에서 제외됩니다.")
                 tx.check(root, scope, name, new, mode)
                 entries[name] = [tx.encode(old), mode, tx.version(new)]
-            tx.persist(folder, UNDO, dict(base=base, scope=scope, entries=entries, created=created))
+            folders = {**(prior["created"] if prior else {}), **created}
+            tx.persist(folder, PARTIAL if partial else UNDO,
+                       dict(base=base, scope=scope, entries=entries, created=folders, sides=sides))
 
         try:
             _parents(root, changes, created)
@@ -295,14 +395,19 @@ def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choic
         except Exception:
             _cleanup(root, created)
             raise
-        return dict(count=len(changes), tested=bool(registered))
+        if prior:
+            (folder/PARTIAL).unlink(missing_ok=True)
+        result = dict(count=len(changes), tested=bool(registered))
+        if choices:
+            result["resolved"] = {p:_diff(p, changes[p][0], changes[p][1]) for p in choices if p in changes}
+        return result
 
 
 @_checked
 def undo(root: Path, folder: Path) -> None:
     store = _ready(root, folder)
     with autosave.locked(store):
-        doc = protect.load(folder, UNDO)
+        doc = protect.load(folder, UNDO) or protect.load(folder, PARTIAL)
         if not doc or doc["scope"] != backups.scope(root):
             raise ValueError("이 작업 폴더에서 복구할 병합 기록이 없습니다.")
         _available(root, store, doc["entries"])
@@ -315,10 +420,11 @@ def undo(root: Path, folder: Path) -> None:
         validate()
         changes = {}
         for name, (old, mode, after) in doc["entries"].items():
-            data, current_mode = backups.read_file(root, name)
+            data, current_mode = backups.read_file(root, name, assets=True)
             if tx.version(data) != after or (data is not None and current_mode != mode):
                 raise ValueError("반영 후 수정된 파일이 있어 복구를 중단했습니다.")
             changes[name] = data, tx.decode(old), mode
         tx.commit(root, store, changes, scope=doc["scope"], validate=validate)
-        (folder / UNDO).unlink()
+        (folder / UNDO).unlink(missing_ok=True)
+        (folder / PARTIAL).unlink(missing_ok=True)
         _cleanup(root, doc["created"])

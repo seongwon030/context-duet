@@ -41,3 +41,31 @@ class InstallerTests(unittest.TestCase):
                             self.assertEqual((path.parent/"skills/relay/web/extension"/asset).read_bytes(),
                                              (cli.parent/"web/extension"/asset).read_bytes())
                     self.assertEqual(data,original)
+
+    def test_packaged_duet_validators_without_dev_dependencies(self):
+        """Both npx duet and the installed hook must work outside the source tree."""
+        import tarfile
+        repo = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory).resolve()
+            env = dict(os.environ, HOME=str(home))
+            env.pop('NODE_PATH', None)
+            packed = subprocess.check_output(
+                ['npm','pack','--offline','--ignore-scripts','--silent',
+                 '--cache', str(home/'cache'),'--pack-destination',str(home)],
+                cwd=repo, env=env, text=True).strip()
+            with tarfile.open(home/packed) as archive:
+                for name in ('structured','webcheck'):
+                    for suffix in ('scripts/'+name+'.py', 'bundle/scripts/'+name+'.cjs'):
+                        relative = 'package/relay/'+suffix
+                        path = home/relative
+                        path.parent.mkdir(exist_ok=True,parents=True)
+                        path.write_bytes(archive.extractfile(relative).read())
+            scripts = home/'package/relay/scripts'
+            subprocess.run([sys.executable,'-B','-c',
+                            "import structured; structured.validate('test.ts',b'export const x=2')"],
+                           cwd=scripts, env=env, check=True)
+            (home/'test.js').write_text('export const x=2')
+            (home/'inputs.json').write_text(json.dumps([['test.js'],['test.js'],{}]))
+            subprocess.run(['node',home/'package/relay/bundle/scripts/webcheck.cjs','inputs.json'],
+                           cwd=home, env=env, check=True)

@@ -8,6 +8,7 @@ import subprocess
 
 import backups
 import protect
+import isolate
 import relay
 from repo_state import git, git_command, fingerprint
 import transaction as tx
@@ -19,12 +20,14 @@ LIMIT = 8
 def names(root, *, duet=False):
     # git ls-files applies these patterns only to untracked entries (-o).
     # Tracked files (-c) under the same paths must remain part of the guard.
-    excludes = ("--exclude=/.omc/state/", "--exclude=/.omc/sessions/*.json") if duet else ()
+    excludes = ("--exclude=/.omc/state/", "--exclude=/.omc/sessions/*.json",
+                "--exclude=node_modules/") if duet else ()
     listing = git(root, "ls-files", "-co", "--exclude-standard", *excludes, "-z")
     paths = {os.fsdecode(s) for s in listing.split(b"\0") if s}
     paths.discard(".relay-writer")
-    if len(paths) > 20000:
-        raise ValueError("파일 목록 한도 초과")
+    limit = isolate.DUET_FILES if duet else 20000
+    if len(paths) > limit:
+        raise ValueError(f"파일 목록 한도 초과 ({limit:,}개)")
     return paths
 
 
@@ -32,11 +35,12 @@ def boundary(root, *, duet=False):
     """Digest only. No raw bytes or secret filenames in transition records."""
     paths = sorted(names(root, duet=duet))
     rows = []
-    remaining = 128 * backups.MAX_BYTES
+    capacity = isolate.DUET_BYTES if duet else isolate.MAX_BYTES
+    remaining = capacity
     for name in paths:
         value = fingerprint(root, name, remaining)
         if value is None:
-            raise ValueError("전환 중 파일 상태 확인 실패")
+            raise ValueError(f"전환 중 파일 상태 확인 실패 (파일당 64 MiB, 합계 {capacity >> 20} MiB)")
         if value != "missing":
             remaining -= value[2]
             rows.append((name, value[1]))

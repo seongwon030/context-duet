@@ -12,7 +12,7 @@ Sign in to both tools, [install and approve the hooks](../README.md#install), an
 python3 -I -S -B ~/.codex/skills/relay/scripts/duet.py booking
 ```
 
-The package entry point is `npx context-duet@5.3.2 duet booking`. Open the full URL printed in the terminal. Its fragment holds the private access key. Keep it private. Only one dashboard may own the same session.
+The package entry point is `npx context-duet@6.0.0 duet booking`. Open the full URL printed in the terminal. Its fragment holds the private access key. Keep it private. Only one dashboard may own the same session.
 
 ## Choose one workflow
 
@@ -29,7 +29,10 @@ To adopt an existing clean, detached worktree at the same commit, pass `--codex-
 
 ## Merge, verify and recover
 
-Changes to separate files and independent edits in one file merge automatically. For overlapping edits, compare both diffs and choose a **whole-file version** per conflict. To keep parts of each version, edit the worktrees yourself and confirm again. The controller checks supported syntax and dependencies. To test the candidate with your own command, register it in the original checkout first. For example, a standard-library Python project can use the following command.
+- ContextDuet combines supported JS and TS functions, JSX props, CSS declarations, JSON and YAML keys, and Markdown sections. It can follow an unambiguous file move when one side preserves the original bytes and the other edits them.
+- While conflicts remain, verified independent changes can land first. With a code dispute, this generally means unlinked documentation or simple constant modules with registered checks. Moves, deletions and configuration changes wait.
+- Choose a whole file, pick a side per region or use **직접 편집** to edit the disputed text. ContextDuet runs validation again. If the files change, review the new revision. Undo also restores earlier partial results from this session.
+- Prepare dependencies in the original checkout. The checker follows static module paths and exports and uses local TypeScript for configured projects. Root npm manifest changes can regenerate and check the lockfile offline. Missing cache entries and failed checks can stop publication. Register your own build and business rules. For example, a Python project can run the following check.
 
 ```sh
 python3 -I -S -B ~/.codex/skills/relay/scripts/relay.py verify set -- python3 -B -m unittest
@@ -39,7 +42,7 @@ The test runs in an isolated copy with limited dependencies and environment. Cha
 
 ## Limits and storage
 
-- Review supports regular UTF-8 files up to 1 MiB each, 512 paths and 64 MiB total for baseline and both versions. Existing snapshot and isolation limits also apply. Sensitive paths, special files, execution-bit changes and ambiguous staging can block publication. Untracked .omc runtime records and new Git-ignored files stay out.
+- The web validation copy supports up to 50,000 files and 512 MiB. Choose a whole version for binary conflicts. Review supports UTF-8 text and supported PNG, JPEG, GIF, WebP, WOFF and WOFF2 assets up to 1 MiB each, 512 paths and 64 MiB total for baseline and both versions. Existing snapshot and isolation limits also apply. Sensitive paths, special files, execution-bit changes and ambiguous staging can block publication. Untracked .omc runtime records and new Git-ignored files stay out.
 - Worktrees share Git objects and configuration. They separate ordinary file edits and do not confine processes. Use trusted repositories, stay inside the assigned checkout and keep the original branch stable. External writers and semantic conflicts can still affect results.
 - The dashboard listens only on 127.0.0.1. It sends diffs to your browser. Automatic goals and roles go to the models. Session data, up to 500 activity entries and rollback data stay under ~/.relay. Keep credentials out of prompts.
 - Worktrees under ~/.contextduet and recovery records remain after shutdown. Use `git worktree list`, preserve needed edits, then use `git worktree remove <path>` only for clean, dedicated worktrees.

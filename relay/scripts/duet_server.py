@@ -118,11 +118,13 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length",0))
             if (self.headers.get_content_type() != "application/json"
-                    or not 0 < length <= 65536 or "Transfer-Encoding" in self.headers):
+                    or not 0 < length <= 8 * 1024 * 1024 or "Transfer-Encoding" in self.headers):
                 raise ValueError("JSON 요청 형식을 확인하세요.")
             body = self.rfile.read(length).decode("utf-8")
             request = json.loads(body)
             json.dumps(request,ensure_ascii=False).encode()
+            if length > 65536 and (not isinstance(request, dict) or request.get('action') != 'merge'):
+                raise ValueError("요청 크기를 확인하세요.")
             self.server.session.action(request)
         except (UnicodeError, json.JSONDecodeError, RecursionError):
             self._json({"error":"잘못된 JSON입니다."},400)

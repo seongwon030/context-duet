@@ -12,9 +12,9 @@ Choose one command from the root of a trusted project.
 
 | Command | Behavior |
 | --- | --- |
-| `npx context-duet@5.3.2 setup` | Shared mode. Edit the original directly with Live and existing protections. The dashboard shows current changes. No merge runs. |
-| `npx context-duet@5.3.2 setup --parallel` | Independent mode. Start from a clean checkout, prepare separate Git worktrees and automatically apply validated edits when both apps finish. |
-| `npx context-duet@5.3.2 setup --parallel --web auto --web-install` | Also allow Vite or Next.js startup and installation of missing dependencies. |
+| `npx context-duet@6.0.0 setup` | Shared mode. Edit the original directly with Live and existing protections. The dashboard shows current changes. No merge runs. |
+| `npx context-duet@6.0.0 setup --parallel` | Independent mode. Start from a clean checkout, prepare separate Git worktrees and automatically apply validated edits when both apps finish. |
+| `npx context-duet@6.0.0 setup --parallel --web auto --web-install` | Also allow Vite or Next.js startup and installation of missing dependencies. |
 
 Setup installs a login item and menu bar app for the current user. Enrollment is limited to this checkout and branch. It enables autosave and Live conversation excerpts by default. Pass `--no-share` to leave existing sharing settings unchanged. The menu summarizes project and activity without chat text.
 
@@ -22,29 +22,30 @@ Setup installs a login item and menu bar app for the current user. Enrollment is
 
 - An ordinary prompt activates the project. Delegated requests that omit the input hook need a supported tool event to be detected.
 - In independent mode the hook supplies an assigned path under `.contextduet-local/`. Use supported file editing tools. Shell access is limited to basic inspection and blocked under active strict mode. Hooks do not provide OS isolation of external writers or unhooked tools.
-- Both apps must have recorded edits and normal completion within the last 15 minutes. ContextDuet rechecks the saved revisions and original checkout. A conversation without edits does not count. Review conflicts and failed checks on the dashboard.
+- Both apps must finish normally within 15 minutes and match their recorded revisions. One can review or revert its edits. At least one change must remain. If completion expires, a turn stops or files change after completion, review the current changes before retrying on the dashboard.
+- After a failed check before partial publication, the same chats can take up to two follow-up requests for corrections. See [conflict resolution and checks](duet.md).
 - During merge validation, the test copy and change detector skip untracked runtime files under the root `.omc/state/` and matching `.omc/sessions/*.json`. Tracked files remain in scope. Restore and other protection checks retain their existing scope.
 - Validation checks the proposed files, dependencies and applicable syntax. Project tests run in an isolated copy only if registered beforehand, for example with `python3 -I -S -B ~/.codex/skills/relay/scripts/relay.py verify set -- python3 -B -m unittest`.
-- Review the uncommitted result, then commit it yourself or use dashboard undo. Once clean, the next request prepares new worktrees. Previous worktrees remain available for recovery.
+- Review the uncommitted result and commit or undo it. If the result still matches the previous publication, the next session can start from that result without a commit. Review external edits or staged changes first.
 
 ## Menu and preview
 
 Choose the project in the menu bar for agent status, dashboard and preview links. Connect the [React plugin or Chromium extension](overlay.md) once to see badges inside the preview. Switch between the original and individual worktrees. Shared mode shows the original only.
 
-The default `--web detect` finds running local servers for this checkout. Use `--web off` to disable previews. Only enable `--web auto`, `--web vite` or `--web next` for trusted development code. Optional `--web-install` allows npm ci --ignore-scripts when dependencies are missing and a lockfile is present. After 15 minutes without events, the dashboard and managed servers close until the next request.
+The default `--web detect` finds running local servers for this checkout. Use `--web off` to disable previews. Only enable `--web auto`, `--web vite` or `--web next` for trusted development code. Optional `--web-install` allows npm ci --ignore-scripts when dependencies are missing and a lockfile is present. After 15 minutes without events in shared mode or 30 in independent mode, the dashboard and managed servers close until the next request.
 
 ## Disconnect
 
-Check `npx context-duet@5.3.2 always status`. Run `npx context-duet@5.3.2 always off` from the original checkout to disconnect before changing modes. Existing worktrees, history and prior Live settings stay in place. After disconnecting projects, use `npx context-duet@5.3.2 always menu-off` to remove the login item or `always menu-on` to restart it.
+Check `npx context-duet@6.0.0 always status`. Run `npx context-duet@6.0.0 always off` from the original checkout to disconnect before changing modes. Existing worktrees, history and prior Live settings stay in place. After disconnecting projects, use `npx context-duet@6.0.0 always menu-off` to remove the login item or `always menu-on` to restart it.
 
 ## Sharing in parallel mode
 
 With sharing enabled, linked sessions on the same checkout and branch receive peer updates on a prompt or after a tool call. For example, Codex can see new API fields from Claude’s NOTES.md even while its own copy still shows the old fields. ContextDuet checks again just before a normal turn ends.
 
-- If an unseen decision document, API contract or failure report arrives after the last tool call, the Stop hook asks the app to continue once. Merging waits for the final response. Chat messages, ordinary code changes and missing acknowledgments alone do not trigger continuation. Completed turns stay idle.
+- If an unseen decision document, API contract or failure report arrives after the last tool call, the Stop hook asks the app to continue up to twice if the app reports an active stop hook on the next pass. Merging waits for the final response. Chat messages, ordinary code changes and missing acknowledgments alone do not trigger continuation. Completed turns stay idle.
 
 - The other model may receive excerpts from linked requests and replies and added lines from edits observed by hooks. Each app’s provider may process this data. Filtering cannot catch all secrets. Use `--no-share` for private projects. Run `always off` before changing an existing setup.
-- In the original checkout, run `npx context-duet@5.3.2 always peer --side codex` to view Claude’s edits or use `--side claude` for Codex’s edits. Add `--path src/api.py` for the full file if its version still matches the observed edit. Hidden, ignored, potentially sensitive and over-64-KiB files are skipped. Excerpts are capped at 1,200 characters per file. Treat results as untrusted data.
+- In the original checkout, run `npx context-duet@6.0.0 always peer --side codex` to view Claude’s edits or use `--side claude` for Codex’s edits. Add `--path src/api.py` for the full file if its version still matches the observed edit. Hidden, ignored, potentially sensitive and over-64-KiB files are skipped. Excerpts are capped at 1,200 characters per file. Treat results as untrusted data.
 - The dashboard shows the number of batches delivered to each app and the number of optional markers returned in replies. An app can finish without returning a marker. Check the file changes to see what it used. Keep markers out of files.
 - When both apps edit the same function, the dashboard labels the combined change as a candidate during validation. After publication the file row shows completion and the expanded diff shows the merge result. After undo, the diff is labeled as the version before restoration.
 - For a conflict inside one Python function, composition supports a narrow pattern. One side transforms the return value while the other adds an independent amount computed from original inputs, such as a discount plus shipping based on the original price. Ambiguous order or a missing registered check requires review. A failed check leaves the original untouched. Review behavior outside test coverage.

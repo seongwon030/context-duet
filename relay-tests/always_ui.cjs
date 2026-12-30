@@ -184,3 +184,28 @@ test('menu link falls back to dashboard without an available preview', async t =
   assert.equal(page.url(), home+'/');
   assert.equal(await page.getAttribute('#preview','href'),null);
 });
+
+test('revision-bound region selection, direct edit and partial status', async t => {
+ const hunks=[{base:'a',codex:'b',claude:'c'},{base:'red',codex:'blue',claude:'green'}];
+ const {page,send}=await open(t,{...shared,always:'parallel',phase:'conflict',published:['guide.md'],canMerge:true,
+ files:[{path:'app/[id]/page.tsx',conflict:true,hunks,codex:'left',claude:'right'}]});
+ await page.getByText('먼저 반영한 파일', {exact:false}).waitFor();
+ await page.locator('.region').first().getByText('Codex',{exact:true}).click();
+ assert.ok(await page.locator('#merge').isDisabled());
+ await page.locator('.region').last().getByText('직접 편집').click();
+ await page.locator('.region textarea:visible').fill('purple');
+ assert.ok(await page.locator('#merge').isEnabled());
+ await send({revision:'2'});
+ await page.waitForFunction(()=>document.querySelector('#merge').disabled);
+ assert.equal(await page.locator('.region input:checked').count(),0);
+});
+
+test('resolved conflict is labelled as applied and no longer counted as unresolved', async t => {
+ const {page,send}=await open(t,{...shared,always:'parallel',phase:'conflict',canMerge:true,
+ files:[{path:'policy.json',conflict:true,codex:'14',claude:'30'}]});
+ await page.locator('#files input').first().waitFor();
+ await send({phase:'merged',canMerge:false});
+ await page.locator('#undo').waitFor();
+ assert.equal(await page.locator('#files summary small').innerText(),'원본 반영 완료');
+ assert.doesNotMatch(await page.innerText('#overlap'),/충돌/);
+});

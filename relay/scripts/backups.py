@@ -19,7 +19,7 @@ MAX_COUNT = 512
 PER_FILE = 5
 VERSION = re.compile(r"([a-f0-9]{64})\.([a-f0-9]{64})\.bak")
 PRIVATE = re.compile(r"(?i)(?:^\.env|^\.netrc|^\.npmrc|^\.pypirc|^\.ssh|^\.aws|^\.gnupg|^id_(rsa|ed25519|ecdsa)|"
-                     r"passw(or)?d|secret|credential|token|api[_-]?key|\.key$|\.pem$|\.p12$|\.pfx$|\.jks$)")
+                     r"(?!(?:PasswordInput|PasswordField)\.[jt]sx?$)passw(or)?d|secret|credential|token(?!s\.(?:css|scss|[jt]sx?)$)|api[_-]?key|\.key$|\.pem$|\.p12$|\.pfx$|\.jks$)")
 
 
 def digest(data):
@@ -51,7 +51,15 @@ def eligible(root, name):
     return p.returncode == 1
 
 
-def read_file(root, name):
+ASSETS = {'.png':(b'\x89PNG\r\n\x1a\n',), '.jpg':(b'\xff\xd8\xff',), '.jpeg':(b'\xff\xd8\xff',),
+          '.gif':(b'GIF87a',b'GIF89a'), '.webp':(b'RIFF',), '.woff':(b'wOFF',), '.woff2':(b'wOF2',)}
+
+
+def asset(name):
+    return Path(name).suffix.lower() in ASSETS
+
+
+def read_file(root, name, *, assets=False):
     """Reject links, special files and changed descriptors, including parent links."""
     parts = Path(name).parts
     if not parts or ".." in parts or Path(name).is_absolute():
@@ -77,6 +85,12 @@ def read_file(root, name):
             if not os.path.samestat(info, os.fstat(f.fileno())):
                 raise ValueError("파일이 바뀌었습니다.")
             data = f.read(MAX_BYTES+1)
+        if assets and asset(name):
+            ext = Path(name).suffix.lower()
+            if (len(data)>MAX_BYTES or not data.startswith(ASSETS[ext])
+                    or (ext=='.webp' and data[8:12]!=b'WEBP')):
+                raise ValueError("지원하지 않는 바이너리 형식입니다.")
+            return data, info.st_mode & 0o777
         text = data.decode("utf-8")
         if len(data) > MAX_BYTES or b"\0" in data or relay.sensitive(text):
             raise ValueError("민감하거나 지원하지 않는 파일입니다.")

@@ -7,6 +7,7 @@ import re
 import time
 
 import live
+import snapshots
 import relay
 
 INTENT = 90
@@ -53,8 +54,8 @@ def identify(root, cwd, name):
 
 def display(path):
     # Filenames are data, never instructions. Hide unusual or sensitive names.
-    if (not re.fullmatch(r"[\w ./()+@-]{1,140}", path) or relay.sensitive(path)
-            or re.search(r"(?i)(?:^|/)\.env|[\w-]{36,}|password|secret|token|@", path)):
+    if (not re.fullmatch(r"[\w ./()+@\[\]-]{1,140}", path) or relay.sensitive(path)
+            or not snapshots.eligible(path) or re.search(r"[\w-]{36,}|(?<!^)(?<!/)@",path)):
         return "[경로 숨김]"
     return json.dumps(path, ensure_ascii=False)
 

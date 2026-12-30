@@ -69,6 +69,7 @@ HTML = r"""<!doctype html>
     </form>
     <section id="summary" class="panel row" hidden aria-label="진행 상황">
       <div><strong id="active-goal"></strong><p id="message" role="status"></p></div>
+      <button id="retry" hidden>변경 확인 후 재시도</button>
       <button id="cancel" class="danger push" hidden>실행 중단</button>
       <button id="undo" class="push" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6m-5-6h10q7 0 7 9"/></svg>원본 되돌리기
@@ -97,6 +98,7 @@ HTML = r"""<!doctype html>
           <svg aria-hidden="true"><use href="#file"/></svg><h2>변경 파일</h2><span id="total"></span>
           <span id="overlap" class="push"></span>
         </div>
+        <p class="published" id="published" hidden></p>
         <div id="resolution" hidden>
           <p id="instruction"></p>
           <button id="merge" class="primary"></button>
@@ -263,6 +265,11 @@ summary:hover { background: var(--raised); }
 summary svg { width: 14px; color: var(--muted); transition: transform 160ms; }
 details[open] summary svg { transform: rotate(90deg); }
 summary small { font: 12px system-ui, sans-serif; flex-shrink: 0; }
+.published { color:var(--codex); padding:12px 16px; font-size:14px; overflow-wrap:anywhere }
+.region { min-width:0; padding:12px; background:var(--raised); border-radius:10px; }
+.region pre { width:100%; padding:10px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.region textarea { font:13px/1.6 var(--mono); width:100%; min-height:110px; }
+.region legend { color:inherit; font-weight:600; }
 .diff { padding: 0 16px 14px; }
 .diff p { margin-bottom: 12px; font-size: 14px; }
 .diff h3 { font-size: 13px; margin: 8px 0; }
@@ -441,8 +448,12 @@ JS = r"""
     if (state.phase === 'running' && confirm('자동 실행을 중단할까요?'))
       action({action: 'cancel'});
   };
+  $('#retry').onclick = () => {
+    if (state.canRetry && confirm('현재 두 작업 폴더의 변경을 모두 확인했나요? 검증을 통과하면 원본에 반영합니다.'))
+      action({action:'retry', revision:state.revision});
+  };
   $('#undo').onclick = () => {
-    if (state.phase === 'merged' && confirm('이번 병합을 되돌리고 원본을 반영 전 상태로 복구할까요?'))
+    if ((state.phase === 'merged' || state.published?.length) && confirm('이번 병합을 되돌리고 원본을 반영 전 상태로 복구할까요?'))
       action({action: 'undo'});
   };
   $('#merge').onclick = () => {
@@ -464,7 +475,7 @@ JS = r"""
 
   function controls() {
     if (!state) return;
-    for (const button of document.querySelectorAll('#run, .done, #merge, #undo, #cancel')) {
+    for (const button of document.querySelectorAll('#run, .done, #merge, #undo, #cancel, #retry')) {
       button.disabled = !connected || busy || (button.id === 'merge' && !resolved())
         || (button.id === 'run' && !mayRun());
     }
@@ -473,7 +484,7 @@ JS = r"""
     const conflicts = state.files.filter(file => file.conflict).length;
     write($('#merge'), conflicts ? '선택한 버전으로 병합' : '병합 다시 시도');
     write($('#instruction'), conflicts
-      ? '충돌한 파일마다 유지할 버전을 선택하세요. 파일 전체에 적용됩니다. (' + choices.size + '/' + conflicts + ')'
+      ? '충돌 구간을 선택하거나 직접 편집하세요. 삭제·바이너리는 파일별로 선택합니다. (' + choices.size + '/' + conflicts + ')'
       : '실패 원인을 확인한 후 다시 병합해 주세요.');
   }
 
@@ -499,6 +510,47 @@ JS = r"""
       parent.append(diff);
     }
     if (!file.conflict || !mayMerge()) return;
+    if (file.hunks?.length) {
+      const selections = Array(file.hunks.length).fill(null);
+      const update = () => {
+        if (selections.every(Boolean)) choices.set(file.path,{hunks:selections});
+        else choices.delete(file.path);
+        controls();
+      };
+      file.hunks.forEach((h,i) => {
+        const group = element('fieldset',null,'region');
+        group.append(element('legend','충돌 구간 '+(i+1)+' / '+file.hunks.length));
+        for (const [k,label] of [['base','기준'],['codex','Codex'],['claude','Claude Code']]) {
+          group.append(element('pre',label+' · '+(h[k] || '(빈 내용)'),k));
+        }
+        const editor = element('textarea');
+        editor.hidden = true;
+        editor.value = h.base;
+        editor.spellcheck = false;
+        editor.setAttribute('aria-label','구간 '+(i+1)+' 직접 편집');
+        function edited() {
+          const text = editor.value;
+          selections[i] = {text: h.base.includes('\r\n') ? text.replace(/\n/g,'\r\n') : text};
+          update();
+        }
+        editor.oninput = edited;
+        for (const k of [...sides,'edit']) {
+          const radio = element('input');
+          radio.type='radio'; radio.name='part-'+index+'-'+i; radio.value=k;
+          const label = element('label',null,'choice '+k);
+          label.append(radio,k==='edit' ? '직접 편집' : names[k]);
+          radio.onchange = () => {
+            editor.hidden = k!=='edit';
+            if (editor.hidden) { selections[i]=k; update(); }
+            else { edited(); editor.focus(); }
+          };
+          group.append(label);
+        }
+        group.append(editor);
+        parent.append(group);
+      });
+      return;
+    }
     const field = element('fieldset');
     field.disabled = busy;
     field.append(element('legend', '유지할 파일 버전'));
@@ -524,7 +576,8 @@ JS = r"""
     const files = $('#files');
     files.replaceChildren();
     const overlap = state.files.filter(file => sides.every(side => observed(file, side))).length;
-    const conflicts = state.files.filter(file => file.conflict).length;
+    const settled = ['merged','restored'].includes(state.phase);
+    const conflicts = settled ? 0 : state.files.filter(file => file.conflict).length;
     write($('#total'), String(state.files.length));
     $('#no-files').hidden = state.files.length > 0;
     write($('#overlap'), overlap ? '공동 편집 ' + overlap + (conflicts ? ' · 충돌 ' + conflicts : '') : '');
@@ -541,10 +594,10 @@ JS = r"""
       arrow.append(use);
       const editors = sides.filter(side => observed(file, side));
       const who = editors.length === 1 ? editors[0] : 'system';
-      const tag = file.conflict ? '충돌' : file.composed ? composition(state.phase).tag
+      const tag = file.conflict ? (settled ? phases[state.phase] : '충돌') : file.composed ? composition(state.phase).tag
         : who === 'system' ? '공동 편집' : names[who];
       summary.append(arrow, element('span', file.path),
-        element('small', tag, 'push ' + (file.conflict ? 'warning' : who)));
+        element('small', tag, 'push ' + (file.conflict && !settled ? 'warning' : who)));
       const content = element('div', null, 'diff');
       row.append(summary, content);
       row.ontoggle = () => {
@@ -600,21 +653,25 @@ JS = r"""
     write($('#phase'), mode && ['open','running'].includes(phase) ? mode : manual ? '직접 작업 중' : phases[phase]);
     $('#phase').className = 'badge ' + (colors[phase] || '');
     $('#tests').hidden = state.always === 'shared';
-    write($('#tests span'), state.tested ? '테스트 통과' : '테스트 미실행');
+    write($('#tests span'), state.tested ? (phase==='conflict' && state.published?.length ? '선반영분 테스트 통과' : '테스트 통과') : '테스트 미실행');
     $('#tests').classList.toggle('good', state.tested);
     // Preserve an in-progress draft if external edits arrive as the user types.
     const draft = $('#start').contains(document.activeElement) ||
       Array.from(document.querySelectorAll('#start textarea')).some(field => field.value);
     $('#start').hidden = Boolean(mode) || !open || (manual && !draft);
-    $('#summary').hidden = open && !state.message;
+    $('#summary').hidden = open && !state.message && !state.waiting;
+    $('#retry').hidden = !state.canRetry;
+    const published = state.published || [];
+    $('#published').hidden = !published.length || phase==='restored';
+    write($('#published'),'먼저 반영한 파일 · '+published.join(', '));
     write($('#active-goal'), state.goal);
-    write($('#message'), state.message);
+    write($('#message'), [...new Set([state.message,state.waiting].filter(Boolean))].join('\n'));
     $('#direct').hidden = Boolean(mode) || !open;
     write($('#direct'), manual
       ? '직접 작업을 시작했습니다. 각 앱에서 작업을 마치고 양쪽 모두 완료를 누르면 자동으로 병합합니다.'
       : '직접 작업하려면 각 앱에서 아래 폴더를 여세요. 양쪽 모두 작업을 완료하면 자동으로 병합합니다.');
     $('#cancel').hidden = Boolean(mode) || phase !== 'running';
-    $('#undo').hidden = state.always === 'shared' || phase !== 'merged';
+    $('#undo').hidden = state.always === 'shared' || (phase !== 'merged' && !(published.length && ['conflict','failed'].includes(phase)));
     for (const who of sides) {
       const agent = state.agents[who];
       const card = $('#' + who);
@@ -636,7 +693,7 @@ JS = r"""
     $('#resolution').hidden = !mayMerge();
     if (!previous || state.revision !== previous.revision || wasReview !== Boolean(mayMerge())
         || previous.files.length !== state.files.length
-        || (composition(previous.phase).tag !== composition(phase).tag && state.files.some(file => file.composed))) {
+        || (composition(previous.phase).tag !== composition(phase).tag && state.files.some(file => file.composed || file.conflict))) {
       if (choices.size && mayMerge()) notice('변경 내용이 달라졌습니다. 충돌 파일을 다시 검토해 주세요.');
       choices.clear();
       showFiles();

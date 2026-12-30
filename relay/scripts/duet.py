@@ -87,7 +87,7 @@ def worktrees(root, name, base, custom, folder):
 
 
 class Session:
-    def __init__(self, root, name, custom=None):
+    def __init__(self, root, name, custom=None, *, resume=False):
         self.root = root.resolve()
         self.name = unicodedata.normalize("NFC", name)
         if not relay.NAME.fullmatch(self.name):
@@ -109,16 +109,17 @@ class Session:
                 fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise ValueError("같은 세션의 대시보드가 이미 실행 중입니다.") from None
-            self._load(custom or {})
+            self._load(custom or {}, resume)
         except Exception:
             os.close(self.fd)
             self.fd = None
             raise
 
-    def _load(self, custom):
+    def _load(self, custom, resume):
         state = protect.load(self.folder, "session")
         if state is None:
-            clean(self.root)
+            if not resume:
+                clean(self.root)
             if relay.checked(self.store/protect.MARK):
                 raise ValueError("보호 모드 또는 전용 서비스가 켜져 있으면 새 협업 세션을 만들 수 없습니다.")
             transaction.ready(self.store)
@@ -141,10 +142,13 @@ class Session:
             if receipt["scope"] != state["scope"] or receipt["base"] != state["base"]:
                 raise ValueError("복구 기록의 기준이 다릅니다.")
             for name, (_, mode, version) in receipt["entries"].items():
-                data, access = backups.read_file(self.root, name)
+                data, access = backups.read_file(self.root, name, assets=True)
                 if transaction.version(data) != version or (data is not None and access != mode):
                     raise ValueError("중단 후 원본이 바뀌었습니다. 자동으로 복구하지 않습니다.")
             state.update(phase="merged",message="완료된 병합 기록을 확인했습니다.")
+        elif state["phase"] == "merging" and relay.checked(self.folder / ".duet-partial"):
+            transaction.ready(self.store)
+            state.update(phase="conflict", message="먼저 반영된 변경이 있습니다. 남은 충돌을 검토하세요.")
         elif state["phase"] in ("running","merging"):
             state.update(phase="stopped",message="중단된 세션입니다. 작업 폴더와 원본을 확인하세요.",confirmed={})
         self._check()
@@ -198,7 +202,7 @@ class Session:
         import duet_merge
         try:
             self._check()
-            new = duet_merge.scan(self.root, self.data["base"], self.trees,
+            new = duet_merge.scan(self.root, self.data["base"], self.trees, folder=self.folder,
                                   rejected=self.data.get("rejected"))
         except ERRORS as exc:
             self.scan_error = str(exc) if isinstance(exc, ValueError) else "작업 트리 상태 확인 실패"
@@ -229,6 +233,11 @@ class Session:
             self._refresh()
             records = events.recent(self.folder)
             d = self.data
+            published = self.scan.get("published", [])
+            if d["phase"] in ("conflict","failed"):
+                partial = protect.load(self.folder,".duet-partial")
+                if partial:
+                    published = sorted(partial["entries"])
             agents = {}
             for who in SIDES:
                 status, task = "대기", d["tasks"].get(who,"")
@@ -251,6 +260,7 @@ class Session:
             return dict(project=self.root.name, name=self.name, branch=d["branch"], phase=d["phase"],
                         message=self.scan_error or d["message"], scanError=self.scan_error, goal=d["goal"], tested=d["tested"],
                         events=records, files=self.scan["files"], revision=self.scan["revision"], agents=agents,
+                        published=published,
                         canMerge=len(d["confirmed"])==2 and not self.scan_error and d["phase"] in ("conflict","failed"))
 
     def _background(self, work):
@@ -285,19 +295,29 @@ class Session:
     def _begin_merge(self, choices):
         import duet_merge
         conflicts = {f["path"] for f in self.scan["files"] if f["conflict"]}
-        if conflicts and not choices:
+        partial = bool(conflicts and not choices and self.scan.get("independent"))
+        if conflicts and not choices and not partial:
             self._phase("conflict", "같은 구간을 수정했습니다. 파일별로 반영할 변경을 선택하세요.")
             return
-        if set(choices) != conflicts or any(v not in SIDES for v in choices.values()):
+        if not partial and (set(choices) != conflicts or any(v not in SIDES and not isinstance(v,dict) for v in choices.values())):
             raise ValueError("충돌한 각 파일의 변경을 선택하세요.")
         revision = self.scan["revision"]
+        self.data["tested"] = False
         self._phase("merging","병합 후보를 검증하고 있습니다.")
         def publish():
             self._check()
             result = duet_merge.merge(self.root,self.data["base"],self.trees,self.folder,revision,choices,
-                                      approval=getattr(self,"approval",None), rejected=self.data.get("rejected"))
+                                      partial=partial, approval=getattr(self,"approval",None), rejected=self.data.get("rejected"))
             with self.lock:
                 self.data["tested"] = result["tested"]
+                for item in self.scan["files"]:
+                    if item["path"] in result.get("resolved", {}):
+                        item.update(conflict=False, composed=True, reason="검토한 변경을 반영했습니다.",
+                                    candidate=result["resolved"][item["path"]])
+                if partial:
+                    self._phase("conflict",f'{result["count"]}개 파일을 먼저 반영했습니다. 남은 충돌을 검토하세요.')
+                    self._refresh(True)
+                    return
                 self._phase("merged",f'{result["count"]}개 파일을 원본 작업 폴더에 반영했습니다.')
         self._background(publish)
 
@@ -345,7 +365,7 @@ class Session:
                         or not isinstance(payload.get("choices"),dict)):
                     raise ValueError("변경을 다시 확인하세요.")
                 self._begin_merge(payload["choices"])
-            elif action=="undo" and phase=="merged":
+            elif action=="undo" and (phase=="merged" or (phase in ("conflict","failed") and relay.checked(self.folder/".duet-partial"))):
                 def restore():
                     import duet_merge
                     self._check()

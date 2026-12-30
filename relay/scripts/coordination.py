@@ -10,6 +10,10 @@ import peer
 import relay
 
 
+MAX_CONTINUATIONS = 2
+MAX_REWORK = 2
+
+
 def _session(root, cfg, side):
     if not cfg or cfg['mode'] != 'parallel' or not cfg['share']:
         return
@@ -86,7 +90,8 @@ def deliver(root, cfg, side, note, *, stopping=False):
     if not batch:
         return ''
     member['seen'] = seen
-    token = secrets.token_hex(6)
+    # Break long digit runs so a receipt cannot be mistaken for a phone number.
+    token = secrets.token_hex(3) + secrets.choice('abcdef') + secrets.token_hex(3)[:5]
     member['awaiting'] = (member.get('awaiting', []) + [token])[-64:]
     member['delivered'] = member.get('delivered', 0) + 1
     member['followup'] = False

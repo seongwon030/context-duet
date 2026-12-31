@@ -18,6 +18,7 @@ import autosave
 import duet
 import relay
 import portable_service
+import webcheck
 
 LABEL = 'io.github.seongwon030.contextduet'
 BASE = Path(__file__).resolve().parent
@@ -138,7 +139,7 @@ def main():
     if not cfg:
         print('Always On OFF')
         return
-    print('ContextDuet 7.0.1 ·',cfg['mode'],'· web',cfg['web'],'· Live', 'on' if cfg['share'] else 'unchanged')
+    print('ContextDuet 7.0.2 ·',cfg['mode'],'· web',cfg['web'],'· Live', 'on' if cfg['share'] else 'unchanged')
     print('등록 브랜치에서 두 앱의 일반 대화를 시작하세요.')
     if sys.platform == 'darwin':
         print('macOS 메뉴바에서 상태를 볼 수 있습니다.')
@@ -147,6 +148,9 @@ def main():
         if sys.platform == 'win32' and cfg['web']=='detect':
             print('Windows에서 미리보기를 시작하려면 --web auto, vite 또는 next를 선택하세요.')
     if cfg['mode']=='parallel':
+        notice = webcheck.dependency_notice(root)
+        if notice:
+            print(notice)
         print('각 앱의 독립 편집이 끝나면 검증 후 자동 반영합니다. 원본과 다른 폴더에 직접 쓰지 마세요.')
 
 if __name__=='__main__':

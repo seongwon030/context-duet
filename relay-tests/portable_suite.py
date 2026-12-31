@@ -18,6 +18,9 @@ tests = [
     'test_always.AlwaysTests.test_conflict_waits_for_review',
     'test_always.AlwaysTests.test_no_stale_stop_or_later_file',
     'test_peer.PeerTests.test_decision_and_api_excerpts_only_include_peer_changes',
+    'test_readiness.Readiness.test_early_stop_releases_lock_and_receives_first_edit',
+    'test_readiness.Readiness.test_timeout_holds_late_decision_until_same_chat_reads_it',
+    'test_readiness.Readiness.test_incomplete_dependency_install_is_not_ready',
 ]
 if __name__ == '__main__':
     suite = unittest.defaultTestLoader.loadTestsFromNames(tests)

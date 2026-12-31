@@ -117,7 +117,7 @@ def select(hooks, cfg, command):
     for h in rows:
         if (h.get("source") != "user" or h.get("handlerType") != "command"
                 or h.get("isManaged") is not False or h.get("enabled") is not True
-                or h.get("async") or h.get("timeoutSec") != 3 or h.get("pluginId")
+                or h.get("async") or h.get("timeoutSec") != (20 if h.get("eventName") == "stop" else 3) or h.get("pluginId")
                 or h.get("trustStatus") not in ("trusted", "untrusted", "modified")
                 or not h["key"].startswith(str(cfg)+":")
                 or not re.fullmatch(r"sha256:[0-9a-f]{64}", h.get("currentHash", ""))):
@@ -143,10 +143,10 @@ def confirm(pending, check, ask):
 def review(action, verify, cfg, command):
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     if action == "install" and not interactive:
-        print("Installed. Run npx context-duet@7.0.1 trust in a terminal.")
+        print("Installed. Run npx context-duet@7.0.2 trust in a terminal.")
         return
     if action == "trust" and not interactive:
-        raise ValueError("Interactive terminal required. Run npx context-duet@7.0.1 trust.")
+        raise ValueError("Interactive terminal required. Run npx context-duet@7.0.2 trust.")
 
     def inspect(display=False):
         verify()
@@ -159,7 +159,7 @@ def review(action, verify, cfg, command):
             print("Codex user hooks ·", cfg)
             print(command)
             for row in rows:
-                print(" ", row["eventName"], row.get("matcher") or "*", "3s", row["trustStatus"])
+                print(" ", row["eventName"], row.get("matcher") or "*", str(row["timeoutSec"])+"s", row["trustStatus"])
         return {h["key"]: {"trusted_hash": h["currentHash"]}
                 for h in rows if h["trustStatus"] != "trusted"}
 
@@ -231,6 +231,6 @@ def manage_mcp(action, script, verify):
             raise ValueError("MCP configuration change was not confirmed")
     print("Codex MCP · contextduet ·", state)
     if state == "absent" and action != "mcp-remove":
-        print("Optional desktop handoffs: npx context-duet@7.0.1 mcp-install")
+        print("Optional desktop handoffs: npx context-duet@7.0.2 mcp-install")
     if state == "disabled" and action == "mcp-install":
         raise ValueError("Enable the existing contextduet entry in Codex settings.")

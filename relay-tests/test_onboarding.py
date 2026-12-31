@@ -97,7 +97,7 @@ class FirstRun(unittest.TestCase):
         def item(event, matcher, i):
             return dict(key=f"{cfg}:event:{i}", source="user", sourcePath=str(cfg),
                         handlerType="command", command=command, eventName=event, matcher=matcher,
-                        timeoutSec=3, enabled=True, isManaged=False, trustStatus="untrusted",
+                        timeoutSec=20 if event=="stop" else 3, enabled=True, isManaged=False, trustStatus="untrusted",
                         currentHash="sha256:"+str(i)*64)
         hooks = [item(event, matcher, i) for i,(event, matcher) in enumerate([
             ("preToolUse","^Bash$"),("preToolUse","^apply_patch$"),("stop",None),
@@ -172,3 +172,19 @@ class FirstRun(unittest.TestCase):
             self.assertFalse((self.home/"wrong-cli").exists())
             self.assertTrue((self.home/"good-cli").exists())
             (self.home/"good-cli").unlink()
+
+    def test_update_only_legacy_stop_timeout(self):
+        self.cli('install')
+        for path in self.files:
+            cfg=json.loads(path.read_bytes())
+            stop=cfg['hooks']['Stop']
+            stop[-1]['hooks'][0]['timeout']=3
+            stop.insert(0,{'hooks':[{'type':'command','command':'echo keep','timeout':3}]})
+            stop.append({'hooks':[{'type':'command','command':'echo last','timeout':3}]})
+            path.write_text(json.dumps(cfg))
+        self.cli('install')
+        for path in self.files:
+            hooks=json.loads(path.read_bytes())['hooks']
+            self.assertEqual([group['hooks'][0]['timeout'] for group in hooks['Stop']],[3,20,3])
+            self.assertEqual(hooks['PostToolUse'][-1]['hooks'][0]['timeout'],3)
+        self.assertEqual(self.cli('preview'),'')

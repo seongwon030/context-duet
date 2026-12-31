@@ -411,6 +411,20 @@ V700 = {
 }
 
 
+# Files changed since the published 7.0.1 package.
+V701 = {
+    "SKILL.md": "bbee1c874eb78bfe765d11bdf4157c50b0404b909a12eebd47218010e3877900",
+    "scripts/always.py": "d62b634e38c87e0980d3bf24a60948fd5d4702e5ef2462845898bf30b8031555",
+    "scripts/always_service.py": "e721a93c64c7f93a9c41e95a7edee0bec66a9bae058cf9539350e9a19bfd3213",
+    "scripts/always_setup.py": "10192289a0ad9da6b0d7c19d9b3404e1510bc61c61452cdd5090465fafcb25da",
+    "scripts/autosave.py": "4ca85b1a1841efe2de360b7ccb1353b62b75127cbb2dde5a08d9bc0cb72f51fb",
+    "scripts/coordination.py": "0ea393c66a45ef894c5c8a02dbecf68a0f356952b638ff0234fdbf5b9b434f5c",
+    "scripts/duet_mcp.py": "e0942c902b171a8046c652dcd534fc538b03e1b3fd6dbd73b17a5cf93c486a64",
+    "scripts/relay.py": "c23eb69588bf86788fa5f8b1c2b00b2bb95504aab56950761ac3b18d13e83b0d",
+    "scripts/webcheck.py": "7765de41032682bc5f731a32e9d3d6faa427da115dda08132efc857e44e45e95"
+}
+
+
 def current(path):
     def linked(p):
         if os.name == "nt" and os.path.lexists(p):
@@ -457,6 +471,17 @@ def register(raw, script, agent, remove):
                 not isinstance(r, dict) or not isinstance(r.get("hooks"), list)
                 or any(not isinstance(h, dict) for h in r["hooks"]) for r in rows):
             raise TypeError("Invalid hook group")
+        if event == "Stop":
+            # Migrate only the exact group we shipped. Never modify custom
+            # commands or silently copy the trust decision for the old hash.
+            legacy = group
+            group = {"hooks": [dict(legacy["hooks"][0], timeout=20)]}
+            if legacy in rows:
+                if group in rows:
+                    rows.remove(legacy)
+                else:
+                    rows[rows.index(legacy)] = group
+                changed = True
         groups = [group]
         if event == "PreToolUse":
             from onboarding import shell_matcher
@@ -499,7 +524,7 @@ def changes(remove):
                     if not (source/rel).is_file():
                         raise ValueError("웹 검사기가 없습니다. 저장소에서 npm ci 및 npm run build를 실행하세요.")
                 new = (source/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel), V700.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel), V700.get(rel), V701.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -594,7 +619,7 @@ def main():
     if opts.action in ("preview", "install", "remove-hooks"):
         apply(opts.action)
     if opts.action == "doctor":
-        print("ContextDuet 7.0.1 ·", sys.platform, "· Python", sys.version.split()[0])
+        print("ContextDuet 7.0.2 ·", sys.platform, "· Python", sys.version.split()[0])
         sys.path.insert(0, str(SOURCE/"scripts"))
         import portable_isolation
         ok, reason = portable_isolation.probe(Path.cwd().resolve())
@@ -619,7 +644,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@7.0.1 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@7.0.2 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

@@ -23,6 +23,7 @@ import portable_service
 import portable_fs
 import protect
 import relay
+import webcheck
 
 IDLE = 900
 PHASES = {'open':'작업 중','merging':'병합 중','merged':'병합 완료','restored':'복구 완료',
@@ -62,11 +63,21 @@ class Parallel(duet.Session):
                 reasons.append(app+' 완료 후 변경됨')
         if not self.scan['files']:
             return '반영할 변경이 없습니다.',False
+        if not reasons and self.data['phase']=='open':
+            for side in duet.SIDES:
+                if always.coordination.missed_after_timeout(self.root,cfg,side):
+                    return duet.NAMES[side]+' 종료 후 새 결정 도착 · 같은 대화에서 확인하거나 검토 후 재시도하세요.',True
+            notice = self.dependencies()
+            if notice:
+                return notice,False
         if self.data['phase']=='stopped':
             reasons.append('세션 중단')
         if self.data.get('retrySeq')==cfg['seq']:
             reasons.append('검사 중단 후 변경 확인 필요')
         return ' · '.join(reasons),bool(reasons)
+
+    def dependencies(self):
+        return webcheck.dependency_notice(self.root, [f['path'] for f in self.scan['files']])
 
     def approve(self,cfg):
         self.approval=(self.folder.parent.parent,self.name,cfg['seq'])
@@ -108,6 +119,7 @@ class Runtime:
         self.session = cls(root,cfg['name'])
         self.position = 0
         self.checked_seq = None
+        self.waiting_dependencies = False
         self.web_error = ''
         self.server = None
         self.closing = threading.Event()
@@ -169,8 +181,14 @@ class Runtime:
                 session.feed(row)
             self.position = row['seq']
         self.cfg = cfg
-        if not self.parallel or self.checked_seq==cfg['seq']:
+        if not self.parallel:
             return
+        if self.checked_seq==cfg['seq']:
+            # Only poll package readiness. On recovery re-scan both trees and
+            # recheck completion, expiry and stamps before approving anything.
+            if not self.waiting_dependencies or self.session.dependencies():
+                return
+        self.waiting_dependencies = False
         pair=cfg['members']
         if not all(pair.get(side,{}).get('status')=='done' and pair[side].get('stamp')
                    for side in duet.SIDES):
@@ -186,8 +204,12 @@ class Runtime:
                 session.data['retrySeq']=cfg['seq']
                 session._save()
                 return
-            if session.data['phase']=='open' and not session._waiting(cfg)[0]:
-                session.approve(cfg)
+            if session.data['phase']=='open':
+                waiting, manual = session._waiting(cfg)
+                if not waiting:
+                    session.approve(cfg)
+                elif not manual and session.scan['files']:
+                    self.waiting_dependencies = True
 
     def summary(self):
         cfg = self.cfg
@@ -196,6 +218,8 @@ class Runtime:
         text = PHASES.get(phase,'대기')
         if phase=='open':
             text = ('두 앱 연결됨' if len(pair)==2 else '상대 대기')
+        if self.waiting_dependencies:
+            text='웹 의존성 대기'
         result = dict(project=self.root.name,branch=self.session.data['branch'] if self.parallel else self.session.branch,
                       phase=text,url=self.server.url,preview=bool(self.server.previews))
         for side in duet.SIDES:

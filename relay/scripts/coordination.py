@@ -12,9 +12,10 @@ import relay
 
 MAX_CONTINUATIONS = 2
 MAX_REWORK = 2
+IMPORTANT = ("decision", "api", "failure")
 
 
-def _session(root, cfg, side):
+def session(root, cfg, side):
     if not cfg or cfg['mode'] != 'parallel' or not cfg['share']:
         return
     store = relay.storage(root)
@@ -43,16 +44,16 @@ def _session(root, cfg, side):
 
 
 def view(root, cfg, side, path=None):
-    if not _session(root, cfg, side):
+    if not session(root, cfg, side):
         return []
     return peer.changes(root, cfg, side, path=path)
 
 
 def updates(root, cfg, side):
-    session = _session(root, cfg, side)
-    if not session:
+    active = session(root, cfg, side)
+    if not active:
         return []
-    links, room, source = session
+    links, room, source = active
     rows = []
     if room.get('members', {}).get(links.peer) == source['key']:
         draft = links.draft(source['key'], links.peer)
@@ -72,6 +73,15 @@ def turn_hash(value):
     return hashlib.sha256(str(value).encode()).hexdigest()[:24] if value else ''
 
 
+def missed_after_timeout(root, cfg, side):
+    member = cfg['members'][side]
+    turn = member.get('expiredPeer')
+    if not turn or cfg['members'].get(peer.OTHER[side], {}).get('turn') != turn:
+        return False
+    return any(row['kind'] in IMPORTANT and member.get('seen', {}).get(row['path']) != row['version']
+               for row in view(root, cfg, side))
+
+
 def deliver(root, cfg, side, note, *, stopping=False):
     member = cfg['members'][side]
     seen = member.get('seen', {})
@@ -79,7 +89,7 @@ def deliver(root, cfg, side, note, *, stopping=False):
     # Never bounce final replies between hosts or retry an unacknowledged batch.
     rows = view(root, cfg, side) if stopping else updates(root, cfg, side)
     for row in rows:
-        if stopping and row['kind'] not in ('decision', 'api', 'failure'):
+        if stopping and row['kind'] not in IMPORTANT:
             continue
         key = row.get('path') or ':'+row['kind']
         if seen.get(key) != row['version']:

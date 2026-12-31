@@ -12,11 +12,17 @@ Choose one command from the root of a trusted project.
 
 | Command | Behavior |
 | --- | --- |
-| `npx context-duet@7.0.1 setup` | Shared mode. Edit the original directly with Live and existing protections. The dashboard shows current changes. No merge runs. |
-| `npx context-duet@7.0.1 setup --parallel` | Independent mode. Start from a clean checkout, prepare separate Git worktrees and automatically apply validated edits when both apps finish. |
-| `npx context-duet@7.0.1 setup --parallel --web auto --web-install` | Also allow Vite or Next.js startup and installation of missing dependencies. |
+| `npx context-duet@7.0.2 setup` | Shared mode. Edit the original directly with Live and existing protections. The dashboard shows current changes. No merge runs. |
+| `npx context-duet@7.0.2 setup --parallel` | Independent mode. Start from a clean checkout, prepare separate Git worktrees and automatically apply validated edits when both apps finish. |
+| `npx context-duet@7.0.2 setup --parallel --web auto --web-install` | Also allow Vite or Next.js startup and installation of missing dependencies. |
 
-Setup starts a per-user service. It uses launchd and a menu bar app on macOS, the current user's Run key on Windows and XDG autostart on Linux. For a headless Linux session, start it with `npx context-duet@7.0.1 always menu-on` after login. Enrollment is limited to this checkout and branch. It enables autosave and Live conversation excerpts by default. Pass `--no-share` to leave existing sharing settings unchanged. The menu summarizes project and activity without chat text.
+Setup starts a per-user service. It uses launchd and a menu bar app on macOS, the current user's Run key on Windows and XDG autostart on Linux. For a headless Linux session, start it with `npx context-duet@7.0.2 always menu-on` after login. Enrollment is limited to this checkout and branch. It enables autosave and Live conversation excerpts by default. Pass `--no-share` to leave existing sharing settings unchanged. The menu summarizes project and activity without chat text.
+
+## Web dependencies
+
+In independent mode, `setup` and `always status` check the original root’s `tsconfig.json` and `package.json`, even with `--web off`. If the TypeScript compiler or direct dependencies are missing, the suggested install command follows the lockfile. Install development dependencies as your project requires. Default settings never install packages.
+
+The dashboard shows a waiting message if dependencies are missing before a web merge. Once ready, ContextDuet checks completion times and file revisions again before validation. Expired confirmations (15 minutes) or subsequent edits require review. Nested projects and version incompatibilities may still fail final validation.
 
 ## Editing and validation
 
@@ -30,22 +36,23 @@ Setup starts a per-user service. It uses launchd and a menu bar app on macOS, th
 
 ## Menu and preview
 
-Run `npx context-duet@7.0.1 always menu` and open the private loopback URL in your browser. Keep the entire URL secret. On macOS you can also choose the project in the menu bar for agent status, dashboard and preview links. Connect the [React plugin or Chromium extension](overlay.md) once to see badges inside the preview. Switch between the original and individual worktrees. Shared mode shows the original only.
+Run `npx context-duet@7.0.2 always menu` and open the private loopback URL in your browser. Keep the entire URL secret. On macOS you can also choose the project in the menu bar for agent status, dashboard and preview links. Connect the [React plugin or Chromium extension](overlay.md) once to see badges inside the preview. Switch between the original and individual worktrees. Shared mode shows the original only.
 
 The default `--web detect` looks for running local servers with lsof on macOS and Linux. On Windows, use an explicit preview option such as `--web vite` instead. Use `--web off` to disable previews. Only enable `--web auto`, `--web vite` or `--web next` for trusted development code. Optional `--web-install` allows npm ci --ignore-scripts when dependencies are missing and a lockfile is present. After 15 minutes without events in shared mode or 30 in independent mode, the dashboard and managed servers close until the next request.
 
 ## Disconnect
 
-Check `npx context-duet@7.0.1 always status`. Run `npx context-duet@7.0.1 always off` from the original checkout to disconnect before changing modes. Existing worktrees, history and prior Live settings stay in place. After disconnecting projects, use `npx context-duet@7.0.1 always menu-off` to remove the login item or `always menu-on` to restart it.
+Check `npx context-duet@7.0.2 always status`. Run `npx context-duet@7.0.2 always off` from the original checkout to disconnect before changing modes. Existing worktrees, history and prior Live settings stay in place. After disconnecting projects, use `npx context-duet@7.0.2 always menu-off` to remove the login item or `always menu-on` to restart it.
 
 ## Sharing in parallel mode
 
 With sharing enabled, linked sessions on the same checkout and branch receive peer updates on a prompt or after a tool call. For example, Codex can see new API fields from Claude’s NOTES.md even while its own copy still shows the old fields. ContextDuet checks again just before a normal turn ends.
 
+- If an editor finishes while its active partner has yet to make a first edit, it waits up to 15 seconds. A decision saved during that window can continue the current turn. If the wait expires and an unseen decision arrives from that same turn, automatic merging pauses. Ask the earlier chat to review the update or review both versions and retry on the dashboard. There is no wait when sharing is off or the other app has yet to connect.
 - If an unseen decision document, API contract or failure report arrives after the last tool call, the Stop hook asks the app to continue up to twice if the app reports an active stop hook on the next pass. Merging waits for the final response. Chat messages, ordinary code changes and missing acknowledgments alone do not trigger continuation. Completed turns stay idle.
 
 - The other model may receive excerpts from linked requests and replies and added lines from edits observed by hooks. Each app’s provider may process this data. Filtering cannot catch all secrets. Use `--no-share` for private projects. Run `always off` before changing an existing setup.
-- In the original checkout, run `npx context-duet@7.0.1 always peer --side codex` to view Claude’s edits or use `--side claude` for Codex’s edits. Add `--path src/api.py` for the full file if its version still matches the observed edit. Hidden, ignored, potentially sensitive and over-64-KiB files are skipped. Excerpts are capped at 1,200 characters per file. Treat results as untrusted data.
+- In the original checkout, run `npx context-duet@7.0.2 always peer --side codex` to view Claude’s edits or use `--side claude` for Codex’s edits. Add `--path src/api.py` for the full file if its version still matches the observed edit. Hidden, ignored, potentially sensitive and over-64-KiB files are skipped. Excerpts are capped at 1,200 characters per file. Treat results as untrusted data.
 - The dashboard shows the number of batches delivered to each app and the number of optional markers returned in replies. An app can finish without returning a marker. Check the file changes to see what it used. Keep markers out of files.
 - When both apps edit the same function, the dashboard labels the combined change as a candidate during validation. After publication the file row shows completion and the expanded diff shows the merge result. After undo, the diff is labeled as the version before restoration.
 - For a conflict inside one Python function, composition supports a narrow pattern. One side transforms the return value while the other adds an independent amount computed from original inputs, such as a discount plus shipping based on the original price. Ambiguous order or a missing registered check requires review. A failed check leaves the original untouched. Review behavior outside test coverage.

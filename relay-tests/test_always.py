@@ -64,8 +64,11 @@ class AlwaysTests(unittest.TestCase):
     def test_no_command_pair_and_delegated_tool_undo(self):
         rt=self.setup_pair()
         self.assertIn(str(rt.session.trees['claude']),self.fire('cl','change'))
-        self.edit(rt,'cx','home.txt','new')
+        self.edit(rt,'cx','home.txt','new',stop=False)
         self.edit(rt,'cl','other.txt','two')
+        late=self.fire('cx','done','Stop',raw=True)
+        self.assertIn('other.txt',late['reason'])
+        self.fire('cx','done','Stop',raw=True,stop_hook_active=True)
         rt.sync()
         rt.session.join(15)
         self.assertEqual(rt.session.state()['phase'],'merged',rt.session.state()['message'])

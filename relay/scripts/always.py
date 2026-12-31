@@ -13,6 +13,7 @@ import conflicts
 import duet
 import guard
 import live
+import peer
 import protect
 import portable_fs
 import relay
@@ -279,7 +280,46 @@ def _complete(tree,base,member):
         member['review']=not names
 
 
-def handle(root, records, agent, key, event, turn):
+FIRST_EDIT_GRACE = 15
+
+
+def wait_for_first_edit(root, records, agent, key, event, turn):
+    """Keep one editing host alive without holding the checkout lock.
+
+    Only watch atomic metadata here. handle() revalidates membership and
+    reads any shareable content under the lock, as on an ordinary Stop.
+    """
+    if (not turn or event.get('stop_hook_active') or event.get('error')
+            or not (event.get('last_assistant_message') or '').strip()):
+        return
+    cfg = read(records)
+    if not cfg or cfg['mode'] != 'parallel' or not cfg['share']:
+        return
+    side = ROLES[agent]
+    other = peer.OTHER[side]
+    member = cfg['members'].get(side)
+    source = cfg['members'].get(other)
+    if (not member or member['key'] != key or member['turn'] != coordination.turn_hash(turn)
+            or member['status'] != 'working' or not member.get('edited') or member.get('continued')
+            or not source or source['status'] != 'working' or source.get('edited')
+            or not source['turn'] or time.time()-source['time'] >= 60
+            or not coordination.session(root, cfg, side)):
+        return
+    deadline = time.monotonic() + FIRST_EDIT_GRACE
+    while time.monotonic() < deadline:
+        time.sleep(.15)
+        current = read(records)
+        if (not current or current['name'] != cfg['name'] or not current['share']
+                or current['members'].get(side) != member):
+            return
+        partner = current['members'].get(other)
+        if (not partner or partner['key'] != source['key'] or partner['turn'] != source['turn']
+                or partner['status'] != 'working' or partner.get('edited')):
+            return
+    return source['turn']
+
+
+def handle(root, records, agent, key, event, turn, *, expired_peer=None):
     """Return (consumed, prompt hint). Called with the checkout lock, never grant permission."""
     cfg = read(records)
     kind = event['hook_event_name']
@@ -334,6 +374,9 @@ def handle(root, records, agent, key, event, turn):
                         return True,''
         member.update(status='done' if ok else 'interrupted',time=now)
         if parallel and ok and turn:
+            if expired_peer:
+                member['expiredPeer'] = expired_peer
+                note(cfg,side,'timeout','상대 첫 편집 대기 종료 · 뒤늦은 결정은 병합 전 확인')
             try:
                 _complete(tree,cfg['base'],member)
             except duet.ERRORS as exc:

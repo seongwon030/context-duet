@@ -218,6 +218,17 @@ def capture(agent, event):
     folder = records / ".drafts"
     path = folder / (key + ".json")
     turn_id = event.get("turn_id") or event.get("prompt_id") or ""
+    expired_peer = None
+    if kind == "Stop" and relay.checked(records / ".always-on"):
+        import always
+        # The other host needs this same lock to publish its first revision.
+        if __name__ == "__main__" and os.name != "nt":
+            signal.setitimer(signal.ITIMER_REAL, always.FIRST_EDIT_GRACE + 1.5)
+        try:
+            expired_peer = always.wait_for_first_edit(root, records, agent, key, event, turn_id)
+        finally:
+            if __name__ == "__main__" and os.name != "nt":
+                signal.setitimer(signal.ITIMER_REAL, 1.5)
     with locked(store):
         if kind == "PreToolUse" and (store / ".transaction").exists():
             guard.deny("미완료된 반영이 있습니다. 터미널에서 transaction recover를 확인하세요.")
@@ -250,7 +261,7 @@ def capture(agent, event):
         hint = ""
         if relay.checked(records / ".always-on"):
             import always
-            consumed, hint = always.handle(root, records, agent, key, event, turn_id)
+            consumed, hint = always.handle(root, records, agent, key, event, turn_id, expired_peer=expired_peer)
             if consumed:
                 return
         if not enabled(records):

@@ -1,6 +1,7 @@
-"""Read local packages only inside the validation sandbox. Never install into a checkout."""
+"""Inspect package presence without execution. Run checks only in the validation sandbox."""
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import shutil
@@ -22,6 +23,54 @@ _SCRIPT = Path(__file__).with_suffix(".cjs")
 # The npm CLI runs directly from the archive. Installed skills have a sibling bundle.
 if not _SCRIPT.is_file():
     _SCRIPT = _SCRIPT.parents[1] / "bundle" / "scripts" / _SCRIPT.name
+
+
+def _missing_direct(manifest, modules):
+    if manifest.is_symlink() or not manifest.is_file() or manifest.stat().st_size > 1024*1024:
+        return False
+    try:
+        data = json.loads(manifest.read_bytes())
+    except (ValueError, RecursionError):
+        return False  # Invalid manifests go through ordinary validation.
+    if not isinstance(data, dict):
+        return False
+    optional = data.get('optionalDependencies', {})
+    for section in ('dependencies', 'devDependencies'):
+        packages = data.get(section)
+        if not isinstance(packages, dict):
+            continue
+        for name in packages:
+            if isinstance(optional, dict) and name in optional:
+                continue
+            if re.fullmatch(r'(?:@[\w.-]+/)?[\w-][\w.-]*', name) and len(name) <= 214:
+                if not (modules/name/'package.json').is_file():
+                    return True
+    return False
+
+
+def dependency_notice(root, edits=None):
+    """Read-only check. Final validation always runs against the actual candidate."""
+    if edits is not None and not any(name.endswith(WEB) for name in edits):
+        return ''
+    modules = root/'node_modules'
+    if os.path.lexists(modules) and (portable_fs.is_link(modules.lstat()) or not modules.is_dir()):
+        return '웹 검사 대기 · 원본의 node_modules는 연결이 아닌 실제 폴더여야 합니다.'
+    missing = ''
+    config = root/'tsconfig.json'
+    if (config.is_file() and not config.is_symlink() and
+            not (modules/'typescript/lib/typescript.js').is_file()):
+        missing = 'typescript'
+    elif (edits is None or any(name.endswith(CODE) for name in edits)) and _missing_direct(
+            root/'package.json', modules):
+        missing = 'node_modules'
+    if not missing:
+        return ''
+    command = next((cmd for lock, cmd in (
+        ('pnpm-lock.yaml','pnpm install'), ('yarn.lock','yarn install'),
+        ('bun.lock','bun install'), ('bun.lockb','bun install'),
+        (LOCK,'npm ci' if not modules.exists() else 'npm install')) if (root/lock).is_file()), 'npm install')
+    return (f'웹 검사 대기 · {missing} 누락. 원본에서 프로젝트 의존성을 준비하세요 '
+            f'({command}, 개발 의존성 포함). 준비되면 자동으로 다시 확인합니다.')
 
 
 def _tool(root, name):

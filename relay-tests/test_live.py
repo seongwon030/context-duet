@@ -23,7 +23,7 @@ class LiveTests(base.unittest.TestCase):
         data.update(extra)
         p = subprocess.run([sys.executable,"-I","-S","-B","-X","utf8",str(base.SCRIPT.with_name("autosave.py")),agent],
                            cwd=self.home,env=self.env,input=json.dumps(data),text=True,
-                           capture_output=True,timeout=4)
+                           capture_output=True,timeout=20 if kind=="Stop" else 4)
         self.assertEqual((p.returncode,p.stderr),(0,""))
         if raw:
             return json.loads(p.stdout) if p.stdout else {}

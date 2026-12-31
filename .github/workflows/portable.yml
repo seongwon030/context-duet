@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, ubuntu-22.04]
+        os: [windows-2022, windows-latest, ubuntu-22.04, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:

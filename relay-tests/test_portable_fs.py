@@ -32,6 +32,25 @@ class Portable(unittest.TestCase):
                         GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
         subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.root, env=self.env, check=True)
 
+    def test_windows_default_owner_is_limited_to_current_token(self):
+        import portable_fs
+        user, stranger, admins = "S-1-5-21-1001", "S-1-5-21-1002", "S-1-5-32-544"
+        self.assertTrue(portable_fs.matches_windows_owner(user, user, admins))
+        self.assertTrue(portable_fs.matches_windows_owner(admins, user, admins))
+        self.assertFalse(portable_fs.matches_windows_owner(admins, user, user))
+        self.assertFalse(portable_fs.matches_windows_owner(stranger, user, admins))
+        self.assertFalse(portable_fs.matches_windows_owner(stranger, user, stranger))
+
+    @unittest.skipUnless(os.name == "nt", "requires native Windows security descriptors")
+    def test_windows_default_owner_and_inherited_private_acl(self):
+        path = self.state / "new.txt"
+        path.write_bytes(b"private")
+        self.assertTrue(relay.checked(path))
+        subprocess.run(["icacls", str(path), "/grant", "*S-1-1-0:(R)"],
+                       check=True, stdout=subprocess.DEVNULL)
+        with self.assertRaises(ValueError):
+            relay.checked(path)
+
     def test_hardlinked_record_is_not_private(self):
         file = self.state / "private"
         backups.atomic(file, b"data", 0o600)

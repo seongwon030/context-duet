@@ -53,7 +53,7 @@ class Portable(unittest.TestCase):
                          cwd=str(self.repo), prompt='연결 전')
             proc = subprocess.run(shell, cwd=self.repo, env=self.env, input=json.dumps(event).encode(),
                                   capture_output=True, timeout=10)
-            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.returncode, 0, (app, proc.stderr, proc.stdout[:500]))
             self.assertEqual(proc.stdout, b'')
             self.assertEqual(sum(map(len,hooks.values())),5)
             self.assertTrue((self.home/app/'skills/relay/scripts/portable_fs.py').exists())

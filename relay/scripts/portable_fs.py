@@ -6,6 +6,11 @@ import re
 import stat
 
 
+def matches_windows_owner(owner, user, default_owner):
+    # Elevated tokens can create files owned by BUILTIN\Administrators.
+    return owner == user or owner == default_owner == "S-1-5-32-544"
+
+
 def windows_executable(name):
     """Pin host tools to absolute PATH entries before Windows searches the working directory."""
     suffixes = (".exe", ".cmd") if name in ("npm", "codex", "claude") else (".exe",)
@@ -197,15 +202,19 @@ if os.name == "nt":
         finally:
             kernel.LocalFree(text)
 
-    @lru_cache(maxsize=1)
-    def _user_sid():
+    TOKEN_USER = 1
+    TOKEN_OWNER = 4
+
+    @lru_cache(maxsize=2)
+    def _token_sid(info_class):
+        # Both TOKEN_USER and TOKEN_OWNER start with a SID pointer.
         token = HANDLE()
         _require(advapi.OpenProcessToken(HANDLE(-1), 8, byref(token)))
         try:
             size = wintypes.DWORD()
-            advapi.GetTokenInformation(token, 1, None, 0, byref(size))
+            advapi.GetTokenInformation(token, info_class, None, 0, byref(size))
             data = ctypes.create_string_buffer(size.value)
-            _require(advapi.GetTokenInformation(token, 1, data, size, byref(size)))
+            _require(advapi.GetTokenInformation(token, info_class, data, size, byref(size)))
             return _sid_text(HANDLE.from_buffer(data))
         finally:
             kernel.CloseHandle(token)
@@ -217,8 +226,8 @@ if os.name == "nt":
         if status:
             raise ctypes.WinError(status)
         try:
-            sid = _user_sid()
-            if not owner.value or _sid_text(owner) != sid:
+            sid = _token_sid(TOKEN_USER)
+            if not owner.value or not matches_windows_owner(_sid_text(owner), sid, _token_sid(TOKEN_OWNER)):
                 return False
             if not private:
                 return True
@@ -244,7 +253,7 @@ if os.name == "nt":
 
     def _mkdir_windows(path):
         # Set a protected inheritable user DACL at creation, even on Python <3.13.
-        sid = _user_sid()
+        sid = _token_sid(TOKEN_USER)
         sddl = f"O:{sid}D:P(A;OICI;FA;;;{sid})"
         descriptor = HANDLE()
         _require(advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(

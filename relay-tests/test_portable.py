@@ -70,7 +70,7 @@ class Portable(unittest.TestCase):
         messages = [dict(id=1,method='initialize'),dict(id=2,method='tools/list'),dict(id=3,method='ping')]
         body = ''.join(json.dumps(dict(jsonrpc='2.0',**m))+'\n' for m in messages)
         results = [json.loads(s)['result'] for s in self.call('mcp', body=body).splitlines()]
-        self.assertEqual(results[0]['serverInfo']['version'],'7.0.0')
+        self.assertEqual(results[0]['serverInfo']['version'],json.loads((ROOT/'package.json').read_bytes())['version'])
         self.assertEqual({t['name'] for t in results[1]['tools']},{'send','list','resume'})
         self.assertEqual(results[2],{})
 

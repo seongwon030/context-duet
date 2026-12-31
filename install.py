@@ -402,6 +402,15 @@ V610 = {
 }
 
 
+# Files changed since the published 7.0.0 package.
+V700 = {
+    "SKILL.md": "d0cf8b34004cb3be07b4e5de15aed8162c7045abf81d32fc482cc216a0a9c083",
+    "scripts/always_setup.py": "7584f259d93498e00871c358276a9dc6c80eb145100c3f0bd788a562ec77fdcb",
+    "scripts/duet_mcp.py": "9ee807fbbdf032afacefa4a8b87dbefbfc2f51d07b3f77226a70a3e244d5afd6",
+    "scripts/relay.py": "addbafd19e661a4d35e960cd9f658459bf6d1fed46485badf73fdbaa20c89641"
+}
+
+
 def current(path):
     def linked(p):
         if os.name == "nt" and os.path.lexists(p):
@@ -490,7 +499,7 @@ def changes(remove):
                     if not (source/rel).is_file():
                         raise ValueError("웹 검사기가 없습니다. 저장소에서 npm ci 및 npm run build를 실행하세요.")
                 new = (source/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel), V700.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -585,7 +594,7 @@ def main():
     if opts.action in ("preview", "install", "remove-hooks"):
         apply(opts.action)
     if opts.action == "doctor":
-        print("ContextDuet 7.0.0 ·", sys.platform, "· Python", sys.version.split()[0])
+        print("ContextDuet 7.0.1 ·", sys.platform, "· Python", sys.version.split()[0])
         sys.path.insert(0, str(SOURCE/"scripts"))
         import portable_isolation
         ok, reason = portable_isolation.probe(Path.cwd().resolve())
@@ -610,7 +619,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@7.0.0 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@7.0.1 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

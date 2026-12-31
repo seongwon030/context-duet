@@ -2,17 +2,17 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.seongwon030/contextduet",
   "title": "ContextDuet",
-  "description": "Save, list and resume Codex handoffs shared with Claude Code in Git on macOS, Linux and Windows.",
+  "description": "Codex와 Claude Code 사이에서 작업 인계문을 저장하고 목록을 확인하거나 작업을 이어갑니다.",
   "repository": {
     "url": "https://github.com/seongwon030/context-duet",
     "source": "github"
   },
-  "version": "7.0.0",
+  "version": "7.0.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "context-duet",
-      "version": "7.0.0",
+      "version": "7.0.1",
       "transport": { "type": "stdio" },
       "packageArguments": [
         { "type": "positional", "value": "mcp" }

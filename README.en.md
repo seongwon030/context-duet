@@ -1,14 +1,21 @@
-# ContextDuet
+<h1 align="center">
+  <a href="https://seongwon030.github.io/context-duet/en.html">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="site/assets/wordmark-dark.svg">
+      <img src="site/assets/wordmark-light.svg" width="330" alt="ContextDuet">
+    </picture>
+  </a>
+</h1>
 
-**Give Codex and Claude Code separate tasks in one Git project.** Each app edits its own Git worktree. ContextDuet shares decisions and code excerpts as they work, then checks the combined changes and applies them to your original checkout.
+**Codex and Claude Code. One shared project.** Each agent edits its own Git worktree. ContextDuet shares decisions and code excerpts between them, then automatically merges changes that pass your checks.
 
-[한국어](README.md) · **English** · [User guide](docs/always.md)
+[한국어](README.md) · **English** · [Website](https://seongwon030.github.io/context-duet/en.html) · [User guide](docs/always.md)
 
 [![npm](https://img.shields.io/npm/v/context-duet?color=cb3837)](https://www.npmjs.com/package/context-duet) ![macOS, Windows, Linux](https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-252931) [![MCP Registry](https://img.shields.io/badge/MCP-Registry-5a67d8)](https://registry.modelcontextprotocol.io/?q=ContextDuet) [![MIT License](https://img.shields.io/badge/license-MIT-16856a)](LICENSE)
 
-![Codex adds shipping and Claude Code adds discounts. The dashboard shows the merged calculation.](docs/assets/dashboard-en.gif)
+[![Codex and Claude Code share shipping and coupon thresholds and merge both edits to the same file](site/assets/demo-en.gif)](https://seongwon030.github.io/context-duet/media/duet-en.mp4)
 
-*Checkout demo on the 5.3.2 dashboard with English captions.*
+**[▶ Watch the 30-second demo](https://seongwon030.github.io/context-duet/media/duet-en.mp4)** · A silent animation based on a 7.0.2 checkout run.
 
 ## Install
 

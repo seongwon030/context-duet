@@ -1,14 +1,21 @@
-# ContextDuet
+<h1 align="center">
+  <a href="https://seongwon030.github.io/context-duet/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="site/assets/wordmark-dark.svg">
+      <img src="site/assets/wordmark-light.svg" width="330" alt="ContextDuet">
+    </picture>
+  </a>
+</h1>
 
-**Codex와 Claude Code로 한 프로젝트를 동시에 개발하세요.** 두 앱이 별도의 Git 워크트리에서 작업하는 동안 ContextDuet이 바뀐 요구사항과 코드 일부를 공유합니다. 검사를 통과한 변경은 자동으로 병합합니다.
+**Codex와 Claude Code, 한 프로젝트에서 함께.** 두 앱이 별도 Git 작업 폴더에서 편집하면서 결정과 코드 일부를 공유합니다. 작업이 끝나면 검사를 통과한 변경을 자동으로 병합합니다.
 
-**한국어** · [English](README.en.md) · [사용 가이드](docs/always.ko.md)
+**한국어** · [English](README.en.md) · [홈페이지](https://seongwon030.github.io/context-duet/) · [사용 가이드](docs/always.ko.md)
 
 [![npm](https://img.shields.io/npm/v/context-duet?color=cb3837)](https://www.npmjs.com/package/context-duet) ![macOS, Windows, Linux](https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-252931) [![MCP Registry](https://img.shields.io/badge/MCP-Registry-5a67d8)](https://registry.modelcontextprotocol.io/?q=ContextDuet) [![MIT License](https://img.shields.io/badge/license-MIT-16856a)](LICENSE)
 
-![Codex가 배송비를, Claude Code가 할인을 구현하고 대시보드에서 병합 결과를 확인하는 모습](docs/assets/dashboard-ko.gif)
+[![Codex와 Claude Code가 배송과 쿠폰 조건을 공유하고 같은 파일의 두 변경을 병합하는 과정](site/assets/demo-ko.gif)](https://seongwon030.github.io/context-duet/media/duet-ko.mp4)
 
-*결제 기능을 나눠 구현하는 예시 · 대시보드 5.3.2*
+**[▶ 30초 데모 보기](https://seongwon030.github.io/context-duet/media/duet-ko.mp4)** · 7.0.2 실행 사례를 재구성한 무음 영상입니다.
 
 ## 설치
 

@@ -1,6 +1,6 @@
 # ContextDuet
 
-한국어가 기본 언어로 바뀌었습니다. [한국어 README](README.md) · [English](README.en.md)
+[홈페이지](https://seongwon030.github.io/context-duet/) · [30초 데모](https://seongwon030.github.io/context-duet/media/duet-ko.mp4) · [한국어 README](README.md) · [English](README.en.md)
 
 ## 설치
 

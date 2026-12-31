@@ -286,11 +286,12 @@ def scan(root: Path, base: str, trees: dict, *, rejected=None, folder=None) -> d
     independent = _independent(rows, conflicts, registered) if not prior else set()
     return dict(files=files, revision=revision, sides=sides, independent=sorted(independent),
                 agent=bool(registered and registered.get('agent') is True and not prior),
+                intent=bool(registered and registered.get('intent') is True and not prior),
                 published=sorted(prior['entries']) if prior else [])
 
 
 @_checked
-def resolution_inputs(root, base, trees, folder, revision, conflicts, approval):
+def resolution_inputs(root, base, trees, folder, revision, conflicts, approval, *, intent=False):
     """Copy a consented snapshot. Never hold the checkout lock during inference."""
     store = _ready(root, folder)
     with autosave.locked(store):
@@ -304,8 +305,16 @@ def resolution_inputs(root, base, trees, folder, revision, conflicts, approval):
         if protect.load(folder, PARTIAL) or relay.checked(folder / UNDO):
             return {}
         _, current, rows, _, registered, _ = _inputs(root, base, trees)
-        if current != revision or not registered or registered.get('agent') is not True:
+        if current != revision or not registered or registered.get('intent' if intent else 'agent') is not True:
             return {}
+        if intent:
+            # Do not let a worker replace the oracle used to choose its own result.
+            if len(rows) != 1 or set(rows) != conflicts:
+                return {}
+            path, = rows
+            if (any(Path(arg).as_posix() == path for arg in registered['argv'])
+                    or re.search(r'(?i)(^|[./_-])(__tests__|tests?|specs?|verify|checks?|package|tsconfig|scripts)([./_-]|$)', path)):
+                return {}
         return {n:rows[n] for n in conflicts}
 
 
@@ -352,7 +361,7 @@ def _available(root, store, changes):
 
 @_checked
 def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choices: dict, *,
-          approval=None, rejected=None, partial=False) -> dict:
+          approval=None, rejected=None, partial=False, trial=False, evidence=None) -> dict:
     store = _ready(root, folder)
     with autosave.locked(store):
         if approval:
@@ -407,13 +416,23 @@ def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choic
             except ValueError as exc:
                 raise safety.CandidateFailure(str(exc), path) from exc
         _available(root, store, changes)
-        verify = safety.validate(root, store, changes, duet=True, required_config=registered, partial=partial)
+        try:
+            verify = safety.validate(root, store, changes, duet=True, required_config=registered, partial=partial, trial=trial)
+        except safety.CandidateFailure as exc:
+            if trial and getattr(exc, 'check_exit', None) == 1:
+                return dict(passed=False)
+            raise
+        if trial:
+            verify()
+            return dict(passed=True)
         created = {}
 
         def validate():
             if _inputs(root, base, trees, prior)[1] != revision:
                 raise ValueError("검사 중 작업 내용이 바뀌었습니다.")
             verify()
+            if evidence:
+                evidence()
 
         def complete():
             if any(_worker(trees[s], base)[0] != sides[s] for s in SIDES):

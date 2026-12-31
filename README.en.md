@@ -22,9 +22,9 @@
 Install Git, Python 3.9+, Node.js and npm. Sign in to both apps. The macOS menu bar also requires Xcode Command Line Tools.
 
 ```sh
-npx context-duet@7.1.0 preview
-npx context-duet@7.1.0 install
-npx context-duet@7.1.0 doctor
+npx context-duet@7.2.0 preview
+npx context-duet@7.2.0 install
+npx context-duet@7.2.0 doctor
 ```
 
 Codex hooks run outside the sandbox. Review and approve the [five hooks](docs/reference.md#install). Check that `doctor` reports **5/5** for both Codex and Claude Code.
@@ -34,7 +34,7 @@ Codex hooks run outside the sandbox. Review and approve the [five hooks](docs/re
 > By default, ContextDuet saves chats unencrypted in `~/.relay/` and shares chat and code excerpts with the other model. Add `--no-share` to skip enabling sharing. [Storage and privacy](docs/reference.md#storage-and-privacy)
 
 ```sh
-npx context-duet@7.1.0 setup --parallel
+npx context-duet@7.2.0 setup --parallel
 ```
 
 For separate calculations in the same function, opt into [Codex conflict resolution](docs/always.md#resolve-conflicts-inside-a-function). Your project check must pass before publication.
@@ -50,6 +50,6 @@ Open **the same original folder and branch** in both apps. Start a new chat in e
 
 When Claude Code records the new field name `amountKRW` in `NOTES.md`, Codex can pick it up on the next prompt or after a tool call and update the checkout page.
 
-Run `npx context-duet@7.1.0 always menu` to find the dashboard. When both apps finish, changes that pass checks merge automatically. **You decide when to commit.** Resolve conflicts on the dashboard and [register project tests](docs/reference.md#register-a-project-test) before editing if you want them to run.
+Run `npx context-duet@7.2.0 always menu` to find the dashboard. When both apps finish, changes that pass checks merge automatically. **You decide when to commit.** Resolve conflicts on the dashboard and [register project tests](docs/reference.md#register-a-project-test) before editing if you want them to run.
 
-[Web preview](docs/overlay.md) · [Handoffs and MCP](docs/reference.md#manual-handoffs-and-mcp) · [Conflicts and undo](docs/duet.md) · [Compare with ContextRelay and others](docs/reference.md#how-contextduet-compares) · [Troubleshooting](docs/usage.md#troubleshooting-and-removal)
+[Same-variable conflicts](docs/always.md#same-variable) · [Web preview](docs/overlay.md) · [Handoffs and MCP](docs/reference.md#manual-handoffs-and-mcp) · [Conflicts and undo](docs/duet.md) · [Compare with ContextRelay and others](docs/reference.md#how-contextduet-compares) · [Troubleshooting](docs/usage.md#troubleshooting-and-removal)

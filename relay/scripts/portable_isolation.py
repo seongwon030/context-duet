@@ -86,7 +86,7 @@ def run(root, base, cwd, args, quiet, timeout=60):
     else:
         runtime = {"python": "python3", "nodejs": "node"}.get(args.runtime, args.runtime)
         argv = [runtime, *args.arguments]
-    output = subprocess.DEVNULL if quiet else None
+    output = getattr(args, "diagnostics", subprocess.DEVNULL) if quiet else None
     host_env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "TEMP", "TMP") if k in os.environ}
     with tempfile.TemporaryDirectory(prefix="duet-engine-") as config:
         if kind == "Docker":
@@ -106,7 +106,7 @@ def run(root, base, cwd, args, quiet, timeout=60):
         raise ValueError(f"Docker 격리 실행 불가 · 로컬 Linux 엔진과 {IMAGE} 이미지, 공유 경로를 확인하세요.")
     if rc in (126, 127):
         raise ValueError("격리 환경에서 실행 파일을 찾거나 시작하지 못했습니다.")
-    if kind == "Bubblewrap" and rc == 1:
+    if kind == "Bubblewrap" and rc == 1 and not getattr(args, 'trial', False):
         raise ValueError("Bubblewrap 격리 또는 프로젝트 검사 실패 · 사용자 네임스페이스 권한과 검사를 확인하세요.")
     return rc
 

@@ -30,14 +30,20 @@ from repo_state import compare, snapshot
 TTL = relay.DRAFT_TTL
 KEY = re.compile(r"[0-9a-f]{12}")
 REDACTED = "[민감할 수 있는 내용 생략]"
-def excerpt(text, limit):
+def excerpt(text, limit, *, keep_lines=False):
     if not isinstance(text, str) or not text.strip():
         return "[텍스트 없음]"
     if privacy.sensitive(text) or privacy.EXCERPT.search(text):
         return REDACTED
     text = re.sub(r"(~~~|\x60{3}).*?(?:\1|$)",
                   "[코드 생략]", text, flags=re.S)
-    text = " ".join(text.split())
+    if keep_lines and re.search(r"(?m)^[ \t]*(?:확정|DECISION)\s+", text):
+        # Never turn a following line into part of a confirmed policy.
+        text = "\n".join(" ".join(line.split()) for line in text.splitlines())
+        if len(text) > limit:
+            return REDACTED
+    else:
+        text = " ".join(text.split())
     return text[:limit] + (" …" if len(text) > limit else "")
 
 
@@ -352,7 +358,7 @@ def capture(agent, event):
         if kind == "UserPromptSubmit":
             if not prompt or (turn_id and turns and turns[-1]["id"] == turn_id):
                 return
-            turns.append(dict(id=turn_id, request=excerpt(prompt, 600), status="미완료"))
+            turns.append(dict(id=turn_id, request=excerpt(prompt, 600, keep_lines=True), status="미완료"))
             if relay.checked(records / ".live"):
                 try:
                     links = live.Links(store, agent, key, read, replace, root)

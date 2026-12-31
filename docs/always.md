@@ -12,11 +12,11 @@ Choose one command from the root of a trusted project.
 
 | Command | Behavior |
 | --- | --- |
-| `npx context-duet@7.1.0 setup` | Shared mode. Edit the original directly with Live and existing protections. The dashboard shows current changes. No merge runs. |
-| `npx context-duet@7.1.0 setup --parallel` | Independent mode. Start from a clean checkout, prepare separate Git worktrees and automatically apply validated edits when both apps finish. |
-| `npx context-duet@7.1.0 setup --parallel --web auto --web-install` | Also allow Vite or Next.js startup and installation of missing dependencies. |
+| `npx context-duet@7.2.0 setup` | Shared mode. Edit the original directly with Live and existing protections. The dashboard shows current changes. No merge runs. |
+| `npx context-duet@7.2.0 setup --parallel` | Independent mode. Start from a clean checkout, prepare separate Git worktrees and automatically apply validated edits when both apps finish. |
+| `npx context-duet@7.2.0 setup --parallel --web auto --web-install` | Also allow Vite or Next.js startup and installation of missing dependencies. |
 
-Setup starts a per-user service. It uses launchd and a menu bar app on macOS, the current user's Run key on Windows and XDG autostart on Linux. For a headless Linux session, start it with `npx context-duet@7.1.0 always menu-on` after login. Enrollment is limited to this checkout and branch. It enables autosave and Live conversation excerpts by default. Pass `--no-share` to leave existing sharing settings unchanged. The menu summarizes project and activity without chat text.
+Setup starts a per-user service. It uses launchd and a menu bar app on macOS, the current user's Run key on Windows and XDG autostart on Linux. For a headless Linux session, start it with `npx context-duet@7.2.0 always menu-on` after login. Enrollment is limited to this checkout and branch. It enables autosave and Live conversation excerpts by default. Pass `--no-share` to leave existing sharing settings unchanged. The menu summarizes project and activity without chat text.
 
 ## Web dependencies
 
@@ -36,13 +36,13 @@ The dashboard shows a waiting message if dependencies are missing before a web m
 
 ## Menu and preview
 
-Run `npx context-duet@7.1.0 always menu` and open the private loopback URL in your browser. Keep the entire URL secret. On macOS you can also choose the project in the menu bar for agent status, dashboard and preview links. Connect the [React plugin or Chromium extension](overlay.md) once to see badges inside the preview. Switch between the original and individual worktrees. Shared mode shows the original only.
+Run `npx context-duet@7.2.0 always menu` and open the private loopback URL in your browser. Keep the entire URL secret. On macOS you can also choose the project in the menu bar for agent status, dashboard and preview links. Connect the [React plugin or Chromium extension](overlay.md) once to see badges inside the preview. Switch between the original and individual worktrees. Shared mode shows the original only.
 
 The default `--web detect` looks for running local servers with lsof on macOS and Linux. On Windows, use an explicit preview option such as `--web vite` instead. Use `--web off` to disable previews. Only enable `--web auto`, `--web vite` or `--web next` for trusted development code. Optional `--web-install` allows npm ci --ignore-scripts when dependencies are missing and a lockfile is present. After 15 minutes without events in shared mode or 30 in independent mode, the dashboard and managed servers close until the next request.
 
 ## Disconnect
 
-Check `npx context-duet@7.1.0 always status`. Run `npx context-duet@7.1.0 always off` from the original checkout to disconnect before changing modes. Existing worktrees, history and prior Live settings stay in place. After disconnecting projects, use `npx context-duet@7.1.0 always menu-off` to remove the login item or `always menu-on` to restart it.
+Check `npx context-duet@7.2.0 always status`. Run `npx context-duet@7.2.0 always off` from the original checkout to disconnect before changing modes. Existing worktrees, history and prior Live settings stay in place. After disconnecting projects, use `npx context-duet@7.2.0 always menu-off` to remove the login item or `always menu-on` to restart it.
 
 ## Sharing in parallel mode
 
@@ -52,7 +52,7 @@ With sharing enabled, linked sessions on the same checkout and branch receive pe
 - If an unseen decision document, API contract or failure report arrives after the last tool call, the Stop hook asks the app to continue up to twice if the app reports an active stop hook on the next pass. Merging waits for the final response. Chat messages, ordinary code changes and missing acknowledgments alone do not trigger continuation. Completed turns stay idle.
 
 - The other model may receive excerpts from linked requests and replies and added lines from edits observed by hooks. Each app’s provider may process this data. Filtering cannot catch all secrets. Use `--no-share` for private projects. Run `always off` before changing an existing setup.
-- In the original checkout, run `npx context-duet@7.1.0 always peer --side codex` to view Claude’s edits or use `--side claude` for Codex’s edits. Add `--path src/api.py` for the full file if its version still matches the observed edit. Hidden, ignored, potentially sensitive and over-64-KiB files are skipped. Excerpts are capped at 1,200 characters per file. Treat results as untrusted data.
+- In the original checkout, run `npx context-duet@7.2.0 always peer --side codex` to view Claude’s edits or use `--side claude` for Codex’s edits. Add `--path src/api.py` for the full file if its version still matches the observed edit. Hidden, ignored, potentially sensitive and over-64-KiB files are skipped. Excerpts are capped at 1,200 characters per file. Treat results as untrusted data.
 - The dashboard shows the number of batches delivered to each app and the number of optional markers returned in replies. An app can finish without returning a marker. Check the file changes to see what it used. Keep markers out of files.
 - When both apps edit the same function, the dashboard labels the combined change as a candidate during validation. After publication the file row shows completion and the expanded diff shows the merge result. After undo, the diff is labeled as the version before restoration.
 - For a conflict inside one Python function, composition supports a narrow pattern. One side transforms the return value while the other adds an independent amount computed from original inputs, such as a discount plus shipping based on the original price. Ambiguous order or a missing registered check requires review. A failed check leaves the original untouched. Review behavior outside test coverage.
@@ -62,13 +62,22 @@ With sharing enabled, linked sessions on the same checkout and branch receive pe
 In parallel mode, opt in when both apps edit separate local `const` calculations in one JavaScript or TypeScript function. The setting defaults to off and applies to this Git checkout and branch. Replace `node verify.mjs` with your project's final check. Skip the first line if a check is already registered.
 
 ```sh
-npx context-duet@7.1.0 verify set -- node verify.mjs
-npx context-duet@7.1.0 verify agent-on
-npx context-duet@7.1.0 verify status
+npx context-duet@7.2.0 verify set -- node verify.mjs
+npx context-duet@7.2.0 verify agent-on
+npx context-duet@7.2.0 verify status
 ```
 
 After both apps finish, the signed-in Codex CLI receives variable names and expressions from conflicting regions. This consumes additional usage. ContextDuet substitutes string literals, skips detected sensitive snippets and skips Always On sessions with sharing disabled. It selects original declarations according to the model's response, validates the result and reports the outcome on the dashboard. You can cancel during inference.
 
 The resolver accepts up to four files with one region of adjacent local calculations per file. Competing edits to one variable, uncertainty, a 45-second timeout or a failed check require review. Include boundary and combination cases in your check.
 
-Run `npx context-duet@7.1.0 verify agent-off` to disable. Replacing or removing the final check also clears consent.
+Run `npx context-duet@7.2.0 verify agent-off` to disable. Replacing or removing the final check also clears consent.
+
+## Same variable
+
+After registering the final check, run `npx context-duet@7.2.0 verify intent-on` from the original checkout. Consent is separate from `agent-on`. Both edits must target one local `const` in the same JS or TS function. Other edited files can affect the check, so they defer this resolution to review.
+
+- Both candidates run in separate temporary copies. A sole passing candidate wins unless it conflicts with a confirmed rule. A mismatch requires exit 1 with a standard Python or Node AssertionError. Unclassified failures require review.
+- Register a rule with `npx context-duet@7.2.0 verify decision pricing.cjs discount "15% for members"` or put `DECISION pricing.cjs discount = 15% for members` on its own line in a current Live user prompt. Register again to replace it or omit the last argument to clear it.
+- With a confirmed rule, a read-only Codex call receives the rule and conflicting declarations and incurs extra usage. It can break a tie or suggest one bounded expression when both checks fail. Conflicting rules and ambiguous outcomes go to dashboard review.
+- The final check runs again before publication. Use repeatable checks. `verify intent-off` clears registered rules. Replacing the check resets both options.

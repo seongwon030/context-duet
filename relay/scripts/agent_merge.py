@@ -80,6 +80,29 @@ def _resolve(group, picks):
     return {'hunks':[{'text':''.join(selected[p]['text'] for p in picks)}]}
 
 
+def ask(prompt, payload, stop, record, consent):
+    """One read-only invocation, without passing local paths or test logs."""
+    if len(payload.encode()) > 16384:
+        return {}
+    with tempfile.TemporaryDirectory(prefix='duet-review-') as cwd:
+        if not consent() or stop.is_set():
+            return {}
+        output = duet_runner._invoke(COMMAND, Path(cwd), prompt + payload, 45, stop, threading.Event())
+    events = [json.loads(line) for line in output.splitlines()]
+    if not events or events[-1].get('type') != 'turn.completed' or stop.is_set():
+        return {}
+    usage = events[-1].get('usage') or {}
+    record({k:usage[k] for k in ('input_tokens','cached_input_tokens','output_tokens')
+            if type(usage.get(k)) is int and usage[k] >= 0})
+    items = [e['item'] for e in events if e.get('type') == 'item.completed']
+    # The CLI reports skill budget advisories as error items even when
+    # the turn completes successfully. Never accept tool actions.
+    if any(i.get('type') not in ('agent_message','reasoning','error') for i in items):
+        return {}
+    message, = [i['text'] for i in items if i.get('type') == 'agent_message']
+    return json.loads(message)
+
+
 def propose(rows, stop, record, *, consent=lambda: True):
     """Return every selection or leave the existing review path intact."""
     if not 0 < len(rows) <= 4:
@@ -89,25 +112,7 @@ def propose(rows, stop, record, *, consent=lambda: True):
         if not all(groups.values()) or stop.is_set():
             return {}
         payload = json.dumps([g[0] for g in groups.values()], ensure_ascii=False)
-        if len(payload.encode()) > 16384:
-            return {}
-        with tempfile.TemporaryDirectory(prefix='duet-review-') as cwd:
-            if not consent() or stop.is_set():
-                return {}
-            output = duet_runner._invoke(COMMAND, Path(cwd), PROMPT + payload, 45, stop, threading.Event())
-        events = [json.loads(line) for line in output.splitlines()]
-        if not events or events[-1].get('type') != 'turn.completed' or stop.is_set():
-            return {}
-        usage = events[-1].get('usage') or {}
-        record({k:usage[k] for k in ('input_tokens','cached_input_tokens','output_tokens')
-                if type(usage.get(k)) is int and usage[k] >= 0})
-        items = [e['item'] for e in events if e.get('type') == 'item.completed']
-        # The CLI reports skill budget advisories as error items even when
-        # the turn completes successfully. Never accept tool actions.
-        if any(i.get('type') not in ('agent_message','reasoning','error') for i in items):
-            return {}
-        message, = [i['text'] for i in items if i.get('type') == 'agent_message']
-        picks = json.loads(message)['choices']
+        picks = ask(PROMPT, payload, stop, record, consent)['choices']
         if not isinstance(picks, list) or len(picks) != len(groups):
             return {}
         decisions = {n:_resolve(g, p) for (n,g),p in zip(groups.items(), picks)}

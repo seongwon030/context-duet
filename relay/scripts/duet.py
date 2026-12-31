@@ -303,7 +303,7 @@ class Session:
     def _begin_merge(self, choices):
         import duet_merge
         conflicts = {f["path"] for f in self.scan["files"] if f["conflict"]}
-        automatic = bool(conflicts and not choices and self.scan.get("agent")
+        automatic = bool(conflicts and not choices and (self.scan.get("agent") or self.scan.get("intent"))
                          and not self.data.get("rejected") and self.data["phase"] in ("open", "running"))
         partial = bool(conflicts and not choices and self.scan.get("independent"))
         if conflicts and not choices and not partial and not automatic:
@@ -319,12 +319,16 @@ class Session:
             self._check()
             approval = getattr(self, "approval", None)
             selected = choices
+            guards = []
+            detail = ""
             if automatic:
                 import agent_merge
-                def inputs():
-                    return duet_merge.resolution_inputs(self.root, self.data["base"], self.trees,
-                                                        self.folder, revision, conflicts, approval)
-                rows = inputs()
+                import intent_merge
+                args = self.root, self.data["base"], self.trees, self.folder, revision
+                def inputs(intent=False):
+                    return duet_merge.resolution_inputs(*args, conflicts, approval, intent=intent)
+                def trial(candidate):
+                    return duet_merge.merge(*args, candidate, approval=approval, trial=True)["passed"]
                 def record(usage):
                     with self.lock:
                         self.data["agentUsage"] = usage
@@ -332,7 +336,23 @@ class Session:
                 with self.lock:
                     self.resolving = True
                 try:
-                    selected = agent_merge.propose(rows, self.stop, record, consent=lambda: inputs() == rows)
+                    selected = {}
+                    if self.scan.get("intent") and len(conflicts) == 1:
+                        rows = inputs(True)
+                        if rows:
+                            name, = conflicts
+                            try:
+                                group = intent_merge.calculation(name, rows[name][:3])
+                            except ValueError:
+                                group = None
+                            if group:
+                                registered = protect.load(self.store, safety.CONFIG)
+                                selected, detail = intent_merge.resolve(
+                                    self.root, approval, name, group, registered, trial, self.stop,
+                                    record, consent=lambda: inputs(True) == rows, guards=guards)
+                    if not detail and self.scan.get("agent"):
+                        rows = inputs()
+                        selected = agent_merge.propose(rows, self.stop, record, consent=lambda: inputs() == rows)
                 finally:
                     with self.lock:
                         self.resolving = False
@@ -340,23 +360,24 @@ class Session:
                     raise ValueError("자동 해결이 중단되었습니다.")
                 if not selected and not partial:
                     with self.lock:
-                        self._phase("conflict", "계산을 안전하게 합칠 수 없습니다. 충돌 구간을 검토하세요.")
+                        self._phase("conflict", detail or "계산을 안전하게 합칠 수 없습니다. 충돌 구간을 검토하세요.")
                     return
             is_partial = partial and not selected
             result = duet_merge.merge(self.root,self.data["base"],self.trees,self.folder,revision,selected,
-                                      partial=is_partial, approval=approval, rejected=self.data.get("rejected"))
+                                      partial=is_partial, approval=approval, rejected=self.data.get("rejected"),
+                                      evidence=guards[0] if guards else None)
             with self.lock:
                 self.data["tested"] = result["tested"]
                 for item in self.scan["files"]:
                     if item["path"] in result.get("resolved", {}):
                         item.update(conflict=False, composed=True,
-                                    reason="Codex가 양쪽 계산을 조합했습니다." if automatic else "검토한 변경을 반영했습니다.",
+                                    reason=(detail or "Codex가 양쪽 계산을 조합했습니다.") if automatic else "검토한 변경을 반영했습니다.",
                                     candidate=result["resolved"][item["path"]])
                 if is_partial:
                     self._phase("conflict",f'{result["count"]}개 파일을 먼저 반영했습니다. 남은 충돌을 검토하세요.')
                     self._refresh(True)
                     return
-                label = "Codex 자동 해결 · " if automatic and selected else ""
+                label = ((detail or "Codex 자동 해결") + " · ") if automatic and selected else ""
                 self._phase("merged",label + f'{result["count"]}개 파일을 원본 작업 폴더에 반영했습니다.')
         self._background(publish, stage="partial" if partial else "final")
 

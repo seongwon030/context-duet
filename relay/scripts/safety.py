@@ -130,7 +130,7 @@ class CandidateFailure(ValueError):
         self.path = path
 
 
-def validate(root, store, changes, *, duet=False, required_config=None, partial=False):
+def validate(root, store, changes, *, duet=False, required_config=None, partial=False, trial=False):
     stamp = snapshots.boundary(root, duet=duet)
     with tempfile.TemporaryDirectory(prefix="relay-check-") as folder:
         base = Path(folder).resolve()
@@ -165,13 +165,15 @@ def validate(root, store, changes, *, duet=False, required_config=None, partial=
                 raise ValueError("부분 검사를 등록하거나 최종 병합을 기다리세요.")
             privacy.check_command(command)
             args = SimpleNamespace(runtime="/bin/sh", arguments=["-c",shlex.join(command)],
-                                   command=command, packages=packages)
+                                   command=command, packages=packages, trial=trial)
             try:
                 isolate.launch(root, base, copy, "/bin/sh", args, quiet=True)
             except isolate.CheckExit as exc:
                 # A project-wide exit status does not identify a file in a batch.
                 path = next(iter(changes)) if len(changes) == 1 else None
-                raise CandidateFailure(str(exc), path) from exc
+                failure = CandidateFailure(str(exc), path)
+                failure.check_exit = getattr(exc, 'returncode', None)
+                raise failure from exc
             print("ContextDuet · 프로젝트 테스트 통과",flush=True)
     def verify():
         if snapshots.boundary(root, duet=duet) != stamp or protect.load(store, CONFIG) != config:
@@ -184,10 +186,14 @@ def configure(root, store, args):
     with locked(store):
         current = protect.load(store, CONFIG)
         scope = backups.scope(root)
-        if args.action in ("set-partial", "off-partial", "agent-on", "agent-off") and not (
+        if args.action in ("set-partial", "off-partial", "agent-on", "agent-off", "intent-on", "intent-off", "decision") and not (
                 current and current["scope"] == scope and current.get("argv")):
             raise ValueError("먼저 현재 브랜치에서 verify set으로 최종 검사를 등록하세요.")
-        if args.action in ("agent-on", "agent-off"):
+        if args.action in ("intent-on", "intent-off", "decision"):
+            import intent_merge
+            intent_merge.configure(current, args)
+            protect.save(store, current, CONFIG)
+        elif args.action in ("agent-on", "agent-off"):
             if args.action == "agent-on":
                 current["agent"] = True
             else:
@@ -225,4 +231,5 @@ def configure(root, store, args):
         enabled = data and data["scope"] == scope
         print("ContextDuet verify", "ON" if enabled else "OFF",
               "· partial", "ON" if enabled and data.get("partial") else "OFF",
-              "· agent", "ON" if enabled and data.get("agent") else "OFF")
+              "· agent", "ON" if enabled and data.get("agent") else "OFF",
+              "· intent", "ON" if enabled and data.get("intent") else "OFF")

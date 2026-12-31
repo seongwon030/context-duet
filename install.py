@@ -440,6 +440,25 @@ V702 = {
 }
 
 
+# Published 7.1.0 files replaced by 7.2.0.
+V710 = {
+    "SKILL.md": "fcbd2620d7976bac97c7d3685823110aed9f74c4b7895607eadc234cd063e2d4",
+    "scripts/agent_merge.py": "3f56bc2e6ed19f94020993c8012ae42b2073851d9b56f976aaa03d8d92cfbe05",
+    "scripts/always.py": "971b8bdf9a60c8cca396013fda7cf73a783d571b0d34f85059870ba517ae6996",
+    "scripts/always_setup.py": "8b96c68b3e5e8ad2dc2c0fe880b564cdff42b8ba91d2cabc9f058e24cbba4d6e",
+    "scripts/autosave.py": "22dd98b6ce68d344a95a3d920fdd78094ee93566ea2d88bd2dd93121e712063b",
+    "scripts/coordination.py": "66e320bd6fae84e4adfee46c0ea8e08de57bb20cd5f6f5e4fac88133e9e2978c",
+    "scripts/duet.py": "ecec631e9c6f0cb3892fc240d905843f448d6e0aff5bc33a2d5dbcb0dfadf77d",
+    "scripts/duet_mcp.py": "b744e2f3e7d37ed7244a579a4872d814a22db1148af71863de1627f6221b0252",
+    "scripts/duet_merge.py": "36a970b0955e044b3bee28ce2461b528cc9c2e55f9a87aeaed8a30220209c370",
+    "scripts/isolate.py": "f047eff1f5f2e820683751a8251ccb726bcf3a66b9372e0708a90ff99888c618",
+    "scripts/portable_isolation.py": "b5062e1189501bc37ca68a3733deff476dfb469325141547b96a7fb90279c319",
+    "scripts/relay.py": "36f878b6c618e9dcf336f29e8fb6c247f3b4402a882bf8edd26dc735a892d32e",
+    "scripts/safety.py": "3e3ef2522467f179563b8bc321c2950acb9272f3508f460f61246d1b76309448",
+    "scripts/structured.cjs": "050441044bee4e97ee14d5ceb1ece3f47f22e984393f924dbdb1270ad65e555b"
+}
+
+
 def current(path):
     def linked(p):
         if os.name == "nt" and os.path.lexists(p):
@@ -522,7 +541,7 @@ def changes(remove):
         home = Path.home().resolve()/name
         target = home/"skills"/"relay"
         if not remove:
-            for rel in ("scripts/portable_fs.py", "scripts/portable_service.py", "scripts/portable_isolation.py",
+            for rel in ("scripts/intent_merge.py", "scripts/portable_fs.py", "scripts/portable_service.py", "scripts/portable_isolation.py",
                         "scripts/structured.py", "scripts/structured.cjs", "scripts/webcheck.py", "scripts/webcheck.cjs",
                         "scripts/agent_merge.py", "scripts/reconcile.py", "scripts/compose.py", "scripts/peer.py", "scripts/coordination.py",
                         "scripts/always.py", "scripts/always_service.py", "scripts/always_setup.py",
@@ -539,7 +558,7 @@ def changes(remove):
                     if not (source/rel).is_file():
                         raise ValueError("웹 검사기가 없습니다. 저장소에서 npm ci 및 npm run build를 실행하세요.")
                 new = (source/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel), V700.get(rel), V701.get(rel), V702.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel), V700.get(rel), V701.get(rel), V702.get(rel), V710.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -636,7 +655,7 @@ def main():
     if opts.action in ("preview", "install", "remove-hooks"):
         apply(opts.action)
     if opts.action == "doctor":
-        print("ContextDuet 7.1.0 ·", sys.platform, "· Python", sys.version.split()[0])
+        print("ContextDuet 7.2.0 ·", sys.platform, "· Python", sys.version.split()[0])
         sys.path.insert(0, str(SOURCE/"scripts"))
         import portable_isolation
         ok, reason = portable_isolation.probe(Path.cwd().resolve())
@@ -661,7 +680,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@7.1.0 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@7.2.0 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

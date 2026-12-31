@@ -401,6 +401,7 @@ def handle(root, records, agent, key, event, turn, *, expired_peer=None):
         member = dict(key=key,turn=turn,status='working',time=now,files=carry.get('files',[]),
                       versions=carry.get('versions',{}),edited=False)
         if parallel:
+            member['promptSeen'] = kind == 'UserPromptSubmit'
             member.update({k:carry[k] for k in ('delivered','acknowledged','seen') if k in carry})
             member['private'] = bool(carry.get('private') or
                 (kind=='UserPromptSubmit' and autosave.excerpt(event['prompt'],600)==autosave.REDACTED))

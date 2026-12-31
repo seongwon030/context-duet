@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import stat
@@ -128,7 +129,7 @@ def _mac(root, base, cwd, executable, args, quiet):
         env["npm_config_update_notifier"] = "false"
     cmd = [SANDBOX, "-D", "WORK="+str(base), "-p", PROFILE,
            str(Path(executable).absolute()), *args.arguments]
-    output = subprocess.DEVNULL if quiet else None
+    output = getattr(args, "diagnostics", subprocess.DEVNULL) if quiet else None
     with subprocess.Popen(cmd, cwd=cwd, env=env, start_new_session=True, stdout=output, stderr=output,
                           stdin=subprocess.DEVNULL) as child:
         try:
@@ -142,15 +143,30 @@ def _mac(root, base, cwd, executable, args, quiet):
 
 
 def launch(root, base, cwd, executable, args, *, quiet=False):
-    if sys.platform == "darwin":
-        rc = _mac(root, base, cwd, executable, args, quiet)
+    def run():
+        if sys.platform == "darwin":
+            return _mac(root, base, cwd, executable, args, quiet)
+        return portable_isolation.run(root, base, cwd, args, quiet)
+
+    if quiet and getattr(args, 'trial', False):
+        # Inspect only the tail locally. Do not log or forward project output.
+        with tempfile.TemporaryFile() as diagnostics:
+            args.diagnostics = diagnostics
+            rc = run()
+            if rc == 1:
+                diagnostics.seek(max(0, diagnostics.tell() - 32768))
+                tail = diagnostics.read(32768)
+                if not re.search(rb'(?m)^AssertionError(?: \[ERR_ASSERTION\])?(?::|\r?$)', tail):
+                    raise ValueError("검사 실행 오류와 계산 불일치를 구분할 수 없습니다.")
     else:
-        rc = portable_isolation.run(root, base, cwd, args, quiet)
+        rc = run()
     if rc and quiet:
         reason = getattr(args, "errors", {}).get(rc, "프로젝트 테스트 실패")
         if args.runtime == "/bin/sh" and (rc < 0 or rc >= 126):
             raise ValueError(f"검사 명령을 실행하거나 완료하지 못했습니다 ({rc}). 반영 중단")
-        raise CheckExit(f"{reason} ({rc}). 반영 중단")
+        failure = CheckExit(f"{reason} ({rc}). 반영 중단")
+        failure.returncode = rc
+        raise failure
     if rc:
         raise ValueError(f"격리 실행 실패 ({rc}). 원본에서 재시도하지 않았습니다.")
 

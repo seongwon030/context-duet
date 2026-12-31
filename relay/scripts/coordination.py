@@ -49,10 +49,11 @@ def view(root, cfg, side, path=None):
     return peer.changes(root, cfg, side, path=path)
 
 
-def updates(root, cfg, side):
-    active = session(root, cfg, side)
-    if not active:
-        return []
+def requests(active):
+    return [row for row in _turn_rows(active) if row['kind'] == 'request']
+
+
+def _turn_rows(active):
     links, room, source = active
     rows = []
     if room.get('members', {}).get(links.peer) == source['key']:
@@ -65,8 +66,14 @@ def updates(root, cfg, side):
                     text = turn.get(field)
                     if text and text != autosave.REDACTED and not live.is_codex_suggestion(links.peer, text):
                         rows.append(dict(kind=field, text=text, version=turn_hash(turn['event']+field)))
-    rows.extend(peer.changes(root, cfg, side))
     return rows
+
+
+def updates(root, cfg, side):
+    active = session(root, cfg, side)
+    if not active:
+        return []
+    return _turn_rows(active) + peer.changes(root, cfg, side)
 
 
 def turn_hash(value):

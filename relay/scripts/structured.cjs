@@ -194,12 +194,22 @@ function program(source, ext) {
 
 // Only complete const declarations directly in a function body can be
 // selected. Parse in context to exclude strings, comments and module scope.
-function declarations(ext, prefix, fragment, suffix, literals) {
+function declarations(ext, prefix, fragment, suffix, literals, intent) {
   const source = prefix + fragment + suffix;
   const start = prefix.length, end = start + fragment.length;
   const rows = [];
   let cursor = start;
-  walk(program(source, ext), fn => {
+  const tree = program(source, ext);
+  let shadowed = false;
+  if (intent) walk(tree, n => {
+    if (n.type === 'Identifier' && n.name === 'Math') shadowed = true;
+    if (n.type === 'MemberExpression' && n.object.name === 'Math') {
+      // Visit the property but skip the reference to the built-in.
+      if (n.computed) shadowed = true;
+      return false;
+    }
+  });
+  walk(tree, fn => {
     if (!['FunctionDeclaration','FunctionExpression','ArrowFunctionExpression','ClassMethod','ObjectMethod'].includes(fn.type)
         || fn.body?.type !== 'BlockStatement' || fn.body.start >= start || fn.body.end <= end) return;
     for (const stmt of fn.body.body) {
@@ -237,6 +247,15 @@ function declarations(ext, prefix, fragment, suffix, literals) {
              || (!node.arguments.length && ['trim','toUpperCase','toLowerCase'].includes(f.property.name))));
         }
       });
+      if (intent) {
+        const locals = new Set(fn.params.filter(p => p.type === 'Identifier').map(p => p.name));
+        for (const earlier of fn.body.body) {
+          if (earlier.start >= stmt.start) break;
+          if (earlier.type === 'VariableDeclaration' && earlier.kind === 'const')
+            for (const d of earlier.declarations) if (d.id.type === 'Identifier') locals.add(d.id.name);
+        }
+        for (const ref of refs) check(ref === 'Math' ? !shadowed : locals.has(ref));
+      }
       let display = text;
       for (const s of strings.sort((a,b) => b.start - a.start)) {
         if (!literals.has(s.value)) literals.set(s.value, '"literal_' + literals.size + '"');
@@ -389,11 +408,33 @@ function parse(ext, source, validate = false) {
 
 try {
   const [ext, ...versions] = JSON.parse(fs.readFileSync(0, 'utf8'));
-  if (ext.startsWith('declarations:')) {
+  if (ext === 'calculation') {
+    const [expression, ...allowed] = versions;
+    check(expression.length <= 512 && /^[\w$ .+*/%?:<>=!&|(),-]+$/.test(expression));
+    check(!/\/[*\/]/.test(expression));
+    const node = babel.parseExpression(expression);
+    const functions = new Set();
+    walk(node, n => {
+      check(['Identifier','NumericLiteral','BooleanLiteral','BinaryExpression',
+        'LogicalExpression','ConditionalExpression','UnaryExpression','CallExpression',
+        'MemberExpression'].includes(n.type));
+      if (n.type === 'NumericLiteral') check(Number.isFinite(n.value));
+      if (n.type === 'BinaryExpression') check(['+','-','*','/','%','===','!==','<','>','<=','>='].includes(n.operator));
+      if (n.type === 'UnaryExpression') check(['+','-','!'].includes(n.operator));
+      if (n.type === 'Identifier') check(functions.has(n) || (n.name !== 'Math' && allowed.includes(n.name)));
+      if (n.type === 'MemberExpression') check(functions.has(n));
+      if (n.type === 'CallExpression') {
+        const f = n.callee;
+        check(f.type === 'MemberExpression' && !f.computed && f.object.name === 'Math'
+          && allowed.includes('Math') && ['floor','ceil','round','trunc','min','max','abs'].includes(f.property.name));
+        functions.add(f); functions.add(f.object); functions.add(f.property);
+      }
+    });
+  } else if (ext.startsWith('declarations:') || ext.startsWith('intent:')) {
     check(versions.length === 5);
     const [prefix, suffix, ...fragments] = versions;
     const literals = new Map();
-    process.stdout.write(JSON.stringify(fragments.map(s => declarations(ext.slice(13), prefix, s, suffix, literals))));
+    process.stdout.write(JSON.stringify(fragments.map(s => declarations(ext.split(':')[1], prefix, s, suffix, literals, ext.startsWith('intent:')))));
   } else if (versions.length === 1) {
     parse(ext, versions[0], true);
   } else {

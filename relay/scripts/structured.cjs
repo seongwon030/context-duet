@@ -183,12 +183,76 @@ function effects(node) {
   return effect;
 }
 
-function javascript(source, ext, validate) {
+function program(source, ext) {
   const plugins = [];
   if (/^\.[mc]?tsx?$/.test(ext)) plugins.push('typescript');
   if (ext.endsWith('x') || ext.endsWith('js')) plugins.push('jsx');
   const tree = babel.parse(source, { sourceType: 'unambiguous', plugins }).program;
   walk(tree, checkKeys);
+  return tree;
+}
+
+// Only complete const declarations directly in a function body can be
+// selected. Parse in context to exclude strings, comments and module scope.
+function declarations(ext, prefix, fragment, suffix, literals) {
+  const source = prefix + fragment + suffix;
+  const start = prefix.length, end = start + fragment.length;
+  const rows = [];
+  let cursor = start;
+  walk(program(source, ext), fn => {
+    if (!['FunctionDeclaration','FunctionExpression','ArrowFunctionExpression','ClassMethod','ObjectMethod'].includes(fn.type)
+        || fn.body?.type !== 'BlockStatement' || fn.body.start >= start || fn.body.end <= end) return;
+    for (const stmt of fn.body.body) {
+      if (stmt.end <= start || stmt.start >= end) continue;
+      check(stmt.type === 'VariableDeclaration' && stmt.kind === 'const' && stmt.declarations.length === 1);
+      const {id, init} = stmt.declarations[0];
+      check(id.type === 'Identifier' && /^[A-Za-z_$][\w$]*$/.test(id.name) && init);
+      check(stmt.start >= cursor && stmt.end <= end && /^[ \t]*$/.test(source.slice(cursor, stmt.start)));
+      const newline = source.indexOf('\n', stmt.end);
+      check(newline >= stmt.end && newline < end && /^[ \t\r]*$/.test(source.slice(stmt.end, newline)));
+      const text = source.slice(cursor, newline + 1);
+      check(!/\/[/*]/.test(text));
+      const refs = new Set();
+      const properties = new Set(), strings = [];
+      const sensitive = /password|passwd|secret|token|api_?key|access_?key|private_?key|authorization|cookie|credential/i;
+      check(!sensitive.test(id.name) && !id.typeAnnotation);
+      walk(init, node => {
+        check(['Identifier','NumericLiteral','StringLiteral','BooleanLiteral','NullLiteral',
+          'BinaryExpression','LogicalExpression','ConditionalExpression','UnaryExpression',
+          'CallExpression','MemberExpression'].includes(node.type));
+        if (node.type === 'Identifier') {
+          check(!sensitive.test(node.name));
+          if (!properties.has(node)) refs.add(node.name);
+        }
+        if (node.type === 'StringLiteral') strings.push(node);
+        if (node.type === 'UnaryExpression') check(['+','-','!','~'].includes(node.operator));
+        if (node.type === 'MemberExpression') {
+          check(!node.computed);
+          properties.add(node.property);
+        }
+        if (node.type === 'CallExpression') {
+          const f = node.callee;
+          check(f.type === 'MemberExpression' && !f.computed &&
+            ((f.object.name === 'Math' && ['floor','ceil','min','max','round','abs','trunc'].includes(f.property.name))
+             || (!node.arguments.length && ['trim','toUpperCase','toLowerCase'].includes(f.property.name))));
+        }
+      });
+      let display = text;
+      for (const s of strings.sort((a,b) => b.start - a.start)) {
+        if (!literals.has(s.value)) literals.set(s.value, '"literal_' + literals.size + '"');
+        display = display.slice(0, s.start - cursor) + literals.get(s.value) + display.slice(s.end - cursor);
+      }
+      rows.push({name:id.name, text, display, refs:[...refs]});
+      cursor = newline + 1;
+    }
+    return false;
+  });
+  check(cursor === end && rows.length > 0 && rows.length <= 16);
+  return rows;
+}
+
+function javascript(source, ext, validate) {
+  const tree = program(source, ext);
   if (validate) return;
 
   const raw = n => source.slice(n.start, n.end);
@@ -325,7 +389,12 @@ function parse(ext, source, validate = false) {
 
 try {
   const [ext, ...versions] = JSON.parse(fs.readFileSync(0, 'utf8'));
-  if (versions.length === 1) {
+  if (ext.startsWith('declarations:')) {
+    check(versions.length === 5);
+    const [prefix, suffix, ...fragments] = versions;
+    const literals = new Map();
+    process.stdout.write(JSON.stringify(fragments.map(s => declarations(ext.slice(13), prefix, s, suffix, literals))));
+  } else if (versions.length === 1) {
     parse(ext, versions[0], true);
   } else {
     check(versions.length === 3);

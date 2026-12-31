@@ -85,7 +85,7 @@ class Parallel(duet.Session):
         self._begin_merge({})
 
     def action(self,payload):
-        if not isinstance(payload,dict) or payload.get('action') not in ('merge','undo','retry'):
+        if not isinstance(payload,dict) or payload.get('action') not in ('merge','undo','retry','cancel'):
             raise ValueError('작업 완료는 앱에서 감지합니다.')
         with self.lock:
             cfg=self._config()

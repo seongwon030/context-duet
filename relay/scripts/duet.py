@@ -101,6 +101,7 @@ class Session:
             relay.checked(path, directory=True, create=True)
         self.lock = threading.RLock()
         self.stop = threading.Event()
+        self.resolving = False
         self.worker = None
         self.scan = {"files":[], "revision":""}
         self.scanned = 0
@@ -261,7 +262,7 @@ class Session:
             return dict(project=self.root.name, name=self.name, branch=d["branch"], phase=d["phase"],
                         message=self.scan_error or d["message"], scanError=self.scan_error, goal=d["goal"], tested=d["tested"],
                         events=records, files=self.scan["files"], revision=self.scan["revision"], agents=agents,
-                        published=published,
+                        published=published, agentUsage=d.get("agentUsage"), resolving=self.resolving,
                         canMerge=len(d["confirmed"])==2 and not self.scan_error and d["phase"] in ("conflict","failed"))
 
     def _background(self, work, *, stage=None):
@@ -302,30 +303,61 @@ class Session:
     def _begin_merge(self, choices):
         import duet_merge
         conflicts = {f["path"] for f in self.scan["files"] if f["conflict"]}
+        automatic = bool(conflicts and not choices and self.scan.get("agent")
+                         and not self.data.get("rejected") and self.data["phase"] in ("open", "running"))
         partial = bool(conflicts and not choices and self.scan.get("independent"))
-        if conflicts and not choices and not partial:
+        if conflicts and not choices and not partial and not automatic:
             self._phase("conflict", "같은 구간을 수정했습니다. 파일별로 반영할 변경을 선택하세요.")
             return
-        if not partial and (set(choices) != conflicts or any(v not in SIDES and not isinstance(v,dict) for v in choices.values())):
+        if not automatic and not partial and (set(choices) != conflicts or any(v not in SIDES and not isinstance(v,dict) for v in choices.values())):
             raise ValueError("충돌한 각 파일의 변경을 선택하세요.")
         revision = self.scan["revision"]
         self.data["tested"] = False
-        self._phase("merging", "부분 반영 후보를 검증하고 있습니다." if partial else "최종 병합 후보를 검증하고 있습니다.")
+        self._phase("merging", "함수 내부 충돌을 확인하고 있습니다." if automatic else
+                    "부분 반영 후보를 검증하고 있습니다." if partial else "최종 병합 후보를 검증하고 있습니다.")
         def publish():
             self._check()
-            result = duet_merge.merge(self.root,self.data["base"],self.trees,self.folder,revision,choices,
-                                      partial=partial, approval=getattr(self,"approval",None), rejected=self.data.get("rejected"))
+            approval = getattr(self, "approval", None)
+            selected = choices
+            if automatic:
+                import agent_merge
+                def inputs():
+                    return duet_merge.resolution_inputs(self.root, self.data["base"], self.trees,
+                                                        self.folder, revision, conflicts, approval)
+                rows = inputs()
+                def record(usage):
+                    with self.lock:
+                        self.data["agentUsage"] = usage
+                        self._save()
+                with self.lock:
+                    self.resolving = True
+                try:
+                    selected = agent_merge.propose(rows, self.stop, record, consent=lambda: inputs() == rows)
+                finally:
+                    with self.lock:
+                        self.resolving = False
+                if self.stop.is_set():
+                    raise ValueError("자동 해결이 중단되었습니다.")
+                if not selected and not partial:
+                    with self.lock:
+                        self._phase("conflict", "계산을 안전하게 합칠 수 없습니다. 충돌 구간을 검토하세요.")
+                    return
+            is_partial = partial and not selected
+            result = duet_merge.merge(self.root,self.data["base"],self.trees,self.folder,revision,selected,
+                                      partial=is_partial, approval=approval, rejected=self.data.get("rejected"))
             with self.lock:
                 self.data["tested"] = result["tested"]
                 for item in self.scan["files"]:
                     if item["path"] in result.get("resolved", {}):
-                        item.update(conflict=False, composed=True, reason="검토한 변경을 반영했습니다.",
+                        item.update(conflict=False, composed=True,
+                                    reason="Codex가 양쪽 계산을 조합했습니다." if automatic else "검토한 변경을 반영했습니다.",
                                     candidate=result["resolved"][item["path"]])
-                if partial:
+                if is_partial:
                     self._phase("conflict",f'{result["count"]}개 파일을 먼저 반영했습니다. 남은 충돌을 검토하세요.')
                     self._refresh(True)
                     return
-                self._phase("merged",f'{result["count"]}개 파일을 원본 작업 폴더에 반영했습니다.')
+                label = "Codex 자동 해결 · " if automatic and selected else ""
+                self._phase("merged",label + f'{result["count"]}개 파일을 원본 작업 폴더에 반영했습니다.')
         self._background(publish, stage="partial" if partial else "final")
 
     def action(self, payload):
@@ -333,7 +365,7 @@ class Session:
             raise ValueError("요청 형식을 확인하세요.")
         with self.lock:
             action, phase = payload.get("action"), self.data["phase"]
-            if action == "cancel" and phase=="running":
+            if action == "cancel" and (phase=="running" or self.resolving):
                 self.stop.set()
                 return
             if self.worker and self.worker.is_alive():

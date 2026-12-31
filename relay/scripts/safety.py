@@ -184,10 +184,16 @@ def configure(root, store, args):
     with locked(store):
         current = protect.load(store, CONFIG)
         scope = backups.scope(root)
-        if args.action in ("set-partial", "off-partial") and not (
+        if args.action in ("set-partial", "off-partial", "agent-on", "agent-off") and not (
                 current and current["scope"] == scope and current.get("argv")):
             raise ValueError("먼저 현재 브랜치에서 verify set으로 최종 검사를 등록하세요.")
-        if args.action in ("set", "set-partial"):
+        if args.action in ("agent-on", "agent-off"):
+            if args.action == "agent-on":
+                current["agent"] = True
+            else:
+                current.pop("agent", None)
+            protect.save(store, current, CONFIG)
+        elif args.action in ("set", "set-partial"):
             command = args.command
             if not command or not command[0] or command[0].startswith("-"):
                 raise ValueError("verify set -- 실행파일 [인자]를 지정하세요.")
@@ -218,4 +224,5 @@ def configure(root, store, args):
         data = protect.load(store, CONFIG)
         enabled = data and data["scope"] == scope
         print("ContextDuet verify", "ON" if enabled else "OFF",
-              "· partial", "ON" if enabled and data.get("partial") else "OFF")
+              "· partial", "ON" if enabled and data.get("partial") else "OFF",
+              "· agent", "ON" if enabled and data.get("agent") else "OFF")

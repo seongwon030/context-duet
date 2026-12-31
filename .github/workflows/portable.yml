@@ -27,12 +27,12 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm pack --silent
       - name: Launch the packed npm command
         shell: bash
         run: |
+          archive=$(npm pack --silent)
           prefix=./test-package
-          npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund ./context-duet-7.0.2.tgz
+          npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund "./$archive"
           "$prefix/node_modules/.bin/context-duet" preview
       - name: Windows npm shim
         if: runner.os == 'Windows'

@@ -445,7 +445,7 @@ JS = r"""
   };
 
   $('#cancel').onclick = () => {
-    if (state.phase === 'running' && confirm('자동 실행을 중단할까요?'))
+    if ((state.phase === 'running' || state.resolving) && confirm('자동 실행을 중단할까요?'))
       action({action: 'cancel'});
   };
   $('#retry').onclick = () => {
@@ -670,7 +670,7 @@ JS = r"""
     write($('#direct'), manual
       ? '직접 작업을 시작했습니다. 각 앱에서 작업을 마치고 양쪽 모두 완료를 누르면 자동으로 병합합니다.'
       : '직접 작업하려면 각 앱에서 아래 폴더를 여세요. 양쪽 모두 작업을 완료하면 자동으로 병합합니다.');
-    $('#cancel').hidden = Boolean(mode) || phase !== 'running';
+    $('#cancel').hidden = !state.resolving && (Boolean(mode) || phase !== 'running');
     $('#undo').hidden = state.always === 'shared' || (phase !== 'merged' && !(published.length && ['conflict','failed'].includes(phase)));
     for (const who of sides) {
       const agent = state.agents[who];

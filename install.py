@@ -425,6 +425,21 @@ V701 = {
 }
 
 
+# Files changed since the published 7.0.2 package.
+V702 = {
+    "SKILL.md": "fc34570c8310f5cf31ff9ea0ca6f0e08fd0d7852dc887d6a529639e3c4d16ba6",
+    "scripts/duet.py": "8c4acc2acc6bffafa9febcb2a48ff5f2ced187b4bf85ffbba71dda8780032171",
+    "scripts/duet_ui.py": "f72871e79d02c6b6cd9c697d2d4592001671dc052d0ca2ba8b066960226a62d5",
+    "scripts/always_service.py": "b5b5ea2e627ea7b986bc80c099854629ed06aeb07811384ed228eddc31a9bccf",
+    "scripts/always_setup.py": "b987360e907e12f8150f164ac02490e16f0a0fe6857c7236c818274a40ab8fa3",
+    "scripts/duet_merge.py": "adbed534bf36953ea5df70a54d074e52d337ad7e4dec758b1d0b0e3ed03b106a",
+    "scripts/duet_mcp.py": "de41850fea90de4c19bf327271ccc6714b4bd5bcb81234d52b54346a0730e8d2",
+    "scripts/relay.py": "04e95a5d0d6d8810aa52598198cf3b2e219d24efbc989c5846f107e15b3d1e27",
+    "scripts/safety.py": "fbf338405c583b3bd1fd114b6c14896a0ab279e6a0ac08b417d066f15db1dcb2",
+    "scripts/structured.cjs": "1f8dd03babcb9af5274e9da124a6e6e017ec6d14a4a31a1a01d8872a831dab24"
+}
+
+
 def current(path):
     def linked(p):
         if os.name == "nt" and os.path.lexists(p):
@@ -509,7 +524,7 @@ def changes(remove):
         if not remove:
             for rel in ("scripts/portable_fs.py", "scripts/portable_service.py", "scripts/portable_isolation.py",
                         "scripts/structured.py", "scripts/structured.cjs", "scripts/webcheck.py", "scripts/webcheck.cjs",
-                        "scripts/reconcile.py", "scripts/compose.py", "scripts/peer.py", "scripts/coordination.py",
+                        "scripts/agent_merge.py", "scripts/reconcile.py", "scripts/compose.py", "scripts/peer.py", "scripts/coordination.py",
                         "scripts/always.py", "scripts/always_service.py", "scripts/always_setup.py",
                         "scripts/always_web.py", "scripts/always_shared.py", "mac/Menu.swift",
                         "web/extension/manifest.json", "web/extension/bridge.js",
@@ -524,7 +539,7 @@ def changes(remove):
                     if not (source/rel).is_file():
                         raise ValueError("웹 검사기가 없습니다. 저장소에서 npm ci 및 npm run build를 실행하세요.")
                 new = (source/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel), V700.get(rel), V701.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel), V700.get(rel), V701.get(rel), V702.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -590,7 +605,7 @@ def main():
     sys.path.insert(0, str(SOURCE.parent))
     import onboarding
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("setup", "always", "duet", "dashboard", "install", "remove-hooks", "preview", "doctor", "trust", "codex", "mcp", "mcp-install", "mcp-remove"))
+    parser.add_argument("action", choices=("setup", "always", "verify", "duet", "dashboard", "install", "remove-hooks", "preview", "doctor", "trust", "codex", "mcp", "mcp-install", "mcp-remove"))
     parser.add_argument("args", nargs=argparse.REMAINDER, help="Arguments for codex")
     opts = parser.parse_args()
     if opts.action not in ("duet", "dashboard", "codex", "mcp"):
@@ -598,6 +613,8 @@ def main():
             override = os.environ.get(key)
             if override and Path(override).expanduser().resolve() != Path.home().resolve()/default:
                 raise ValueError(f"Custom {key} is not supported. Expected ~/{default}.")
+    if opts.action == "verify":
+        return exec_python(SOURCE/"scripts"/"relay.py", "verify", *opts.args)
     if opts.action in ("setup", "always"):
         if opts.action == "setup":
             apply("install")
@@ -619,7 +636,7 @@ def main():
     if opts.action in ("preview", "install", "remove-hooks"):
         apply(opts.action)
     if opts.action == "doctor":
-        print("ContextDuet 7.0.2 ·", sys.platform, "· Python", sys.version.split()[0])
+        print("ContextDuet 7.1.0 ·", sys.platform, "· Python", sys.version.split()[0])
         sys.path.insert(0, str(SOURCE/"scripts"))
         import portable_isolation
         ok, reason = portable_isolation.probe(Path.cwd().resolve())
@@ -644,7 +661,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@7.0.2 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@7.1.0 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

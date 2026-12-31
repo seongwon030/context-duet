@@ -285,7 +285,28 @@ def scan(root: Path, base: str, trees: dict, *, rejected=None, folder=None) -> d
     conflicts = {f['path'] for f in files if f['conflict']}
     independent = _independent(rows, conflicts, registered) if not prior else set()
     return dict(files=files, revision=revision, sides=sides, independent=sorted(independent),
+                agent=bool(registered and registered.get('agent') is True and not prior),
                 published=sorted(prior['entries']) if prior else [])
+
+
+@_checked
+def resolution_inputs(root, base, trees, folder, revision, conflicts, approval):
+    """Copy a consented snapshot. Never hold the checkout lock during inference."""
+    store = _ready(root, folder)
+    with autosave.locked(store):
+        if approval:
+            import always
+            records, name, sequence = approval
+            cfg = always.read(records)
+            if (not cfg or (cfg['name'], cfg['seq']) != (name, sequence)
+                    or not cfg['share'] or any(m.get('private') for m in cfg['members'].values())):
+                return {}
+        if protect.load(folder, PARTIAL) or relay.checked(folder / UNDO):
+            return {}
+        _, current, rows, _, registered, _ = _inputs(root, base, trees)
+        if current != revision or not registered or registered.get('agent') is not True:
+            return {}
+        return {n:rows[n] for n in conflicts}
 
 
 def _parents(root, changes, created):

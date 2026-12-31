@@ -6,7 +6,7 @@ Open **the same original project and branch** in both apps. Ask Codex to change 
 
 ## Set up once
 
-Install Git, Node.js and Python 3.9+ on Windows, Linux or macOS. On Mac, install Xcode Command Line Tools for Swift. Enable hooks in both apps, trust the ContextDuet hooks in Codex and check doctor in the [installation guide](../README.md). Tool permissions still apply.
+Install Git, Node.js and Python 3.9+ on Windows, Linux or macOS. On Mac, install Xcode Command Line Tools for Swift. Enable hooks in both apps, trust the ContextDuet hooks in Codex and check doctor in the [installation guide](../README.en.md). Tool permissions still apply.
 
 Choose one command from the root of a trusted project.
 

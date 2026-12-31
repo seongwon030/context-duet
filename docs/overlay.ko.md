@@ -40,7 +40,7 @@ module.exports = withDuet({ /* 기존 설정 */ })
 
 ## 2. 세 화면 시작
 
-신뢰하는 Git 저장소에서 [기본 설치](../README.ko.md)와 두 앱 로그인을 마치고 깨끗한 브랜치에서 실행하세요. `node_modules/`, `dist/`, `.next/` 등 생성 파일은 Git에서 제외합니다.
+신뢰하는 Git 저장소에서 [기본 설치](../README.md)와 두 앱 로그인을 마치고 깨끗한 브랜치에서 실행하세요. `node_modules/`, `dist/`, `.next/` 등 생성 파일은 Git에서 제외합니다.
 
 ```sh
 python3 -I -S -B ~/.codex/skills/relay/scripts/duet.py booking --web vite --web-install

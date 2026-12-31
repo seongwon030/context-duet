@@ -2,7 +2,7 @@
   "name": "context-duet",
   "version": "7.0.0",
   "mcpName": "io.github.seongwon030/contextduet",
-  "description": "Run Codex and Claude Code in parallel worktrees, watch edits on a local dashboard, merge changes, and hand off context.",
+  "description": "Codex와 Claude Code가 한 프로젝트에서 동시에 작업할 수 있도록 대화와 코드 변경을 공유하고, 검사를 통과한 변경을 자동으로 병합합니다.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -20,7 +20,9 @@
     "git",
     "hooks",
     "git-worktree",
-    "multi-agent"
+    "multi-agent",
+    "mcp-server",
+    "ai-agents"
   ],
   "os": [
     "darwin",
@@ -37,6 +39,7 @@
     "onboarding.py",
     "relay/SKILL.md",
     "relay/scripts/*.py",
+    "README.en.md",
     "README.ko.md",
     "docs/*.md",
     "docs/assets/*.svg",

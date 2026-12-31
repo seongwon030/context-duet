@@ -1,6 +1,6 @@
 # File protection and recovery
 
-[← ContextDuet](../README.md) · **English** · [한국어](protection.ko.md)
+[← ContextDuet](../README.en.md) · **English** · [한국어](protection.ko.md)
 
 Start with **guard**, the default for Live, when switching between apps. To restrict direct writes from terminals and editors, choose one of the macOS options.
 

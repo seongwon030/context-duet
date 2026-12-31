@@ -1,12 +1,12 @@
 # Parallel work with Codex and Claude Code
 
-[README](../README.md) · [한국어](duet.ko.md)
+[README](../README.en.md) · [한국어](duet.ko.md)
 
 [Live Overlay](overlay.md)
 
 ## Start a session
 
-Sign in to both tools, [install and approve the hooks](../README.md#install), and open a trusted Git checkout on macOS, Linux or Windows on a branch with a commit. Start with a clean working tree, including untracked files. The original checkout must have protection mode and the dedicated writer off.
+Sign in to both tools, [install and approve the hooks](../README.en.md#install), and open a trusted Git checkout on macOS, Linux or Windows on a branch with a commit. Start with a clean working tree, including untracked files. The original checkout must have protection mode and the dedicated writer off.
 
 ```sh
 python3 -I -S -B ~/.codex/skills/relay/scripts/duet.py booking
@@ -31,7 +31,7 @@ To adopt an existing clean, detached worktree at the same commit, pass `--codex-
 
 - ContextDuet combines supported JS and TS functions, JSX props, CSS declarations, JSON and YAML keys, and Markdown sections. It can follow an unambiguous file move when one side preserves the original bytes and the other edits them.
 - While conflicts remain, verified independent changes can land first. With a code dispute, this generally means unlinked documentation or simple constant modules with registered checks. Moves, deletions and configuration changes wait.
-- With only a final check registered, the whole batch waits for conflict resolution. To enable early publication, [register a partial check](../README.md) and keep the configuration unchanged until the final merge. Undo a partial publication from 6.0 before merging again, since its receipt lacks the original check configuration.
+- With only a final check registered, the whole batch waits for conflict resolution. To enable early publication, [register a partial check](reference.md#register-a-project-test) and keep the configuration unchanged until the final merge. Undo a partial publication from 6.0 before merging again, since its receipt lacks the original check configuration.
 - Choose a whole file, pick a side per region or use **직접 편집** to edit the disputed text. ContextDuet runs validation again. If the files change, review the new revision. Undo also restores earlier partial results from this session.
 - Prepare dependencies in the original checkout. The checker follows static module paths and exports and uses local TypeScript for configured projects. Root npm manifest changes can regenerate and check the lockfile offline. Missing cache entries and failed checks can stop publication. Register your own build and business rules. For example, a Python project can run the following check.
 

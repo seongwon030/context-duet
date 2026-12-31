@@ -1,6 +1,6 @@
 # 대화 연결과 작업 인계
 
-[← ContextDuet](../README.ko.md) · [English](usage.md) · **한국어**
+[← ContextDuet](../README.md) · [English](usage.md) · **한국어**
 
 명령은 각 앱의 **채팅창에 한 줄씩** 입력하세요. Codex에서는 `$relay`, Claude Code에서는 `/relay`로 시작합니다. 파일을 되돌리려면 [파일 보호와 복구](protection.ko.md)를 참고하세요.
 

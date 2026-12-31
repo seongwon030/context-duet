@@ -1,6 +1,6 @@
 # 파일 보호와 복구
 
-[← ContextDuet](../README.ko.md) · [English](protection.md) · **한국어**
+[← ContextDuet](../README.md) · [English](protection.md) · **한국어**
 
 같은 파일을 두 앱에서 번갈아 바꾼다면 **Live의 기본 설정인 guard**부터 사용하세요. 터미널이나 편집기에서 직접 저장하는 작업까지 제한하려면 아래 macOS 옵션 중 하나를 선택하세요.
 

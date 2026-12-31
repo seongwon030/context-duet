@@ -6,7 +6,7 @@
 
 ## 프로젝트에 한 번 설정하기
 
-Windows, Linux 또는 macOS에 Git, Node.js, Python 3.9 이상을 설치하세요. Mac에서는 Swift 컴파일러가 포함된 Xcode Command Line Tools도 필요합니다. 두 앱의 훅을 허용하고 Codex에서 ContextDuet 훅을 신뢰했는지 확인하세요. [설치 안내](../README.ko.md#설치)의 doctor로 확인할 수 있습니다. 권한 요청에는 평소처럼 응답하세요.
+Windows, Linux 또는 macOS에 Git, Node.js, Python 3.9 이상을 설치하세요. Mac에서는 Swift 컴파일러가 포함된 Xcode Command Line Tools도 필요합니다. 두 앱의 훅을 허용하고 Codex에서 ContextDuet 훅을 신뢰했는지 확인하세요. [설치 안내](../README.md#설치)의 doctor로 확인할 수 있습니다. 권한 요청에는 평소처럼 응답하세요.
 
 신뢰하는 프로젝트 루트에서 **한 가지**를 선택합니다.
 

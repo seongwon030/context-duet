@@ -1,6 +1,6 @@
 # Pairing and handoffs
 
-[← ContextDuet](../README.md) · **English** · [한국어](usage.ko.md)
+[← ContextDuet](../README.en.md) · **English** · [한국어](usage.ko.md)
 
 Type one command at a time **in the chat**. Start with `$relay` in Codex or `/relay` in Claude Code. For file rollback, see [file protection and recovery](protection.md).
 

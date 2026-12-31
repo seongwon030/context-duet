@@ -34,7 +34,7 @@ For an app one directory below the repository root use `duet({repoRoot:'..'})` o
 
 ## Start the three views
 
-Complete [installation](../README.md), sign in to both apps, and use a clean branch of a trusted repository. Ignore generated files such as node_modules/, dist/ and .next/ in Git.
+Complete [installation](../README.en.md), sign in to both apps, and use a clean branch of a trusted repository. Ignore generated files such as node_modules/, dist/ and .next/ in Git.
 
 ```sh
 python3 -I -S -B ~/.codex/skills/relay/scripts/duet.py booking --web vite --web-install

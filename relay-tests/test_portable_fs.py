@@ -51,6 +51,14 @@ class Portable(unittest.TestCase):
         with self.assertRaises(ValueError):
             relay.checked(path)
 
+    def test_private_worktree_creation_never_reuses_an_existing_directory(self):
+        import portable_fs
+        folder = self.state / "always-test"
+        portable_fs.mkdir_private(folder, exist_ok=False)
+        self.assertTrue(relay.checked(folder, directory=True))
+        with self.assertRaises(FileExistsError):
+            portable_fs.mkdir_private(folder, exist_ok=False)
+
     def test_hardlinked_record_is_not_private(self):
         file = self.state / "private"
         backups.atomic(file, b"data", 0o600)

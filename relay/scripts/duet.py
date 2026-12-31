@@ -58,7 +58,8 @@ def worktrees(root, name, base, custom, folder):
         relay.checked(path, directory=True, create=True)
     # The root's store key and checkout identity distinguish clones and re-created repositories.
     destination = project / (folder.parent.parent.name[-16:] + "-" + name)
-    destination.mkdir(mode=0o700)
+    portable_fs.mkdir_private(destination, exist_ok=False)
+    relay.checked(destination, directory=True)
     trees = {}
     created = []
     try:

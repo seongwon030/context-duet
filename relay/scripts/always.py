@@ -14,6 +14,7 @@ import duet
 import guard
 import live
 import protect
+import portable_fs
 import relay
 import shell_targets
 import snapshots
@@ -99,8 +100,7 @@ def prepare(root,name,images=None,expected=None):
             or marker.read_text() != '*\n' or git(root,'ls-files','--',LOCAL)):
         raise ValueError('예약된 작업 경로를 확인하세요. '+LOCAL)
     folder = parent/name
-    # Exclusive creation under the private parent inherits its Windows user DACL.
-    folder.mkdir(mode=0o700)
+    portable_fs.mkdir_private(folder, exist_ok=False)
     relay.checked(folder, directory=True)
     base = git(root,'rev-parse','HEAD').decode().strip()
     if images and base!=expected:

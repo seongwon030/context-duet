@@ -46,7 +46,13 @@ class Portable(unittest.TestCase):
                     self.assertEqual(hooks['UserPromptSubmit'][0]['hooks'][0]['shell'], 'powershell')
                     shell = ['pwsh','-NoProfile','-NonInteractive','-Command',command]
                 else:
-                    shell = ['bash','-c',command]
+                    # System32/bash.exe launches WSL. Exercise the native Git for Windows shell.
+                    git_exec = Path(subprocess.check_output(['git', '--exec-path'], env=self.env,
+                                                           text=True).strip())
+                    bash = next((d/'bin/bash.exe' for d in git_exec.parents
+                                 if (d/'bin/bash.exe').is_file()), None)
+                    self.assertIsNotNone(bash, git_exec)
+                    shell = [str(bash), '-c', command]
             else:
                 shell = ['/bin/sh','-c',command]
             event = dict(hook_event_name='UserPromptSubmit', session_id='trial',

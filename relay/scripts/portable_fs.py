@@ -51,11 +51,11 @@ def valid_relative(name):
     return bool(p.parts) and not p.anchor and ".." not in p.parts and "\0" not in str(p)
 
 
-def mkdir_private(path):
+def mkdir_private(path, *, exist_ok=True):
     if os.name == "nt":
-        _mkdir_windows(path)
+        _mkdir_windows(path, exist_ok)
     else:
-        path.mkdir(mode=0o700, exist_ok=True)
+        path.mkdir(mode=0o700, exist_ok=exist_ok)
 
 
 def private(path, info):
@@ -251,7 +251,7 @@ if os.name == "nt":
     class _SecurityAttributes(ctypes.Structure):
         _fields_ = [("length", wintypes.DWORD), ("descriptor", HANDLE), ("inherit", wintypes.BOOL)]
 
-    def _mkdir_windows(path):
+    def _mkdir_windows(path, exist_ok):
         # Set a protected inheritable user DACL at creation, even on Python <3.13.
         sid = _token_sid(TOKEN_USER)
         sddl = f"O:{sid}D:P(A;OICI;FA;;;{sid})"
@@ -262,7 +262,9 @@ if os.name == "nt":
             attrs = _SecurityAttributes(ctypes.sizeof(_SecurityAttributes), descriptor, False)
             if not kernel.CreateDirectoryW(str(path), byref(attrs)):
                 code = ctypes.get_last_error()
-                if code != 183:  # ERROR_ALREADY_EXISTS, caller checks the existing directory
+                if code == 183 and not exist_ok:  # ERROR_ALREADY_EXISTS
+                    raise FileExistsError(str(path))
+                if code != 183:
                     raise ctypes.WinError(code)
         finally:
             kernel.LocalFree(descriptor)

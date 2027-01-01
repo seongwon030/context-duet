@@ -161,7 +161,7 @@ def main():
         return
     warning = always.coordination.blocked_notice(cfg)
     sharing = 'blocked' if warning else ('on' if cfg['share'] else 'unchanged')
-    print('ContextDuet 8.1.1 ·',cfg['mode'],'· web',cfg['web'],'· Live', sharing)
+    print('ContextDuet 8.1.2 ·',cfg['mode'],'· web',cfg['web'],'· Live', sharing)
     print(warning or '등록 브랜치에서 두 앱의 일반 대화를 시작하세요.')
     if sys.platform == 'darwin':
         print('macOS 메뉴바에서 상태를 볼 수 있습니다.')

@@ -707,7 +707,7 @@ def main():
     if opts.action in ("preview", "install", "remove-hooks"):
         apply(opts.action)
     if opts.action == "doctor":
-        print("ContextDuet 8.1.1 ·", sys.platform, "· Python", sys.version.split()[0])
+        print("ContextDuet 8.1.2 ·", sys.platform, "· Python", sys.version.split()[0])
         sys.path.insert(0, str(SOURCE/"scripts"))
         import portable_isolation
         ok, reason = portable_isolation.probe(Path.cwd().resolve())
@@ -732,7 +732,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@8.1.1 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@8.1.2 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

@@ -7,7 +7,9 @@
   </a>
 </h1>
 
-**Codex and Claude Code. One shared project.** Each agent edits its own Git worktree. ContextDuet shares decisions and code excerpts between them, then automatically merges changes that pass your checks.
+**Give Codex and Claude Code a task each. ContextDuet merges their work.**
+
+Keep using both apps. Each edits a separate Git worktree and receives decisions and code excerpts from the other. When both finish, ContextDuet runs checks and applies the changes that pass to your original checkout.
 
 [한국어](README.md) · **English** · [Website](https://seongwon030.github.io/context-duet/en.html) · [User guide](docs/always.md)
 
@@ -19,10 +21,14 @@
 
 ## How does ContextDuet compare with Orca?
 
-Both let agents work in parallel in separate Git worktrees.
+We tested both workflows on the same checkout project. **On the second run, both workflows resolved conflicts in three files and passed all 54 checks.** The difference was who handled the merge.
 
-- **[Orca](https://orca.dev/docs)** runs multiple agents in one IDE and lets you compare their changes. For example, you can ask Codex to review and merge Claude’s work.
-- **ContextDuet** connects your existing Codex and Claude Code sessions through hooks that automatically share decisions and code excerpts as you work. Enable [project merge](docs/always.md#project-merge) to resolve conflicts across files and try up to two repairs if a registered check fails. Ambiguous conflicts stay open for review.
+| Tool | Where you work | How we merged in this experiment |
+| --- | --- | --- |
+| [Orca](https://orca.dev/docs) | Compare multiple agents’ changes in one IDE. | We asked Codex to bring in Claude’s changes and merge them with its own. |
+| **ContextDuet** | Hooks connect the two apps you already use. | The service merged JSON and CSS. Codex resolved a calculation conflict in one function and reviewed the result in a separate call. |
+
+With [project merge](docs/always.md#project-merge) enabled and a final check registered, ContextDuet can try up to two repairs and rerun the check. If the requirements are ambiguous, it keeps both versions for review. [Test setup and first run](https://seongwon030.github.io/context-duet/en.html#comparison)
 
 ## Install
 
@@ -44,7 +50,12 @@ Codex hooks run outside the sandbox. Review and approve the [five hooks](docs/re
 npx context-duet@8.1.0 setup --parallel
 ```
 
-For separate calculations in the same function, opt into [Codex conflict resolution](docs/always.md#resolve-conflicts-inside-a-function). Your project check must pass before publication.
+**Optional** · To resolve conflicts across files, run these commands before editing. Replace `node verify.mjs` with your project’s actual check. ContextDuet may send relevant code and requirements to Codex in up to four additional calls per task, which may incur charges.
+
+```sh
+npx context-duet@8.1.0 verify set -- node verify.mjs
+npx context-duet@8.1.0 verify project-on
+```
 
 ## Start working
 

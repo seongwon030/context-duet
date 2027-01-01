@@ -1,5 +1,7 @@
 # ContextDuet
 
+Codex와 Claude Code에서 각자 편집하면 ContextDuet이 검사를 거쳐 변경을 자동으로 합칩니다. [Orca와의 차이와 결제 화면 실험](README.md#orca와-어떻게-다른가요)
+
 [홈페이지](https://seongwon030.github.io/context-duet/) · [30초 데모](https://seongwon030.github.io/context-duet/media/duet-ko.mp4) · [한국어 README](README.md) · [English](README.en.md)
 
 ## 설치

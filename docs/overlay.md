@@ -11,7 +11,7 @@ Open **웹 미리보기** in the dashboard to see agent activity over a running 
 **For React source paths**, install the development adapter. The extension is optional. Commit configuration and lockfile changes before starting the session.
 
 ```sh
-npm install -D context-duet@8.1.0
+npm install -D context-duet@8.1.1
 ```
 
 Place the plugin first in your existing Vite plugin list.

@@ -18,9 +18,18 @@ SENSITIVE = re.compile(
 
 # Conversation fragments may contain pasted environment blocks, instructions or
 # opaque identifiers. These alone are common in source files and test commands.
+# Only exempt unmistakable uses of the lowercase shell command. Never
+# consume a suffix here: the rest of the prompt still needs to be scanned.
+PWD_FIELD = (
+    r"\b(?!pwd[ \t]+(?:"
+    r"(?:한[ \t]*번[ \t]+)?실행(?:하고|해줘|해주세요|하세요|해)?[.!?,]?(?=\s|$)"
+    r"|&&[ \t]|-[LP](?=[ \t]*(?:&&|$))))"
+    r"(?!(?<=run )pwd[ \t]+first[.!]?(?=\s|$))(?i:pwd)\s+"
+)
 EXCERPT = re.compile(
     r"(?m)(?:^\s*(?:export\s+)?[A-Z_][A-Z_0-9]{1,}\s*=|"
-    r"(?i:\b(?:password|passwd|pwd|secret|token|api[_ -]?key)\s+|"
+    rf"{PWD_FIELD}|"
+    r"(?i:\b(?:password|passwd|secret|token|api[_ -]?key)\s+|"
     r"[a-z0-9_+/=-]{36,}|<(?:environment_context|system-reminder|instructions)>|BEGIN [^\n]*KEY))"
 )
 

@@ -30,6 +30,24 @@ from repo_state import compare, snapshot
 TTL = relay.DRAFT_TTL
 KEY = re.compile(r"[0-9a-f]{12}")
 REDACTED = "[민감할 수 있는 내용 생략]"
+
+def hidden_reason(prompt):
+    # A long confirmed decision is omitted as a whole, never truncated into a rule.
+    if excerpt(prompt, 600, keep_lines=True) != REDACTED:
+        return ''
+    return 'privacy' if privacy.sensitive(prompt) or privacy.EXCERPT.search(prompt) else 'length'
+
+
+def blocked_notice(reason, source=''):
+    cause = '결정문 길이 초과' if reason == 'length' else '민감정보 의심'
+    retry = '결정문을 600자 이내로 줄여' if reason == 'length' else '민감한 내용을 빼고'
+    if source:
+        action = f'이번 작업의 양방향 공유가 중단됐습니다. 대시보드에서 변경을 검토한 뒤 {retry} 새 작업으로 시작하세요.'
+    else:
+        action = f'이번 요청과 응답을 공유하지 않습니다. {retry} 다시 보내세요.'
+    return f'ContextDuet · 공유 차단 · {source}{cause}. {action}'
+
+
 def excerpt(text, limit, *, keep_lines=False):
     if not isinstance(text, str) or not text.strip():
         return "[텍스트 없음]"
@@ -264,15 +282,15 @@ def capture(agent, event):
                 result = links.command(control, enabled(records))
                 live.output(kind, "ContextDuet Live 상태 · " + result)
             return
-        hint = ""
+        hint = warning = ""
         if relay.checked(records / ".always-on"):
             import always
-            consumed, hint = always.handle(root, records, agent, key, event, turn_id, expired_peer=expired_peer)
+            consumed, hint, warning = always.handle(root, records, agent, key, event, turn_id, expired_peer=expired_peer)
             if consumed:
                 return
         if not enabled(records):
-            if hint:
-                live.output(kind,hint)
+            if hint or warning:
+                live.output(kind,hint,warning)
             return
         if kind in ("PreToolUse", "PostToolUse"):
             if not relay.checked(records / ".live"):
@@ -356,13 +374,23 @@ def capture(agent, event):
         turns = read(path)["turns"] if path in paths else []
         links = None
         if kind == "UserPromptSubmit":
-            if not prompt or (turn_id and turns and turns[-1]["id"] == turn_id):
+            if not prompt:
                 return
-            turns.append(dict(id=turn_id, request=excerpt(prompt, 600, keep_lines=True), status="미완료"))
+            duplicate = turn_id and turns and turns[-1]["id"] == turn_id
+            request = excerpt(prompt, 600, keep_lines=True)
+            if duplicate:
+                if not warning and request != REDACTED:
+                    return
+                # An updated request can arrive after the original hook. Revoke its
+                # old Live tag before Stop can attach a reply to the old request.
+                turns.pop()
+            turns.append(dict(id=turn_id, request=request, status="미완료"))
             if relay.checked(records / ".live"):
                 try:
                     links = live.Links(store, agent, key, read, replace, root)
-                    if turns[-1]["request"] == REDACTED:
+                    if warning or request == REDACTED:
+                        if not warning and (links.name or links.eligible()):
+                            warning = blocked_notice(hidden_reason(prompt))
                         if links.branch:
                             turns[-1]["branch_id"] = links.branch
                         links = None
@@ -392,8 +420,8 @@ def capture(agent, event):
                     turns=turns[-3:], git=git)
         data["checksum"] = relay.checksum(data, "")
         replace(path, json.dumps(data, ensure_ascii=True))
-        if links or hint:
-            live.output(kind, "\n".join(filter(None,(hint, links.collect() if links and not hint else ""))))
+        if links or hint or warning:
+            live.output(kind, hint or (links.collect() if links else ""), warning)
         elif kind in ("Stop", "StopFailure", "Interrupt") and turns[-1].get("link") and relay.checked(records / ".live"):
             links = live.Links(store, agent, key, read, replace, root)
             notice = conflicts.check(links, turns[-1], event)

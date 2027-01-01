@@ -30,6 +30,9 @@ class LiveTests(base.unittest.TestCase):
         if not p.stdout:
             return ""
         obj=json.loads(p.stdout)
+        if "systemMessage" in obj:
+            self.assertIn("공유 차단", obj["systemMessage"])
+            self.assertIn(obj.pop("systemMessage"), obj["hookSpecificOutput"]["additionalContext"])
         self.assertEqual(list(obj),["hookSpecificOutput"])
         output=obj["hookSpecificOutput"]
         self.assertEqual(output["hookEventName"],kind)
@@ -137,7 +140,9 @@ class LiveTests(base.unittest.TestCase):
         self.pair()
         for n, prompt in enumerate(["password=FAKE-TANGO","비번은 FAKE-TANGO","password is FAKE-TANGO"]):
             with self.subTest(n=n):
-                self.fire("cx",prompt,turn=str(n))
+                blocked=self.fire("cx",prompt,turn=str(n),raw=True)
+                self.assertIn("공유 차단", blocked.get("systemMessage",""))
+                self.assertNotIn("FAKE-TANGO",str(blocked))
                 self.assertNotIn("FAKE-TANGO",self.fire("cl","확인",turn=str(n)))
                 self.fire("cx","FAKE-TANGO","Stop",turn=str(n))
                 self.assertNotIn("FAKE-TANGO",self.fire("cl",kind="PostToolUse",turn=str(n)))

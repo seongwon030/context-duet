@@ -159,8 +159,10 @@ def main():
     if not cfg:
         print('Always On OFF')
         return
-    print('ContextDuet 8.1.0 ·',cfg['mode'],'· web',cfg['web'],'· Live', 'on' if cfg['share'] else 'unchanged')
-    print('등록 브랜치에서 두 앱의 일반 대화를 시작하세요.')
+    warning = always.coordination.blocked_notice(cfg)
+    sharing = 'blocked' if warning else ('on' if cfg['share'] else 'unchanged')
+    print('ContextDuet 8.1.1 ·',cfg['mode'],'· web',cfg['web'],'· Live', sharing)
+    print(warning or '등록 브랜치에서 두 앱의 일반 대화를 시작하세요.')
     if sys.platform == 'darwin':
         print('macOS 메뉴바에서 상태를 볼 수 있습니다.')
     else:
@@ -168,6 +170,8 @@ def main():
         if sys.platform == 'win32' and cfg['web']=='detect':
             print('Windows에서 미리보기를 시작하려면 --web auto, vite 또는 next를 선택하세요.')
     if cfg['mode']=='parallel':
+        if warning:
+            return
         notice = webcheck.dependency_notice(root)
         if notice:
             print(notice)

@@ -186,14 +186,16 @@ class Links:
                     del room["members"][agent]
                     room["seen"].pop(agent, None)
 
+    def eligible(self):
+        return (self.project is not None and bool(self.branch)
+                and self.project.get("alwaysBranch", self.branch) == self.branch
+                and self.key not in self.project["excluded"]
+                and self.key not in (self.project_room() or {}).get("retired", []))
+
     def claim(self):
-        if self.project.get("alwaysBranch", self.branch) != self.branch:
-            return None
-        if not self.branch or self.key in self.project["excluded"]:
+        if not self.eligible():
             return None
         room = self.project_room() or new_room()
-        if self.key in room.get("retired", []):
-            return None
         previous = room["members"].get(self.agent)
         if previous and previous != self.key:
             source = self.draft(previous, self.agent)

@@ -15,6 +15,15 @@ MAX_REWORK = 2
 IMPORTANT = ("decision", "api", "failure")
 
 
+def blocked_notice(cfg):
+    if cfg['mode'] == 'parallel' and cfg['share']:
+        for side, label in (('codex', 'Codex'), ('claude', 'Claude')):
+            member = cfg['members'].get(side, {})
+            if member.get('private'):
+                return autosave.blocked_notice(member.get('privateReason'), label + ' 요청 · ')
+    return ''
+
+
 def session(root, cfg, side):
     if not cfg or cfg['mode'] != 'parallel' or not cfg['share']:
         return

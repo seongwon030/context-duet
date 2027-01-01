@@ -1,4 +1,7 @@
 import re
+import subprocess
+import sys
+from pathlib import Path
 import unittest
 import test_always
 import always
@@ -15,6 +18,104 @@ class CoordinationTests(unittest.TestCase):
     def post(self, agent='cx', **kwargs):
         return self.fire(agent, kind='PostToolUse', tool_name='Bash',
                          tool_input={'command':'pwd'}, **kwargs)
+
+    def test_pwd_command_keeps_live_contract_and_decision(self):
+        rt = self.setup_pair()
+        prompt = '먼저 단독 pwd 한 번 실행하고 주문 화면을 수정해.\n확정 src/pricing.mjs discountRate = 17%'
+        self.fire('cl', prompt)
+        self.assertIn('discountRate = 17%', self.post())
+        self.edit(rt, 'cx', 'api.mjs', 'export const own = "API-TEST"', stop=False)
+        self.assertIn('API-TEST', self.post('cl'))
+        rt.sync()
+        self.assertNotIn('공유 차단', rt.state()['message'])
+
+    def test_pwd_only_unambiguous_commands(self):
+        for text in ('먼저 단독 pwd 한 번 실행하고', 'pwd 실행해줘', 'pwd && git status', 'run pwd first.', 'pwd -P'):
+            with self.subTest(text=text):
+                self.assertEqual(autosave.excerpt(text,600), text)
+        for text in ('pwd hidden', 'pwd: hidden', 'pwd = hidden', 'PWD hidden',
+                     'pwd -Private', 'pwd 한 번 복사', 'pwd 한 번 실행하고 token=hidden',
+                     'pwd 한 번 실행하고\npwd hidden', 'pwd\nvalue', 'pwd 실행해줘 password abc',
+                     'run pwd first-secret', 'PWD=hidden', 'pwd 실행해줘\nuser@example.com'):
+            with self.subTest(text=text):
+                self.assertEqual(autosave.excerpt(text,600), autosave.REDACTED)
+
+    def test_private_hold_explained_to_both_and_dashboard(self):
+        rt = self.setup_pair()
+        self.post()
+        first = self.fire('cl', 'pwd FAKE-TANGO', raw=True)
+        other = self.post(raw=True)
+        rt.sync()
+        for msg in (first, other):
+            warning = msg.get('systemMessage','')
+            self.assertIn('공유 차단', warning)
+            self.assertIn('Claude', warning)
+            self.assertIn('민감정보', warning)
+            self.assertIn('새 작업', warning)
+            self.assertIn(warning, msg['hookSpecificOutput']['additionalContext'])
+            self.assertNotIn('FAKE-TANGO', str(msg))
+        self.assertNotIn('systemMessage',self.post(raw=True))
+        self.assertIn('공유 차단',rt.state()['message'])
+        self.assertNotIn('FAKE-TANGO',str(rt.state()))
+        self.assertNotIn('FAKE-TANGO',(self.records/always.MARK).read_text())
+        self.assertIn('공유 차단',self.fire('cl','now safe',turn='2',raw=True)['systemMessage'])
+        self.assertNotIn('now safe',self.post())
+
+    def test_blocked_status_does_not_advertise_active_sharing(self):
+        self.setup_pair()
+        self.fire('cl','token=FAKE-TANGO',raw=True)
+        result = subprocess.check_output(
+            [sys.executable,'-I','-S','-B','-X','utf8',Path(always.__file__).with_name('always_setup.py'),'status'],
+            cwd=self.root,env=self.env,encoding='utf-8')
+        self.assertIn('공유 차단',result)
+        self.assertNotIn('Live on',result)
+        self.assertNotIn('자동 반영합니다',result)
+        self.assertNotIn('FAKE-TANGO',result)
+
+    def test_prompt_hidden_by_length_is_not_mislabeled(self):
+        self.setup_pair()
+        notice = self.fire('cx', '확정 fee.js rate = ' + '가 '*400, raw=True)
+        self.assertIn('길이', notice.get('systemMessage',''))
+        self.assertNotIn('민감정보',notice['systemMessage'])
+        self.assertIn('공유 차단', self.post('cl',raw=True)['systemMessage'])
+
+    def test_hold_survives_session_replacement_until_new_round(self):
+        self.setup_pair()
+        self.fire('cl','pwd FAKE-TANGO',raw=True)
+        self.fire('cl','done',kind='Stop',raw=True)
+        out = self.fire('cl','ordinary',session='next',turn='2',raw=True)
+        self.assertIn('공유 차단',out.get('systemMessage',''))
+        self.assertTrue(always.read(self.records)['members']['claude']['private'])
+        self.assertNotIn('ordinary', self.post())
+
+    def test_sensitive_prompt_after_delegated_tool(self):
+        self.setup_pair()
+        self.post()
+        self.fire('cx','token=FAKE-TANGO',raw=True)
+        self.assertTrue(always.read(self.records)['members']['codex']['private'])
+        self.assertIn('공유 차단', self.post('cl',raw=True).get('systemMessage',''))
+
+    def test_duplicate_prompt_redacts_previous_link_and_warns(self):
+        self.setup_pair()
+        self.fire('cl','first')
+        raw = self.fire('cl','token=FAKE-TANGO',raw=True)
+        self.assertIn('공유 차단',raw.get('systemMessage',''))
+        draft, = (self.records/'.drafts').glob('*.json')
+        self.assertNotIn('link',autosave.read(draft)['turns'][-1])
+
+    def test_blocked_followup_does_not_replay_when_always_disabled(self):
+        self.fire('cl','/relay live auto on',turn='setup')
+        self.setup_pair()
+        self.fire('cl','token=FAKE-TANGO',raw=True)
+        self.fire('cl','no-replay',turn='next',raw=True)
+        always.disable(self.root)
+        self.assertNotIn('no-replay',self.fire('cx','check'))
+
+    def test_no_warning_when_sharing_disabled(self):
+        rt = self.setup_pair(share=False)
+        self.assertNotIn('systemMessage',self.fire('cx','pwd FAKE-TANGO',raw=True))
+        rt.sync()
+        self.assertNotIn('공유 차단',rt.state()['message'])
 
     def test_delegated_decision_then_change_and_receipt(self):
         rt = self.setup_pair()

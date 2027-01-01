@@ -141,8 +141,9 @@ class Runtime:
             result['coordination'] = {
                 side: always.coordination.counts(self.cfg['members'].get(side, {}))
                 for side in duet.SIDES}
-        if self.web_error:
-            result['message'] = (result['message']+' · '+self.web_error).strip(' ·')
+        warning = always.coordination.blocked_notice(self.cfg)
+        if warning or self.web_error:
+            result['message'] = '\n'.join(filter(None, (warning, result['message'], self.web_error)))
         return result
 
     def action(self,payload):
@@ -220,6 +221,8 @@ class Runtime:
             text = ('두 앱 연결됨' if len(pair)==2 else '상대 대기')
         if self.waiting_dependencies:
             text='웹 의존성 대기'
+        if always.coordination.blocked_notice(cfg):
+            text='공유 차단 · 대시보드 확인'
         result = dict(project=self.root.name,branch=self.session.data['branch'] if self.parallel else self.session.branch,
                       phase=text,url=self.server.url,preview=bool(self.server.previews))
         for side in duet.SIDES:

@@ -320,23 +320,23 @@ def wait_for_first_edit(root, records, agent, key, event, turn):
 
 
 def handle(root, records, agent, key, event, turn, *, expired_peer=None):
-    """Return (consumed, prompt hint). Called with the checkout lock, never grant permission."""
+    """Return (consumed, prompt hint, warning). Called with the checkout lock, never grant permission."""
     cfg = read(records)
     kind = event['hook_event_name']
     side = ROLES[agent]
     pre = kind=='PreToolUse'
     post = kind=='PostToolUse'
     if not cfg or cfg['branch'] != live.branch_id(root):
-        return False,''
+        return False,'',''
     parallel = cfg['mode']=='parallel'
     if kind=='UserPromptSubmit' and not (event.get('prompt') or '').strip():
-        return False,''
+        return False,'',''
     turn = coordination.turn_hash(turn)
     if parallel and not _ready(root,records,cfg,event,side,key,turn):
         reason='ContextDuet · 이전 작업을 이어갈 수 없습니다. 대시보드의 검증 결과와 원본 변경 내역을 확인하세요.'
         if pre:
             guard.deny(reason)
-        return pre or post,reason if kind=='UserPromptSubmit' else ''
+        return pre or post,reason if kind=='UserPromptSubmit' else '', ''
     tree = Path(cfg['trees'][side]) if parallel else root
     hint = ''
     if parallel:
@@ -349,7 +349,7 @@ def handle(root, records, agent, key, event, turn, *, expired_peer=None):
     member = cfg['members'].get(side)
     if kind in ('Stop','StopFailure','Interrupt'):
         if (not member or member['key']!=key or member['turn']!=turn or member['status']!='working'):
-            return False,''
+            return False,'',''
         continued = member.get('continued', False)
         ok = (kind=='Stop' and (continued or not event.get('stop_hook_active')) and not event.get('error')
               and bool((event.get('last_assistant_message') or '').strip()))
@@ -371,7 +371,7 @@ def handle(root, records, agent, key, event, turn, *, expired_peer=None):
                                   '필요한 변경을 마무리하고, 관련이 없으면 그대로 종료하세요. '
                                   + hint + late)
                         print(json.dumps(dict(decision='block',reason=reason),ensure_ascii=False),flush=True)
-                        return True,''
+                        return True,'',''
         member.update(status='done' if ok else 'interrupted',time=now)
         if parallel and ok and turn:
             if expired_peer:
@@ -386,27 +386,35 @@ def handle(root, records, agent, key, event, turn, *, expired_peer=None):
             status='편집 취소 · 남은 변경 없음' if member.get('edited') else '검토 완료 · 변경 없음'
         note(cfg,side,member['status'],status)
         protect.save(records,cfg,MARK)
-        return False,''
+        return False,'',''
     if member and member['key']!=key and (member['status']=='working' and now-member['time']<1800
                                           or parallel and member.get('files')):
         if parallel and pre:
             guard.deny('같은 앱의 다른 대화가 작업 중입니다.')
-        return parallel, ''
+        return parallel, '', ''
     if not member or member['key']!=key or member['turn']!=turn or member['status']!='working':
         if member and member['key']==key and member['turn']==turn and turn and (pre or post):
             if parallel and pre:
                 guard.deny('종료된 요청입니다. 새 입력을 사용하세요.')
-            return parallel,''
+            return parallel,'',''
+        previous = member or {}
         carry = member if parallel and member and member['key']==key else {}
         member = dict(key=key,turn=turn,status='working',time=now,files=carry.get('files',[]),
                       versions=carry.get('versions',{}),edited=False)
         if parallel:
             member['promptSeen'] = kind == 'UserPromptSubmit'
             member.update({k:carry[k] for k in ('delivered','acknowledged','seen') if k in carry})
-            member['private'] = bool(carry.get('private') or
-                (kind=='UserPromptSubmit' and autosave.excerpt(event['prompt'],600)==autosave.REDACTED))
+            # The hold belongs to the round even if an idle chat is replaced.
+            member['private'] = bool(previous.get('private'))
+            if member['private']:
+                member['privateReason'] = previous.get('privateReason', 'privacy')
         cfg['members'][side]=member
         note(cfg,side,'working','요청 처리 중')
+    if parallel and kind == 'UserPromptSubmit':
+        member['promptSeen'] = True
+        reason = autosave.hidden_reason(event['prompt'])
+        if reason:
+            member.update(private=True, privateReason=reason)
     member['time']=now
     deny=''
     if pre or post:
@@ -447,7 +455,12 @@ def handle(root, records, agent, key, event, turn, *, expired_peer=None):
                     member['versions'][key_path]=fingerprint(tree,path)
                     member['edited']=True
                 note(cfg,side,'change','변경 · '+label,public)
+    warning = ''
     if parallel and cfg['share'] and (post or kind=='UserPromptSubmit'):
+        if kind == 'UserPromptSubmit' or not member.get('privacyNotified'):
+            warning = coordination.blocked_notice(cfg)
+            if warning:
+                member['privacyNotified'] = True
         coordination.observe(cfg,side,event,note)
         try:
             hint += coordination.deliver(root,cfg,side,note)
@@ -456,7 +469,7 @@ def handle(root, records, agent, key, event, turn, *, expired_peer=None):
     protect.save(records,cfg,MARK)
     if deny:
         guard.deny(deny)
-        return True,''
+        return True,'',''
     if parallel and post:
-        live.output(kind,hint)
-    return parallel and (pre or post),hint
+        live.output(kind,hint,warning)
+    return parallel and (pre or post),hint,warning

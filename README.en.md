@@ -35,9 +35,9 @@ With [project merge](docs/always.md#project-merge) enabled and a final check reg
 Install Git, Python 3.9+, Node.js and npm. Sign in to both apps. The macOS menu bar also requires Xcode Command Line Tools.
 
 ```sh
-npx context-duet@8.1.0 preview
-npx context-duet@8.1.0 install
-npx context-duet@8.1.0 doctor
+npx context-duet@8.1.1 preview
+npx context-duet@8.1.1 install
+npx context-duet@8.1.1 doctor
 ```
 
 Codex hooks run outside the sandbox. Review and approve the [five hooks](docs/reference.md#install). Check that `doctor` reports **5/5** for both Codex and Claude Code.
@@ -47,14 +47,14 @@ Codex hooks run outside the sandbox. Review and approve the [five hooks](docs/re
 > By default, ContextDuet saves chats unencrypted in `~/.relay/` and shares chat and code excerpts with the other model. Add `--no-share` to skip enabling sharing. [Storage and privacy](docs/reference.md#storage-and-privacy)
 
 ```sh
-npx context-duet@8.1.0 setup --parallel
+npx context-duet@8.1.1 setup --parallel
 ```
 
 **Optional** · To resolve conflicts across files, run these commands before editing. Replace `node verify.mjs` with your project’s actual check. ContextDuet may send relevant code and requirements to Codex in up to four additional calls per task, which may incur charges.
 
 ```sh
-npx context-duet@8.1.0 verify set -- node verify.mjs
-npx context-duet@8.1.0 verify project-on
+npx context-duet@8.1.1 verify set -- node verify.mjs
+npx context-duet@8.1.1 verify project-on
 ```
 
 ## Start working
@@ -68,6 +68,6 @@ Open **the same original folder and branch** in both apps. Start a new chat in e
 
 When Claude Code records the new field name `amountKRW` in `NOTES.md`, Codex can pick it up on the next prompt or after a tool call and update the checkout page.
 
-Run `npx context-duet@8.1.0 always menu` to find the dashboard. When both apps finish, changes that pass checks merge automatically. **You decide when to commit.** Resolve conflicts on the dashboard and [register project tests](docs/reference.md#register-a-project-test) before editing if you want them to run.
+Run `npx context-duet@8.1.1 always menu` to find the dashboard. When both apps finish, changes that pass checks merge automatically. **You decide when to commit.** Resolve conflicts on the dashboard and [register project tests](docs/reference.md#register-a-project-test) before editing if you want them to run.
 
 [Same-variable conflicts](docs/always.md#same-variable) · [Web preview](docs/overlay.md) · [Handoffs and MCP](docs/reference.md#manual-handoffs-and-mcp) · [Conflicts and undo](docs/duet.md) · [Compare with ContextRelay and others](docs/reference.md#how-contextduet-compares) · [Troubleshooting](docs/usage.md#troubleshooting-and-removal)

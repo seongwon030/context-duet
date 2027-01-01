@@ -237,3 +237,44 @@ class Project(unittest.TestCase):
         self.assertEqual(state['phase'],'conflict')
         self.assertIn('Codex',state['message'])
         self.assertEqual(self.calls,1)
+
+    def test_retry_preserves_disjoint_declarations_and_skips_unrelated_private_path(self):
+        self.call('verify','set','--','python3','-c',
+                  'assert "net = n - rebate" in open("charge.ts").read() and "fee = net <" in open("charge.ts").read()')
+        self.call('verify','project-on')
+        (self.left/'charge.ts').write_text(fixture.A)
+        (self.right/'charge.ts').write_text(fixture.B)
+        (self.left/'shipping.ts').write_text(fixture.BASE)
+        (self.right/'shipping.ts').write_text(fixture.BASE)
+        (self.left/'shipping.ts').write_text("import {charge as other} from './charge'\nexport const url = '/api/orders'")
+        modes = []
+        def resolve(prompt,payload,*args):
+            mode=json.loads(payload)['mode']
+            modes.append(mode)
+            self.assertNotIn('/api/orders', payload)
+            return {'integrate':True} if mode=='integrate' else {'approve':True}
+        state = self.finish(resolve)
+        self.assertEqual(state['phase'],'merged',state['message'])
+        self.assertEqual(modes,['integrate','review'])
+        self.assertTrue(state['tested'])
+        self.assertEqual((self.root/'charge.ts').read_text(),fixture.OK)
+        self.assertIn('독립 검토 통과',state['projectSteps'])
+        self.assertIn("export const url = '/api/orders'", (self.root/'shipping.ts').read_text())
+
+    def test_connected_single_owner_change_is_reviewed(self):
+        self.call('verify','set','--','python3','-c','pass')
+        self.call('verify','project-on')
+        (self.left/'shipping.ts').write_text("import {charge as other} from './charge'\n"+self.a)
+        (self.right/'shipping.ts').write_text(fixture.BASE)
+        seen = {}
+        def answer(prompt,payload,*args):
+            data = json.loads(payload)
+            seen[data['mode']] = {h['path'] for h in data['hunks']}
+            if data['mode']=='review':
+                return {'approve':False}
+            return self.answer(prompt,payload,*args)
+        state=self.finish(answer)
+        self.assertEqual(seen['merge'],{'charge.ts','shipping.ts'})
+        self.assertEqual(seen['review'],seen['merge'])
+        self.assertEqual(state['phase'],'conflict')
+        self.assertEqual((self.root/'charge.ts').read_text(),fixture.BASE)

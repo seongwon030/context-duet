@@ -102,6 +102,10 @@ def _gate_path(path, command, npm):
     if runner in ('node','nodejs') and any(
             arg.startswith(('-e','-p','--eval','--print')) for arg in args[1:]):
         return True
+    # Python -c (including joined flags) can read JSON without a file argument.
+    if path.endswith('.json') and runner.startswith('python') and any(
+            re.match(r'-[a-zA-Z]*c', arg) for arg in command[1:]):
+        return True
     # Wrappers (including env) can hide the executable or the check's entry file.
     if runner not in ('node','nodejs','pytest','unittest') and not re.fullmatch(
             r'python(?:[23](?:\.\d+)?)?', runner):
@@ -135,6 +139,10 @@ def _gate_path(path, command, npm):
 
 def protected(path, registered):
     """Exclude verification inputs, credentials, manifests and data changes from model edits."""
+    return Path(path).suffix.lower() == '.json' or _protected_path(path, registered)
+
+
+def _protected_path(path, registered):
     name = Path(path)
     if (not portable_fs.valid_relative(path) or not portable_fs.valid_windows_relative(path)
             or not path.isprintable() or name.as_posix() != path or "\\" in path
@@ -142,11 +150,66 @@ def protected(path, registered):
             or privacy.sensitive(path) or privacy.EXCERPT.search(path) or CONTROL.search(path)
             or re.search(r'^(?:[Tt]est|[Ss]pec|[Cc]heck)[A-Z]|(?:Tests?|Spec|Config|Migration)$', name.stem)
             or name.name.lower() in ('setup.py', 'makefile', 'dockerfile', 'gemfile', 'pipfile')
-            or name.suffix.lower() in {'.json', '.toml', '.xml', '.yaml', '.yml', '.lock', '.ini',
+            or name.suffix.lower() in {'.toml', '.xml', '.yaml', '.yml', '.lock', '.ini',
                                        '.sql', '.db', '.sqlite', '.sqlite3', '.gradle', '.properties'}):
         return True
     return any(_gate_path(path.casefold(), registered.get(key), registered.get('npm_guard'))
                for key in ('argv', 'partial'))
+
+
+DATA_CONTROL = re.compile(
+    r'(?i)config|settings|lock|manifest|package|dependencies|scripts?|hooks?|commands?|'
+    r'tests?|specs?|check|oracle|verify|fixture|snapshot|schema|expect|mock|gate|'
+    r'auth|private|cookie|pass|pwd|secret|credential|token|key|certificate|session|'
+    r'compiler|formatter|indentwidth|linter|plugins?|extends|overrides|'
+    r'prototype|constructor|(?:^|[/_-])(?:env|environment|ci|build|deploy|security|permissions?|'
+    r'biome|prettier|turbo|nx|angular|tslint|stylelint|jest|launch|tasks|workspaces?|'
+    r'vite|eslint|babel|webpack|composer|npm|yarn|pnpm|deno|firebase|vercel|docker)(?:[/_-]|$)')
+
+
+def _data_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if (key in result or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,63}', key)
+                or DATA_CONTROL.search(key) or backups.PRIVATE.search(key)
+                or privacy.sensitive(key + '=x') or privacy.EXCERPT.search(key)):
+            raise ValueError('Ambiguous data key')
+        result[key] = value
+    return result
+
+
+def _data_values(old, left, right, merged):
+    if any(type(v) is not type(old) for v in (left, right, merged)):
+        return False
+    if isinstance(old, dict):
+        return (old.keys() == left.keys() == right.keys() == merged.keys()
+                and all(_data_values(old[k], left[k], right[k], merged[k]) for k in old))
+    if old != left and old != right and left != right:
+        return False
+    if merged != (left if left != old else right):
+        return False
+    if type(old) is int:
+        return all(abs(v) < 2**53 and not privacy.sensitive(str(v)) for v in (old, left, right))
+    return isinstance(old, str) and all(
+        re.fullmatch(r'[\w -]{1,128}', v) and not privacy.sensitive(v)
+        and not privacy.EXCERPT.search(v) for v in (old, left, right))
+
+
+def safe_json_change(path, registered, row, candidate):
+    """Allow only a deterministic merge of existing application data outside model edits."""
+    if (not re.fullmatch(r'(?:src|app)/(?:api|data)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.json', path)
+            or _protected_path(path, registered) or DATA_CONTROL.search(path[:-5])
+            or row[3] & 0o111):
+        return False
+    versions = (*row[:3], candidate)
+    if any(not isinstance(v, bytes) or len(v) > backups.MAX_BYTES for v in versions):
+        return False
+    try:
+        old, left, right, merged = (json.loads(v.decode(), object_pairs_hook=_data_object)
+                                    for v in versions)
+        return isinstance(old, dict) and old != merged and _data_values(old, left, right, merged)
+    except (ValueError, RecursionError):
+        return False
 
 
 def disable(config):

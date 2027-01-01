@@ -18,7 +18,11 @@ MAX_SOURCES = 10000
 MAX_EDGES = 200000
 MAX_TOTAL = 24 * 1024 * 1024
 WEB = webcheck.CODE + ('.css',)
+# Keep resolution order aligned with webcheck.cjs.
+EXTENSIONS = ('.ts','.tsx','.mts','.cts','.js','.jsx','.mjs','.cjs','.json','.d.ts','.css')
 SOURCE = WEB + ('.py', '.java')
+TS_CONFIG = ('tsconfig.json', 'jsconfig.json')
+VITE_CONFIG = tuple('vite.config.' + ext for ext in ('js','mjs','ts','cjs','mts','cts'))
 MANIFESTS = {'package.json','package-lock.json','yarn.lock','pnpm-lock.yaml','bun.lock','bun.lockb'}
 MIGRATION = re.compile(r'(?:^|/)(?:migrations?|db/changelog)/', re.I)
 LIMIT = '프로젝트 분석 한도 초과'
@@ -83,7 +87,7 @@ def _parse(keys):
             batch.clear()
 
     for ext,data in keys:
-        if ext in WEB:
+        if ext in WEB or ext == '.config':
             if size + len(data) > 2 * 1024 * 1024 or len(batch) >= 512:
                 flush()
                 size = 0
@@ -115,9 +119,53 @@ def _targets(name, spec, java):
         path = posixpath.normpath(posixpath.join(posixpath.dirname(name),spec)).lstrip('/')
         yield path
         stem = re.sub(r'\.[mc]?jsx?$', '',path)
-        for ext in WEB + ('.json',):
+        for ext in EXTENSIONS:
             yield stem + ext
             yield stem + '/index' + ext
+
+
+def _alias(name, spec, configs, paths):
+    """Return the matching config and local roots. BaseUrl alone still permits packages."""
+    if not configs or spec.startswith(('.', '/')):
+        return None, [spec]
+
+    def local(config, target):
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(config), target))
+        if path == '..' or path.startswith(('../', '/')) or '\\' in path or ':' in path:
+            raise ValueError
+        return '/' + path
+
+    for options in (VITE_CONFIG, TS_CONFIG):
+        config = next((p for folder in Path(name).parents for leaf in options
+                       if (p := (folder/leaf).as_posix()) in configs), None)
+        if not config:
+            continue
+        data = configs[config]
+        for prefix, target in data.get('aliases', ()):
+            if prefix is None:
+                return config, []
+            if spec == prefix or spec.startswith(prefix + '/'):
+                return config, [local(config, target + spec[len(prefix):])] if target else []
+        base = data.get('baseUrl', '.')
+        patterns = data.get('paths', {})
+        key, middle = spec, ''
+        if spec not in patterns:
+            longest = -1
+            for pattern in patterns:
+                head, star, tail = pattern.partition('*')
+                if (star and len(head) > longest and len(spec) >= len(head) + len(tail)
+                        and spec.startswith(head) and spec.endswith(tail)):
+                    longest, key, middle = len(head), pattern, spec[len(head):len(spec)-len(tail)]
+        if key in patterns:
+            roots = [local(config, posixpath.join(base, target.replace('*', middle, 1)))
+                     for target in patterns[key]]
+            if key != '*' or any(p in paths for root in roots for p in _targets(name, root, {})):
+                return config, roots
+        if 'baseUrl' in data:
+            root = local(config, posixpath.join(base, spec))
+            if any(p in paths for p in _targets(name, root, {})):
+                return config, [root]
+    return None, [spec]
 
 
 def _packages(graph, files, rows, paths):
@@ -198,7 +246,7 @@ def _migrations(graph, files, rows, paths):
             graph.fail(name, '파괴적 마이그레이션 검토 필요')
 
 
-def _type_mismatches(snapshot):
+def _type_mismatches(snapshot, configs):
     # Publication groups include discarded branches. Use only this snapshot's
     # imports for type checks so switching providers can introduce or fix a bug.
     mismatches = Counter()
@@ -208,7 +256,8 @@ def _type_mismatches(snapshot):
     for name, facts in snapshot.items():
         if name.endswith(webcheck.CODE):
             for spec, _ in facts['imports']:
-                target = next((p for p in _targets(name, spec, {}) if p in snapshot), None)
+                _, roots = _alias(name, spec.partition('?')[0], configs, snapshot)
+                target = next((p for root in roots for p in _targets(name, root, {}) if p in snapshot), None)
                 if target and target.endswith(webcheck.CODE):
                     links.join(name, target)
 
@@ -227,9 +276,10 @@ def _type_mismatches(snapshot):
     return mismatches
 
 
-def _contracts(graph, info, before, rows):
+def _contracts(graph, info, before, rows, settings):
     """Check stale consumers only within their dependency component."""
-    for consumer, _, _, _ in _type_mismatches(info) - _type_mismatches(before):
+    new = _type_mismatches(info, settings[-1]) - _type_mismatches(before, settings[0])
+    for consumer, _, _, _ in new:
         graph.fail(consumer, 'API 응답 타입과 사용 방식 불일치')
     uses, classes, styles, supplied = (defaultdict(set) for _ in range(4))
     for name, facts in info.items():
@@ -285,11 +335,12 @@ def _implicit_edges(graph, versions, facts, rows):
 
 def _analyze(root, rows, candidate):
     paths = snapshots.names(root,duet=True) | set(rows)
-    names = sorted(n for n in paths if n.endswith(SOURCE) or Path(n).name in MANIFESTS
+    names = sorted(n for n in paths if n.endswith(SOURCE) or Path(n).name in MANIFESTS or Path(n).name in TS_CONFIG
                    or (MIGRATION.search(n) and n.endswith('.sql')))
     if len(names) > MAX_SOURCES:
         raise OverflowError
     graph, versions, files, keys = Graph(), {}, {}, {}
+    config_keys = [{} for _ in range(4)]
     total = 0
     for name in names:
         if not snapshots.eligible(name):
@@ -304,11 +355,21 @@ def _analyze(root, rows, candidate):
         total += sum(len(v) for v in set(values) if v is not None)
         if total > MAX_TOTAL:
             raise OverflowError
-        if name.endswith(SOURCE):
-            ext = Path(name).suffix
-            versions[name] = [(ext,data) if data is not None else None for data in values]
-            keys.update(dict.fromkeys(v for v in versions[name] if v is not None))
+        leaf = Path(name).name
+        if name.endswith(SOURCE) or leaf in TS_CONFIG:
+            ext = '.config' if leaf in TS_CONFIG else Path(name).suffix
+            inputs = [(ext,data) if data is not None else None for data in values]
+            keys.update(dict.fromkeys(v for v in inputs if v is not None))
+            if leaf in TS_CONFIG + VITE_CONFIG:
+                for configs, value in zip(config_keys, inputs):
+                    if value:
+                        configs[name] = value
+            if ext != '.config':
+                versions[name] = inputs
     facts = _parse(keys)
+    settings = [{name:facts[key] for name,key in configs.items()} for configs in config_keys]
+    if any(data.get('invalid') for configs in settings for data in configs.values()):
+        raise ValueError
     manifests = _packages(graph,files,rows,paths)
     _migrations(graph,files,rows,paths)
     java, css, moved = defaultdict(list), {}, {}
@@ -340,14 +401,29 @@ def _analyze(root, rows, candidate):
                     graph.join(name,manifest)
                     break
 
-    current = {n for n in paths if n not in files or files[n] is not None}
+    current = {n for n in paths if candidate.get(n, files.get(n, b'')) is not None}
+    # Import resolution depends on the config in each snapshot, even for unchanged callers.
+    same_config = all(configs == config_keys[0] for configs in config_keys)
     for name,values in versions.items():
-        for version in set(values) - {None}:
+        seen = set()
+        for i in (3,0,1,2):
+            version = values[i]
+            if version is None:
+                continue
+            if same_config and version in seen:
+                continue
+            seen.add(version)
             for spec,fields in facts[version]['imports']:
-                targets = [n for n in _targets(name,spec,java) if n in paths]
+                config, roots = None, [spec]
+                if name.endswith(WEB):
+                    spec = spec.partition('?')[0]
+                    config, roots = _alias(name, spec, settings[i], paths)
+                    if config in rows:
+                        graph.join(name, config)
+                targets = [n for root_spec in roots for n in _targets(name,root_spec,java) if n in paths]
                 for target in targets:
                     graph.join(name,target)
-                if version != values[-1]:
+                if i != 3:
                     continue
                 actual = next((n for n in targets if n in current),None)
                 if actual:
@@ -357,7 +433,7 @@ def _analyze(root, rows, candidate):
                         if missing and (not actual.endswith('.java') or
                                         missing.intersection(before.get(actual,{}).get('exports',[]))):
                             graph.fail(name,'API 의존성의 공개 심볼을 찾지 못했습니다.')
-                elif targets or spec.startswith(('.','/')):
+                elif config or targets or spec.startswith(('.','/')):
                     graph.fail(name,'로컬 의존성 경로를 확인하세요.')
                 elif name.endswith(WEB):
                     package = '/'.join(spec.split('/')[:2]) if spec.startswith('@') else spec.split('/')[0]
@@ -367,7 +443,7 @@ def _analyze(root, rows, candidate):
                     if not any(package in doc.get(section,{}) for section in
                                ('dependencies','devDependencies','optionalDependencies','peerDependencies')):
                         graph.fail(name,'선언되지 않은 패키지 의존성')
-    _contracts(graph,info,before,rows)
+    _contracts(graph,info,before,rows,settings)
     _implicit_edges(graph,versions,facts,rows)
     return graph.result(rows,len(facts))
 

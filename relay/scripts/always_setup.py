@@ -159,7 +159,7 @@ def main():
     if not cfg:
         print('Always On OFF')
         return
-    print('ContextDuet 8.0.0 ·',cfg['mode'],'· web',cfg['web'],'· Live', 'on' if cfg['share'] else 'unchanged')
+    print('ContextDuet 8.1.0 ·',cfg['mode'],'· web',cfg['web'],'· Live', 'on' if cfg['share'] else 'unchanged')
     print('등록 브랜치에서 두 앱의 일반 대화를 시작하세요.')
     if sys.platform == 'darwin':
         print('macOS 메뉴바에서 상태를 볼 수 있습니다.')

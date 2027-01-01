@@ -29,9 +29,9 @@
 Git, Python 3.9 이상, Node.js와 npm이 필요합니다. 두 앱에 로그인하세요. macOS 메뉴바에는 Xcode Command Line Tools도 필요합니다.
 
 ```sh
-npx context-duet@8.0.0 preview
-npx context-duet@8.0.0 install
-npx context-duet@8.0.0 doctor
+npx context-duet@8.1.0 preview
+npx context-duet@8.1.0 install
+npx context-duet@8.1.0 doctor
 ```
 
 Codex 훅은 샌드박스 밖에서 실행됩니다. [훅 5개](docs/reference.ko.md#설치)를 검토한 뒤 승인하세요. `doctor`에서 Codex와 Claude Code가 모두 **5/5**인지 확인하세요.
@@ -41,7 +41,7 @@ Codex 훅은 샌드박스 밖에서 실행됩니다. [훅 5개](docs/reference.k
 > 기본 설정은 대화를 `~/.relay/`에 암호화 없이 자동 저장하고, 대화와 코드 일부를 상대 모델에 전달합니다. 공유를 새로 켜지 않으려면 `--no-share`를 추가하세요. [저장 및 공유 범위](docs/usage.ko.md#개인정보와-한계)
 
 ```sh
-npx context-duet@8.0.0 setup --parallel
+npx context-duet@8.1.0 setup --parallel
 ```
 
 같은 함수에서 서로 다른 계산을 고쳤다면 [Codex 자동 해결](docs/always.ko.md#함수-내부-충돌-자동-해결)을 켤 수 있습니다. 프로젝트 검사에 통과해야 반영됩니다.
@@ -57,6 +57,6 @@ npx context-duet@8.0.0 setup --parallel
 
 예를 들어 Claude Code가 `NOTES.md`에 새 필드명 `amountKRW`를 적으면, Codex는 다음 입력이나 도구 실행 직후에 그 내용을 받아 화면에 반영할 수 있습니다.
 
-`npx context-duet@8.0.0 always menu`가 알려주는 주소에서 진행 상황을 확인하고 충돌을 해결하세요. 프로젝트 테스트는 [미리 등록](docs/reference.ko.md#병합-전-테스트-등록)한 경우에만 실행됩니다. 병합 결과는 직접 검토하고 커밋하세요.
+`npx context-duet@8.1.0 always menu`가 알려주는 주소에서 진행 상황을 확인하고 충돌을 해결하세요. 프로젝트 테스트는 [미리 등록](docs/reference.ko.md#병합-전-테스트-등록)한 경우에만 실행됩니다. 병합 결과는 직접 검토하고 커밋하세요.
 
 [같은 변수 충돌 해결](docs/always.ko.md#같은-변수) · [웹 미리보기](docs/overlay.ko.md) · [수동 인계와 MCP](docs/reference.ko.md#수동-인계와-mcp) · [충돌 해결과 복구](docs/duet.ko.md) · [ContextRelay 등과 비교](docs/reference.ko.md#다른-도구와의-차이) · [문제 해결](docs/usage.ko.md#문제-해결과-훅-제거)

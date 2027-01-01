@@ -7,12 +7,12 @@
     "url": "https://github.com/seongwon030/context-duet",
     "source": "github"
   },
-  "version": "8.0.0",
+  "version": "8.1.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "context-duet",
-      "version": "8.0.0",
+      "version": "8.1.0",
       "transport": { "type": "stdio" },
       "packageArguments": [
         { "type": "positional", "value": "mcp" }

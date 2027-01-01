@@ -213,3 +213,94 @@ class Analysis(unittest.TestCase):
         invalid = valid.replace(b'number.js', b'string.js')
         self.assertIn('타입', str(self.scan({'ui.js': edit(valid, invalid)})['errors']))
         self.assertFalse(self.scan({'ui.js': edit(invalid, valid)})['errors'])
+
+    def test_paths_and_base_url_group_dependencies_and_check_contracts(self):
+        (self.root/'web').mkdir()
+        (self.root/'web/tsconfig.json').write_text("""{
+          // Paths are relative to baseUrl.
+          "compilerOptions":{"baseUrl":"src","paths":{"@/*":["missing/*","lib/*"],"api":["lib/quote"]}},
+        }""")
+        rows = {'web/src/lib/quote.ts': edit(None, b'export const quote={total:1}'),
+                'web/src/view.ts': edit(None, b'import {quote} from "@/quote"; quote.total.toFixed(2)'),
+                'web/src/app.ts': edit(None, b'import "view"; import {quote} from "api"')}
+        result = self.scan(rows)
+        self.assertEqual(result['errors'], [])
+        self.assertEqual(result['groups'], [sorted(rows)])
+        for source, reason in [(b'export const cost=1', '공개 심볼'),
+                               (b'export const quote={total:"1"}', '타입'), (None, '경로')]:
+            failed = self.scan(rows, **{'web/src/lib/quote.ts':source})
+            self.assertIn(reason, str(failed['errors']))
+            self.assertEqual(failed['blocked'], sorted(rows))
+
+    def test_vite_alias_resolution_is_static_local_and_scoped(self):
+        (self.root/'vite.config.mjs').write_text("""
+            import {fileURLToPath} from 'node:url'
+            throw Error('must not run')
+            export default {resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}}}
+        """)
+        rows = {'src/api.js': edit(None,b'export const api=1'),
+                'view.js': edit(None,b'import {api} from "@/api"; import "@/logo.svg?url"'),
+                'src/logo.svg': edit(None,b'<svg/>')}
+        result = self.scan(rows)
+        self.assertEqual(result['errors'], [])
+        self.assertEqual(result['groups'], [sorted(rows)])
+        self.assertIn('패키지', str(self.scan(rows, **{'view.js':b'import "@other/api"'})['errors']))
+        self.assertIn('경로', str(self.scan(rows, **{'src/logo.svg':None})['errors']))
+
+    def test_alias_change_preserves_old_edge_and_checks_new_target(self):
+        (self.root/'view.js').write_text('import {fee} from "@/fee"')
+        old = b'{"compilerOptions":{"paths":{"@/*":["./one/*"]}}}'
+        rows = {'jsconfig.json': edit(old, old.replace(b'one', b'two')),
+                'one/fee.js': edit(b'export const fee=1', None),
+                'two/fee.js': edit(None, b'export const fee=2')}
+        result = self.scan(rows)
+        self.assertEqual(result['errors'], [])
+        self.assertEqual(result['groups'], [sorted(rows)])
+        self.assertTrue(self.scan(rows, **{'jsconfig.json':old.replace(b'one',b'../../two')})['errors'])
+
+    def test_old_alias_type_error_does_not_reappear_after_provider_move(self):
+        (self.root/'jsconfig.json').write_text('{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}')
+        bad = b"export const quote = {total:'3'}"
+        caller = b'import {quote} from "@/old"; quote.total.toFixed(2)'
+        rows = {'src/old.js':edit(bad,None), 'src/new.js':edit(None,bad),
+                'ui.js':edit(caller,caller.replace(b'old', b'new'))}
+        self.assertFalse(self.scan(rows)['errors'])
+
+    def test_vite_rejects_shadowed_helpers_and_ambiguous_aliases(self):
+        (self.root/'jsconfig.json').write_text('{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}')
+        rows = {'src/api.js':edit(None,b'export const fee=1'),
+                'view.js':edit(None,b'import {fee} from "@/api"')}
+        for config in (
+            "export default {...base, resolve:{alias:{'@':'./missing'}}}",
+            "export default {resolve:{alias:{'@':'./src'}, ...custom}}",
+            "const resolve=()=>'/missing'; export default {resolve:{alias:{'@':resolve(__dirname,'src')}}}",
+            "const path={resolve:()=>'/missing'}; export default {resolve:{alias:{'@':path.resolve(__dirname,'src')}}}",
+            "const fileURLToPath=()=>'/missing'; export default {resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}}}",
+            "import {fileURLToPath} from 'node:url'; class URL {} export default {resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}}}",
+            "import {resolve} from 'node:path'; const __dirname='/missing'; export default {resolve:{alias:{'@':resolve(__dirname,'src')}}}",
+            "const defineConfig=()=>({}); export default defineConfig({resolve:{alias:{'@':'./src'}}})",
+            "export default {resolve:{alias:[{find:/^@/,replacement:'./missing'},{find:'@',replacement:'./src'}]}}",
+            "export default {resolve:{alias:[{find:'@',replacement:unknown},{find:'@',replacement:'./src'}]}}",
+            "export default {resolve:{alias:[{find:'@',replacement:'./src'},{find:'@',replacement:'./missing'}]}}",
+        ):
+            with self.subTest(config=config):
+                (self.root/'vite.config.mjs').write_text(config)
+                self.assertTrue(self.scan(rows)['errors'])
+
+    def test_paths_catch_all_allows_declared_packages_only_after_local_lookup(self):
+        (self.root/'tsconfig.json').write_text('{"compilerOptions":{"paths":{"*":["src/*"],"missing":["src/other"]}}}')
+        (self.root/'package.json').write_text('{"dependencies":{"lib":"1","missing":"1"}}')
+        rows = {'app.ts':edit(None,b'import {fee} from "lib"')}
+        self.assertFalse(self.scan(rows)['errors'])
+        self.assertIn('패키지', str(self.scan({'app.ts':edit(None,b'import "other"')})['errors']))
+        self.assertIn('경로', str(self.scan({'app.ts':edit(None,b'import "missing"')})['errors']))
+        rows['src/lib.ts'] = edit(None,b'export const cost=1')
+        self.assertIn('공개 심볼', str(self.scan(rows)['errors']))
+
+    def test_ts_alias_prefers_ts_over_same_stem_js(self):
+        (self.root/'tsconfig.json').write_text('{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}')
+        rows = {'src/lib.js':edit(None,b'export const cost=1'),
+                'src/lib.ts':edit(None,b'export const fee=1'),
+                'view.ts':edit(None,b'import {fee} from "@/lib"')}
+        self.assertFalse(self.scan(rows)['errors'])
+        self.assertIn('공개 심볼', str(self.scan(rows, **{'view.ts':b'import {cost} from "@/lib"'})['errors']))

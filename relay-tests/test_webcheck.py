@@ -197,3 +197,54 @@ if (fs.readFileSync("home.txt","utf8") !== "ok") process.exit(2)""")
         self.check('main.js', b'import "local/feature"')
         with self.assertRaisesRegex(ValueError,'의존성'):
             self.check('main.js', b'import "local/missing"')
+
+    def test_vite_alias_without_tsconfig_checks_unchanged_callers(self):
+        self.put('web/vite.config.mjs', """
+          import {fileURLToPath} from 'node:url'
+          throw Error('must not run')
+          export default {resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}}}
+        """)
+        self.put('web/src/api.js', 'export const fee=1')
+        self.check('web/ui.js', b'import {fee} from "@/api"')
+        self.put('web/ui.js', 'import {fee} from "@/api"')
+        for name, source in [('web/src/api.js', None), ('web/src/api.js', b'export const cost=2'),
+                             ('web/ui.js', b'import "@other/api"'), ('web/vite.config.mjs', None),
+                             ('web/vite.config.mjs', b'export default {resolve:{alias:{"@":"./missing"}}}')]:
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, '의존성'):
+                self.check(name, source)
+
+    def test_vite_static_array_and_base_url(self):
+        self.put('jsconfig.json', '{"compilerOptions":{"baseUrl":"src"}}')
+        self.put('vite.config.ts', """import path from 'node:path'
+            import {defineConfig} from 'vite'
+            export default defineConfig({resolve:{alias:[{find:"~",replacement:path.resolve(__dirname,"src")}]}})
+        """)
+        self.put('src/api.js', 'export const fee=1')
+        self.check('view.js', b'import {fee} from "~/api"; import "api.js"')
+        with self.assertRaisesRegex(ValueError, '의존성'):
+            self.check('view.js', b'import "unknown"')
+
+    def test_vite_ambiguous_aliases_do_not_fall_through_to_ts_paths(self):
+        self.put('jsconfig.json', '{"compilerOptions":{"paths":{"@/*":["src/*"]}}}')
+        self.put('src/api.js', 'export const fee=1')
+        for config in (
+            "const resolve=()=>'/missing'; export default {resolve:{alias:{'@':resolve(__dirname,'src')}}}",
+            "export default {resolve:{alias:[{find:/^@/,replacement:'./missing'},{find:'@',replacement:'./src'}]}}",
+            "export default {resolve:{alias:{'@':'./src','@':'./missing'}}}",
+        ):
+            self.put('vite.config.mjs', config)
+            with self.subTest(config=config), self.assertRaisesRegex(ValueError, '의존성'):
+                self.check('app.js', b'import {fee} from "@/api"')
+
+    def test_paths_catch_all_falls_back_to_package_check(self):
+        self.put('jsconfig.json', '{"compilerOptions":{"paths":{"*":["src/*"],"missing":["src/other"]}}}')
+        self.put('package.json', '{"dependencies":{"lib":"1","missing":"1"}}')
+        self.put('node_modules/lib/index.js', 'module.exports=1')
+        self.put('node_modules/missing/index.js', 'module.exports=2')
+        self.check('app.js', b'import "lib"')
+        for name in [b'import "missing"', b'import "other"']:
+            with self.assertRaisesRegex(ValueError, '의존성'):
+                self.check('app.js', name)
+        self.put('src/lib.js', 'export const cost=1')
+        with self.assertRaisesRegex(ValueError, '의존성'):
+            self.check('app.js', b'import {fee} from "lib"')

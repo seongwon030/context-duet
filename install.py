@@ -481,6 +481,20 @@ V720 = {
 }
 
 
+V800 = {
+    "SKILL.md": "7337b4d7086fc6e3947d68ba93bffa1bddc26a2e359a305a02aedc890baeb355",
+    "scripts/relay.py": "f0a6cf366fd65628749572833951929cf496e827c971d14b4a633050d7757f58",
+    "scripts/always_setup.py": "26c3972af1bda7f158f48f739fcd376b62b0d4a65988d23b540ed9f791124b03",
+    "scripts/duet_mcp.py": "78a300c281d629b0e8162e87a87b76add3a39522ca3ce27cca8ae5bbe480bfba",
+    "scripts/project_merge.py": "3f973c4d28631cfbe388df89f7b3120693bcf515c64a9b8da65ad1975734a72e",
+    "scripts/project_policy.py": "8ac4d2550c62be14fb7bc3f19469f9c82075d21b8cbb24db54ee83b35d4c0d76",
+    "scripts/project_analysis.py": "31bb56849cd439a7a5fe2d8fea88a3188998a3bddfe31233351322800f92b1de",
+    "scripts/project_proposal.py": "236b30f4e6903bac73058956776508e1221321f1c603115461cba743cdddf1a7",
+    "scripts/structured.cjs": "0f4d7eab00579a705ab9e8ac234bddb6026ca0620d6bcedf218d97ad2be47684",
+    "scripts/webcheck.cjs": "40c476bc2079f7f0c1b44f8bff2b4f146163ba84ebcbbc0258396587f4491131"
+}
+
+
 def current(path):
     def linked(p):
         if os.name == "nt" and os.path.lexists(p):
@@ -582,7 +596,7 @@ def changes(remove):
                     if not (source/rel).is_file():
                         raise ValueError("웹 검사기가 없습니다. 저장소에서 npm ci 및 npm run build를 실행하세요.")
                 new = (source/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel), V700.get(rel), V701.get(rel), V702.get(rel), V710.get(rel), V720.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel), V700.get(rel), V701.get(rel), V702.get(rel), V710.get(rel), V720.get(rel), V800.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -679,7 +693,7 @@ def main():
     if opts.action in ("preview", "install", "remove-hooks"):
         apply(opts.action)
     if opts.action == "doctor":
-        print("ContextDuet 8.0.0 ·", sys.platform, "· Python", sys.version.split()[0])
+        print("ContextDuet 8.1.0 ·", sys.platform, "· Python", sys.version.split()[0])
         sys.path.insert(0, str(SOURCE/"scripts"))
         import portable_isolation
         ok, reason = portable_isolation.probe(Path.cwd().resolve())
@@ -704,7 +718,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@8.0.0 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@8.1.0 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

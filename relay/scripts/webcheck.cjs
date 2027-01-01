@@ -4,9 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createRequire, isBuiltin} = require('node:module');
 const {parse} = require('@babel/parser');
+const {viteAliases, tsConfig} = require('./aliases.cjs');
+const viteConfigs = ['js','mjs','ts','cjs','mts','cts'].map(ext => 'vite.config.' + ext);
 const [names, edits, removed] = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const files = new Set(names);
 const changed = new Set(edits);
+const deleted = Object.fromEntries(edits.filter(name => !files.has(name)).map(name => [name, true]));
 const source = /\.[cm]?[jt]sx?$/i;
 const relative = (file) => path.relative(process.cwd(), file);
 function localPackage(file, pkg) {
@@ -105,10 +108,11 @@ function settings(name) {
     const ts = compiler(config);
     options = ts.readConfigFile(config, ts.sys.readFile).config.compilerOptions || {};
   } catch {
-    try { options = JSON.parse(fs.readFileSync(config, 'utf8')).compilerOptions || {}; }
+    try { options = tsConfig(fs.readFileSync(config, 'utf8')); }
     catch { if (changed.has(name)) process.exit(7); return {}; }
   }
-  return {...options, baseUrl: path.resolve(path.dirname(config), options.baseUrl || '.')};
+  return {...options, pathsBasePath: path.dirname(config),
+          baseUrl: options.baseUrl === undefined ? undefined : path.resolve(path.dirname(config), options.baseUrl)};
 }
 
 function moduleInfo(name) {
@@ -155,36 +159,54 @@ function moduleInfo(name) {
       } else if (item?.type) todo.push(item);
     }
   }
-  return {imports, provided, open, stars: []};
+  return {imports, provided, open, stars: [], aliases: viteAliases(tree.program)};
 }
 
-const extensions = ['.ts','.tsx','.mts','.cts','.js','.jsx','.mjs','.cjs','.json','.d.ts'];
-function candidates(name, id, options) {
-  const roots = [];
-  if (id.startsWith('.')) roots.push(path.join(path.dirname(name), id));
-  else if (id.startsWith('/')) roots.push(id.slice(1), path.join('public', id.slice(1)));
-  else {
-    for (const [pattern, targets] of Object.entries(options.paths || {})) {
-      const [start, end] = pattern.split('*');
-      if (end === undefined ? id !== start : !id.startsWith(start) || !id.endsWith(end)) continue;
-      const middle = id.slice(start.length, id.length - (end?.length || 0));
-      for (const target of targets) {
-        roots.push(relative(path.resolve(options.baseUrl || options.pathsBasePath || '.',
-                                        target.replace('*', middle))));
-      }
-    }
-    if (!roots.length && options.baseUrl) {
-      const local = relative(path.resolve(options.baseUrl, id));
-      if (extensions.some(ext => files.has(local + ext) || files.has(local + '/index' + ext))) roots.push(local);
-    }
-  }
+const extensions = ['.ts','.tsx','.mts','.cts','.js','.jsx','.mjs','.cjs','.json','.d.ts','.css'];
+function expand(roots) {
   const paths = [];
   for (const stem of roots) {
+    if (stem === '..' || stem.startsWith('../') || path.isAbsolute(stem) || stem.includes('\\')) process.exit(3);
     paths.push(stem);
     const base = stem.replace(/\.[mc]?jsx?$/, '');
     for (const ext of extensions) paths.push(base + ext, base + '/index' + ext);
   }
   return paths;
+}
+
+function candidates(name, id, options, vite) {
+  if (id.startsWith('.')) return expand([path.join(path.dirname(name), id)]);
+  if (id.startsWith('/')) return expand([id.slice(1), path.join('public', id.slice(1))]);
+  for (const [prefix, target] of modules.get(vite)?.aliases || []) {
+    if (prefix === null) process.exit(3);
+    if (id === prefix || id.startsWith(prefix + '/')) {
+      if (!target) process.exit(3);
+      return expand([path.join(path.dirname(vite), target + id.slice(prefix.length))]);
+    }
+  }
+  const patterns = options.paths || {};
+  let key = id, middle = '';
+  if (!Object.hasOwn(patterns, id)) {
+    let longest = -1;
+    for (const pattern of Object.keys(patterns)) {
+      const [start, end] = pattern.split('*');
+      if (end === undefined || start.length <= longest || id.length < start.length + end.length ||
+          !id.startsWith(start) || !id.endsWith(end)) continue;
+      longest = start.length;
+      key = pattern;
+      middle = id.slice(start.length, id.length - end.length);
+    }
+  }
+  if (Object.hasOwn(patterns, key)) {
+    const base = options.baseUrl || options.pathsBasePath || '.';
+    const possible = expand(patterns[key].map(target => relative(path.resolve(base, target.replace('*', () => middle)))));
+    if (key !== '*' || possible.some(p => files.has(p) || changed.has(p))) return possible;
+  }
+  if (options.baseUrl) {
+    const possible = expand([relative(path.resolve(options.baseUrl, id))]);
+    if (possible.some(p => files.has(p) || changed.has(p))) return possible;
+  }
+  return [];
 }
 
 const configs = new Set();
@@ -218,11 +240,12 @@ for (const [name, info] of modules) {
   if (!info.imports.length) continue;
   const options = settings(name);
   const manifest = nearest(name, ['package.json'], removed);
-  const relevant = changed.has(name) || changed.has(manifest) ||
-                   changed.has(nearest(name, ['tsconfig.json', 'jsconfig.json']));
+  const vite = nearest(name, viteConfigs);
+  const relevant = changed.has(name) || changed.has(manifest) || changed.has(nearest(name, viteConfigs, deleted)) ||
+                   changed.has(nearest(name, ['tsconfig.json', 'jsconfig.json'], deleted));
   for (const [raw, fields, star] of info.imports) {
     const id = raw.split('?')[0];
-    const paths = candidates(name, id, options);
+    const paths = candidates(name, id, options, vite);
     if (!paths.length) {
       if (star) info.open = true;
       if (!relevant) continue;

@@ -8,7 +8,9 @@ from pathlib import Path
 import re
 import subprocess
 
+import agent_merge
 import portable_fs
+import reconcile
 import privacy
 import project_policy
 import structured
@@ -37,6 +39,13 @@ For ambiguity, incompatible changes or unsafe edits return {"edits":[]}.
 _REVIEW = _START + """Independently review the current hunks against base, codex and claude.
 Reject missing changes, contract or unit errors, rule violations, unsafe behavior, ambiguous
 evidence or uncertainty. Output exactly {"approve":true} if safe, otherwise {"approve":false}.
+"""
+
+
+_INTEGRATE = _START + """Check the proposed integration of adjacent declarations.
+The current code must combine both independent calculations in dependency order.
+Accept only if every change survives, and no unit or rule conflicts remain.
+Return exactly {"integrate":true} to use this composition or {"integrate":false} to hold.
 """
 
 
@@ -140,11 +149,11 @@ def _request(rows, candidate, rules, issues, mode, ask):
     hunks.sort(key=lambda h: not h['editable'])
     for i, h in enumerate(hunks):
         h['id'] = i
-    _check(hunks and (mode == 'review' or hunks[0]['editable']))
+    _check(hunks and (mode in ('review', 'integrate') or hunks[0]['editable']))
     payload = json.dumps(dict(mode=mode, hunks=hunks, rules=rules, issues=issues),
                          separators=(',', ':'), ensure_ascii=False)
     _check(len(payload.encode()) <= 16384)
-    return files, hunks, ask(_REVIEW if mode == 'review' else _EDIT, payload)
+    return files, hunks, ask({'review':_REVIEW, 'integrate':_INTEGRATE}.get(mode, _EDIT), payload)
 
 
 def _arithmetic(node):
@@ -257,6 +266,54 @@ def propose(rows, candidate, rules, issues, ask):
         return result
     except _ERRORS:
         return {}
+
+
+def shareable_context(path, row):
+    """Never forward private paths from a read-only dependency as model context."""
+    try:
+        _safe(path)
+        for v in row[:3]:
+            _safe(v.decode())
+        return True
+    except _ERRORS:
+        return False
+
+
+def integrate(rows, rules, ask):
+    """Retry only independently edited declarations with a complete source order."""
+    try:
+        result = {}
+        for path, row in rows.items():
+            group = agent_merge._group(path, row[:3])
+            _check(group)
+            _, selected, tables = group
+            identifiers = {stmt['name']:key for key,stmt in selected.items()}
+            # Preserve both source orders. Never guess how to interleave two
+            # insertions in the same gap, even when the final check is weak.
+            predecessors = {name:set() for name in identifiers}
+            for table in tables:
+                for previous, name in zip(table, list(table)[1:]):
+                    predecessors[name].add(previous)
+            picks = []
+            while predecessors:
+                ready = [name for name, deps in predecessors.items() if not deps]
+                _check(len(ready) == 1)
+                name = ready[0]
+                picks.append(identifiers[name])
+                del predecessors[name]
+                for deps in predecessors.values():
+                    deps.discard(name)
+            choice = agent_merge._resolve(group, picks)
+            _check(choice)
+            data = reconcile.resolve(reconcile.regions(*row[:3]), choice)
+            _validate(path, data, row[1:3])
+            result[path] = data
+        _, _, reply = _request(rows, result, rules, None, 'integrate', ask)
+        if isinstance(reply, dict) and set(reply) == {'integrate'} and reply['integrate'] is True:
+            return result
+    except _ERRORS:
+        pass
+    return {}
 
 
 def review(rows, candidate, rules, ask):

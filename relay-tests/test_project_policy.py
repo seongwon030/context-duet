@@ -11,6 +11,87 @@ import relay
 import safety
 
 
+class JsonData(unittest.TestCase):
+    path = 'src/api/policy.json'
+    old = b'{"returnDays":7,"limit":5,"currency":"KRW","freeFrom":0,"couponMin":0}'
+    left = old.replace(b'"freeFrom":0', b'"freeFrom":55000')
+    right = old.replace(b'"couponMin":0', b'"couponMin":90000')
+    result = b'{"returnDays":7,"limit":5,"currency":"KRW","freeFrom":55000,"couponMin":90000}'
+    row = (old, left, right, 0o644)
+
+    def test_disjoint_data_changes_stay_protected_from_model_edits(self):
+        self.assertTrue(policy.protected(self.path, {}))
+        self.assertTrue(policy.safe_json_change(self.path, {}, self.row, self.result))
+        before, after = b'{"item":{"label":"Blue"}}', b'{"item":{"label":"Red"}}'
+        self.assertTrue(policy.safe_json_change('app/data/items.json', {},
+                                                (before, before, after, 0o600), after))
+
+    def test_data_exception_cannot_override_gate_or_control_paths(self):
+        for name in ('policy.json', 'src/../policy.json', 'src/.hidden/data.json', 'src/data.js',
+                     'src/config/items.json', 'src/CheckoutConfig.json', 'src/package-lock.json',
+                     'src/tsconfig.app.json', 'app/lock.json', 'src/fixtures/data.json',
+                     'src/testPolicy.json', 'src/policy.spec.json', 'src/oracle.json',
+                     'src/env.json', 'src/credentials/data.json', 'src/verify.json'):
+            with self.subTest(name=name):
+                self.assertFalse(policy.safe_json_change(name, {}, self.row, self.result))
+        for gate in ('argv', 'partial'):
+            for command in (['node', 'gate.js', '--input=./src/api/policy.json'], ['npm', 'test']):
+                with self.subTest(gate=gate, command=command):
+                    self.assertFalse(policy.safe_json_change(self.path, {gate:command}, self.row, self.result))
+
+    def test_require_data_directory_and_reject_config_or_credentials_even_inside_it(self):
+        for name in ('src/info.json', 'app/misc/items.json', 'src/biome.json',
+                     'src/api/biome.json', 'src/data/prettier.json', 'app/data/turbo.json'):
+            with self.subTest(name=name):
+                self.assertFalse(policy.safe_json_change(name, {}, self.row, self.result))
+        for name in ('src/info.json', 'src/api/info.json'):
+            for before, after in ((b'{"passphrase":"abc"}', b'{"passphrase":"xyz"}'),
+                                  (b'{"pass_phrase":"abc"}', b'{"pass_phrase":"xyz"}'),
+                                  (b'{"signingKey":"abc"}', b'{"signingKey":"xyz"}'),
+                                  (b'{"formatter":{"indentWidth":2}}', b'{"formatter":{"indentWidth":4}}'),
+                                  (b'{"compilerOptions":{"target":"ES5"}}', b'{"compilerOptions":{"target":"ES6"}}')):
+                with self.subTest(name=name, after=after):
+                    self.assertFalse(policy.safe_json_change(name, {}, (before, before, after, 0o644), after))
+
+    def test_inline_python_may_read_arbitrary_data_in_either_gate(self):
+        self.assertTrue(policy.safe_json_change(self.path, {'argv':['node', 'verify.mjs']},
+                                                self.row, self.result))
+        code = 'import json; assert json.load(open("src/prices.json"))["price"] == 20'
+        for gate in ('argv', 'partial'):
+            for command in (['python3', '-c', code], ['python', '-Bc' + code],
+                            ['python3.12', '-I', '-c' + code]):
+                with self.subTest(gate=gate, command=command):
+                    self.assertFalse(policy.safe_json_change(self.path, {gate:command}, self.row, self.result))
+
+    def test_all_versions_must_be_present_and_preserve_both_edits(self):
+        for pos in range(4):
+            for bad in (None, b'{', b'\xff', b'{"limit":5,"limit":6}', b'[]'):
+                versions = [self.old, self.left, self.right, self.result]
+                versions[pos] = bad
+                with self.subTest(pos=pos, bad=bad):
+                    self.assertFalse(policy.safe_json_change(self.path, {}, (*versions[:3], 0o644), versions[3]))
+        for wrong in (self.left, self.right, self.result.replace(b'7', b'9')):
+            self.assertFalse(policy.safe_json_change(self.path, {}, self.row, wrong))
+        conflict = (self.old, self.left, self.left.replace(b'55000', b'25000'), 0o644)
+        self.assertFalse(policy.safe_json_change(self.path, {}, conflict, self.left))
+
+    def test_even_one_sided_changes_reject_ambiguous_or_unsafe_data(self):
+        for old, new in ((b'{"n":1}', b'{"n":true}'), (b'{"n":1}', b'{"n":"1"}'),
+                         (b'{"n":1}', b'{"n":1,"m":2}'), (b'{"n":1}', b'{}'),
+                         (b'{"n":1}', b'{"n":NaN}'), (b'{"n":1}', b'{"n":9007199254740993}'),
+                         (b'{"n":1}', b'{"n":0,"n":2}'),
+                         (b'{"n":1}', br'{"n":0,"\u006e":2}'),
+                         (b'{"apiKey":"a"}', b'{"apiKey":"b"}'),
+                         (b'{"scripts":{"check":"a"}}', b'{"scripts":{"check":"b"}}'),
+                         (b'{"dependencies":{"lib":1}}', b'{"dependencies":{"lib":2}}'),
+                         (b'{"__proto__":{"n":1}}', b'{"__proto__":{"n":2}}'),
+                         (b'{"label":"a"}', br'{"label":"..\u002fbin"}'),
+                         (b'{"label":"a"}', b'{"label":"someone@example.net"}'),
+                         (b'{"label":"a"}', b'{"label":"$(whoami)"}')):
+            with self.subTest(new=new):
+                self.assertFalse(policy.safe_json_change(self.path, {}, (old, old, new, 0o644), new))
+
+
 class Policy(unittest.TestCase):
     git = fixture.AlwaysTests.git
     call = fixture.test_relay.RelayTests.call

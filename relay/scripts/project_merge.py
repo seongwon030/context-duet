@@ -67,6 +67,8 @@ def execute(session, revision, approval):
             candidate[p] = new
     conflicts = set(rows) - candidate.keys()
 
+    protected = {p for p in protected if not policy.safe_json_change(p, config, rows[p], candidate.get(p))}
+
     def check():
         if (session.stop.is_set() or protect.load(session.store, safety.CONFIG) != config
                 or policy.evidence(root, approval, config, source) != rules
@@ -116,8 +118,18 @@ def execute(session, revision, approval):
         current_inputs()
         return response
 
-    def parts():
-        return {p:candidate[p] for p in editable if p in candidate}
+    # Only model-edited, disputed, shared or rule-bound files require model review.
+    # Single-owner work can contain private paths. Always test the entire candidate.
+    required = conflicts | {rule['path'] for rule in rules}
+    required.update(p for p, (old, a, b, _) in editable.items() if old != a and old != b)
+
+    def review_rows():
+        connected = {p for group in report['groups'] if required.intersection(group) for p in group}
+        return {p:r for p,r in editable.items()
+                if p in required or (p in connected and proposal.shareable_context(p, r))}
+
+    def parts(scope):
+        return {p:candidate[p] for p in scope if p in candidate}
 
     def partial(report):
         current_inputs()
@@ -147,7 +159,12 @@ def execute(session, revision, approval):
         if not approval or conflicts - editable.keys():
             return partial(report)
         note('충돌 구간 자동 해결')
-        changes = proposal.propose(editable, parts(), rules, None, ask)
+        scope = review_rows()
+        changes = proposal.propose(scope, parts(scope), rules, None, ask)
+        if not changes and session.data.get('projectCalls',0) <= MAX_CALLS - 2:
+            retry = {p:editable[p] for p in conflicts}
+            note('독립 계산 추가 통합 확인')
+            changes = proposal.integrate(retry, [r for r in rules if r['path'] in retry], ask)
         if set(changes) != conflicts:
             return partial(report)
         candidate.update(changes)
@@ -163,19 +180,21 @@ def execute(session, revision, approval):
             note('격리 검사 통과 · %d회차' % (attempt+1))
             break
         note('검사 실패 · ' + ' '.join(issues[:3]))
-        if not editable or attempt == MAX_REPAIRS:
+        if not editable or attempt == MAX_REPAIRS or session.data.get('projectCalls',0) > MAX_CALLS - 2:
             raise Hold('오류가 남아 원본 반영을 보류했습니다.')
         note('자동 수정 %d회차' % (attempt+1))
-        changes = proposal.propose(editable, parts(), rules, issues, ask)
+        changes = proposal.propose(editable, parts(editable), rules, issues, ask)
         if (not changes or not set(changes) <= editable.keys()
                 or all(candidate[p] == new for p,new in changes.items())):
             raise Hold('안전한 수정안을 확인하지 못했습니다.')
         candidate.update(changes)
+        required.update(changes)
         modified = True
 
     if modified or rules:
         note('수정 후보 독립 검토')
-        if not proposal.review(editable, parts(), rules, ask):
+        scope = review_rows()
+        if not proposal.review(scope, parts(scope), rules, ask):
             raise Hold('독립 검토가 승인하지 않았습니다.')
         note('독립 검토 통과')
     current_inputs()

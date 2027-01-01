@@ -195,3 +195,44 @@ export const note = 'base';
             return edit('const fee = 5;\n')()
         result = self.api.propose(rows, current, [], ['fee mismatch'], answer)
         self.assertEqual(result, {'cost.js':b'const fee = 5;\n'})
+
+class IntegrationRetry(unittest.TestCase):
+    def setUp(self):
+        import project_proposal
+        import test_agent_merge as sample
+        self.api = project_proposal
+        self.expected = sample.OK.encode()
+        self.rows = {'price.ts': row(sample.BASE, sample.A, sample.B)}
+
+    def test_integration_requires_both_edits_and_strict_confirmation(self):
+        seen = []
+        def accept(_, payload):
+            data = json.loads(payload)
+            seen.append(data['mode'])
+            self.assertIn('n - rebate', payload)
+            self.assertIn('net < 80', payload)
+            return {'integrate': True}
+        self.assertEqual(self.api.integrate(self.rows, [], accept), {'price.ts': self.expected})
+        self.assertEqual(seen, ['integrate'])
+        for reply in ({'integrate': False}, {'integrate': 1}, {'integrate':True, 'extra':1}):
+            self.assertFalse(self.api.integrate(self.rows, [], lambda *_: reply))
+
+    def test_same_binding_and_secret_are_ineligible(self):
+        import test_agent_merge as sample
+        for bad in (row(sample.BASE, sample.A, sample.A.replace('12', '14')),
+                    row(sample.BASE, sample.A, sample.B.replace('n / 10', 'n / 10 /* password=secret */'))):
+            self.assertFalse(self.api.integrate({'price.ts':bad}, [], forbidden))
+
+    def test_each_side_adds_bindings_with_unique_joint_order(self):
+        import test_agent_merge as sample
+        added='baseFee = net < 80 ? 12 : 0\n  const fee = baseFee'
+        left=sample.BASE.replace('fee = 0',added)
+        expected=sample.B.replace('fee = 0',added)
+        rows={'price.ts':row(sample.BASE,left,sample.B)}
+        self.assertEqual(self.api.integrate(rows,[],lambda *_:{'integrate':True}),
+                         {'price.ts':expected.encode()})
+
+    def test_independent_insertions_without_unique_order_remain_on_hold(self):
+        import test_agent_merge as sample
+        left=sample.BASE.replace('net = n','amount = n\n  const net = n').replace('fee = 0','fee = 2')
+        self.assertFalse(self.api.integrate({'price.ts':row(sample.BASE,left,sample.B)},[],forbidden))

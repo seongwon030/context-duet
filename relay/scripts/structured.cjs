@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const babel = require('@babel/parser');
 const yaml = require('yaml');
 const postcss = require('postcss');
+const {tsConfig, viteAliases} = require('./aliases.cjs');
 
 function check(ok) {
   if (!ok) throw new Error('review required');
@@ -411,6 +412,7 @@ function parse(ext, source, validate = false) {
 function projectFacts(input) {
   const separator = input.indexOf('\n');
   const ext = input.slice(0, separator), source = input.slice(separator + 1);
+  if (ext === '.config') return tsConfig(source);
   const facts = {imports: [], exports: [], fields: [], uses: [], classes: [], styles: [], expected: []};
   if (ext === '.css') {
     function visit(node) {
@@ -428,6 +430,8 @@ function projectFacts(input) {
   }
 
   const tree = program(source, ext);
+  const aliases = viteAliases(tree);
+  if (aliases.length) facts.aliases = aliases;
   const name = n => n?.name ?? n?.value;
   const units = new Map(), cssModules = new Set();
   function unit(n) {

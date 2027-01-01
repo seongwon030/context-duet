@@ -17,12 +17,6 @@ function toggle(open){nav.classList.toggle('open',open);menu.setAttribute('aria-
 menu.onclick=()=>toggle(!nav.classList.contains('open'))
 document.addEventListener('click',e=>{if(!menu.contains(e.target))toggle(false)})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open')){toggle(false);menu.focus()}})
-const steps=[...document.querySelectorAll('.step')]
-steps.forEach((s,i)=>s.onclick=()=>{
-  steps.forEach((step,j)=>step.setAttribute('aria-pressed',String(i===j)))
-  document.querySelectorAll('article').forEach((a,j)=>a.hidden=i!==j)
-  $('.example').dataset.stage=i
-})
 let timer
 for(const btn of document.querySelectorAll('[data-copy]')) btn.onclick=async()=>{
   const code=btn.previousElementSibling,text=code.textContent,ko=document.documentElement.lang==='ko'

@@ -10,7 +10,7 @@ a:hover,button:hover,summary:hover{color:var(--mint)}
 :focus-visible{outline:3px solid var(--mint);outline-offset:4px}
 .wrap{width:min(1160px,88%);margin:auto}
 header{position:relative;z-index:4;border-bottom:1px solid #ffffff0f}
-.bar,.brand,nav,.tools,nav a,.tools a,.tools button,.actions,.actions>*,.visual .pin,.hub,.tabs,.step,.next,.window,.agent strong,.cmd,.cmd button,summary,footer .wrap,footer a,.dhead,.dhead button{display:flex;align-items:center}
+.bar,.brand,nav,.tools,nav a,.tools a,.tools button,.actions,.actions>*,.visual .pin,.hub,.cmd,.cmd button,summary,footer .wrap,footer a,.dhead,.dhead button{display:flex;align-items:center}
 .bar{height:82px;justify-content:space-between;position:relative}
 .brand{font-size:23px;font-weight:800;letter-spacing:-.055em;gap:10px}
 .brand img{width:40px;height:auto}
@@ -53,7 +53,7 @@ h1 span{color:var(--mint)}
 .left{left:26%;border-color:#4e7c70}
 .right{left:74%;border-color:#93624e}
 .terminal{stroke-width:2.2}
-.pin .terminal,.cx .i{color:var(--mint)}
+.pin .terminal{color:var(--mint)}
 .star{color:var(--apricot)}
 .hub{width:clamp(99px,8.4vw,140px);aspect-ratio:1;border-radius:26%;background:linear-gradient(155deg,#252c2e,#13171b 55%,#222122);border:1px solid #69716e;box-shadow:0 0 0 7px #161a1aca,0 0 0 8px #ffffff20,0 16px 40px #000b,-14px 0 64px #6bf1cc27,14px 0 64px #ff9b7526,inset 0 2px 2px #ffffff17}
 .hub img{width:68%;height:auto}
@@ -66,27 +66,12 @@ p{color:var(--soft);font-size:18px;line-height:1.65}
 .chapter p{margin-top:15px;max-width:720px}
 .instructions code{overflow-wrap:anywhere}
 .instructions .notice{overflow-wrap:anywhere}
-.story,.instructions{display:grid;grid-template-columns:42% 1fr;gap:6%;align-items:center}
-.story{margin-top:55px}
-.tabs{gap:24px;margin-bottom:32px}
-.step{font-weight:650;font-size:16px;color:var(--soft);gap:8px;padding:11px 0;border-bottom:2px solid transparent}
-.step small{font-size:12px;opacity:.75}
-.step[aria-pressed=true]{color:var(--mint);border-color:currentColor}
-.next{gap:9px;font-weight:650;width:fit-content;margin-top:28px}
-.example{border:1px solid #343a40;border-radius:22px;overflow:hidden;background:radial-gradient(ellipse at 0 100%,#6bf1cc0d,transparent 60%),radial-gradient(ellipse at 100% 0,#ff9b7512,transparent 70%),#111519}
-.window{height:55px;border-bottom:1px solid var(--line);padding:0 26px;font:14px ui-monospace,monospace;justify-content:space-between;color:#c4cdd1}
-.showcase{min-height:302px;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center;padding:25px}
-.agent,.merged{border:1px solid #30363a;border-radius:15px;padding:24px;background:#14191c;min-height:185px}
-.agent strong{gap:8px;font-weight:690;font-size:18px}
-.task,.receipt{margin-top:20px;color:#c9d0d3;line-height:1.6;overflow-wrap:anywhere}
-.receipt,.merged,[data-stage="1"] .task,[data-stage="2"] .agent{display:none}
-[data-stage="1"] .receipt,[data-stage="2"] .merged{display:block}
-.receipt code{display:block;margin-bottom:14px;font-size:14px}
-.receipt b{float:right}
-.cx code,.merged b:first-of-type,.merged strong{color:var(--mint)}
-.cl code,.merged b{color:var(--apricot)}
-.merged{grid-column:1/-1}
-.merged pre{line-height:1.5}
+.workflow{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;margin:44px 0 0;padding:0;list-style:none}
+.workflow li::before{content:counter(list-item,decimal-leading-zero);display:block;color:var(--mint);font:600 14px ui-monospace,monospace;margin-bottom:14px}
+.workflow h3{font-size:23px}
+.workflow p{font-size:17px;margin-top:10px}
+#project-merge{scroll-margin-top:24px}
+.instructions{display:grid;grid-template-columns:42% 1fr;gap:6%}
 .instructions{margin-top:38px;border-top:1px solid var(--line);padding-top:36px;align-items:start}
 .instructions h3{font-size:22px}
 .instructions p{font-size:16px}
@@ -108,10 +93,6 @@ p{color:var(--soft);font-size:18px;line-height:1.65}
 details{border-bottom:1px solid var(--line)}
 #faq>details:first-of-type{margin-top:34px}
 #tools>summary{text-wrap:balance}
-.experiment{border:0;margin-top:4px}
-.experiment summary{width:fit-content;max-width:100%;min-height:44px;padding:8px 0;gap:10px;font-size:15px;color:var(--mint)}
-.experiment summary:hover{color:var(--ink)}
-#tools .experiment p{font-size:16px;margin:4px 0 14px}
 #comparison{scroll-margin-top:64px}
 summary{list-style:none;cursor:pointer;padding:23px 0;font-size:20px;justify-content:space-between;gap:18px;font-weight:630}
 summary::-webkit-details-marker{display:none}
@@ -130,13 +111,17 @@ video{display:block;width:100%;aspect-ratio:16/9}
 dialog>a{display:block;width:fit-content;margin:14px 21px 0;font-size:14px;color:var(--mint)}
 [role=status]:not(:empty){position:fixed;bottom:35px;left:50%;transform:translateX(-50%);padding:12px 22px;background:var(--mint);color:var(--bg);border-radius:26px;font-weight:700;z-index:9}
 @media(max-width:1050px){
-nav{gap:21px}.wrap{width:91%}.story{grid-template-columns:1fr 1.2fr;gap:4%}.showcase{padding:16px}.agent{padding:16px}.tabs{gap:15px}.step small{display:none}.pin{font-size:15px}.visual{height:31vw}
+nav{gap:21px}.wrap{width:91%}.pin{font-size:15px}.visual{height:31vw}
 }
 @media(max-width:840px){
 .bar{height:68px}.tools{gap:10px}#menu{display:flex;margin-right:-8px}.brand{font-size:20px;gap:7px}.brand img{width:35px}
 nav{position:absolute;display:none;left:0;top:100%;transform:none;background:#13181c;width:100%;border-radius:15px;padding:14px 24px;box-shadow:0 18px 30px #0006}
 nav.open{display:block}nav a{padding:12px 0}
-.story,.instructions{display:block}.story{margin-top:20px}.example,.instructions>div+div{margin-top:30px}.tabs{margin-bottom:22px;gap:26px}.chapter{padding:65px 0}.agent{padding:22px}
+.instructions{display:block}.instructions>div+div{margin-top:30px}.chapter{padding:65px 0}
+.workflow{grid-template-columns:1fr;gap:28px;margin-top:32px}
+.workflow li{padding-left:36px;position:relative}
+.workflow li::before{position:absolute;left:0;top:7px}
+.workflow h3{font-size:21px}.workflow p{margin-top:6px}
 .visual{height:36vw;margin:15px 0 30px}.left{left:22%}.right{left:78%}.pin{padding:9px 16px}.hub{width:82px}
 }
 @media(max-width:600px){
@@ -147,15 +132,12 @@ nav.open{display:block}nav a{padding:12px 0}
 .visual{margin:9px 0 26px;height:clamp(235px,55vw,290px)}
 .thread,.visual:after{inset:0 -15%}.hub{width:65px;border-radius:18px}
 .pin{font-size:12px;padding:6px 10px;gap:5px}.pin .i{width:15px}.left{left:18%}.right{left:81%}.chapter{padding:58px 0}
-h2{font-size:32px}h3{font-size:22px}.chapter p{font-size:16px}.tabs{gap:19px}.step{font-size:14px}
-.agent{padding:13px;min-height:152px}.agent strong{font-size:14px;gap:4px}.agent svg{width:16px}
-.window{font-size:12px;padding:0 18px;height:44px}.showcase{min-height:214px;padding:12px;gap:8px}
-.task,.receipt,.receipt code{font-size:13px}.receipt b{display:block;float:none}.agent{align-self:stretch}
+h2{font-size:32px}h3{font-size:22px}.chapter p{font-size:16px}
 .cmd{padding-left:12px}.cmd code{font-size:13px}.instructions .notice{font-size:14px}
 summary{font-size:17px}.dhead{font-size:12px}.instructions h3{font-size:20px}footer .wrap{flex-wrap:wrap;gap:14px}footer .brand{width:100%}
 }
 @media(min-width:350px) and (max-width:600px){html:lang(ko) .hero p br{display:block}}
-@media(max-width:365px){.brand{font-size:17px}.brand img{width:29px}.actions>*{padding:0 12px;font-size:14px}.actions #watch small{display:none}.pin{font-size:11px;padding:5px 7px}.step{font-size:13px}.tabs{gap:12px}.cmd code{font-size:12px}.agent{padding:9px}}
+@media(max-width:365px){.brand{font-size:17px}.brand img{width:29px}.actions>*{padding:0 12px;font-size:14px}.actions #watch small{display:none}.pin{font-size:11px;padding:5px 7px}.cmd code{font-size:12px}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
 h1{word-spacing:.048em;letter-spacing:-.04em}
 :lang(ko) h1{word-spacing:.06em}
@@ -167,8 +149,4 @@ h2{font-size:8.15vw}.bar .tools a{min-width:40px;justify-content:center}
 }
 @media(min-width:841px) and (max-width:940px){
 nav{gap:16px}.brand{font-size:20px}.brand img{width:34px}.tools{gap:14px}
-}
-@media(prefers-reduced-motion:no-preference){
-.example:not([data-stage="2"]) .receipt,.merged,.storytext article:not([hidden]){animation:arrive .32s ease-out both}
-@keyframes arrive{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 }

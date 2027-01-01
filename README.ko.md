@@ -1,6 +1,6 @@
 # ContextDuet
 
-Codex와 Claude Code에서 각자 편집하면 ContextDuet이 검사를 거쳐 변경을 자동으로 합칩니다. [Orca와의 차이와 결제 화면 실험](README.md#orca와-어떻게-다른가요)
+Codex와 Claude Code에 각자 일을 맡기면 ContextDuet이 바뀐 결정을 공유하고, 두 작업이 끝나면 등록한 검사를 실행해 통과한 변경을 합칩니다. [Orca 등과 비교](https://contextduet.pages.dev/#tools)
 
 [홈페이지](https://contextduet.pages.dev/) · [30초 데모](https://contextduet.pages.dev/media/duet-ko.mp4) · [한국어 README](README.md) · [English](README.en.md)
 

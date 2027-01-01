@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://seongwon030.github.io/context-duet/">
+  <a href="https://contextduet.pages.dev/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="site/assets/wordmark-dark.svg">
       <img src="site/assets/wordmark-light.svg" width="330" alt="ContextDuet">
@@ -11,13 +11,13 @@
 
 평소 쓰던 두 앱에서 같은 프로젝트를 열면 각자 별도 Git 작업 폴더에서 편집합니다. 작업 중에는 결정과 코드 일부를 공유하고, 두 앱이 일을 마치면 검사를 통과한 변경을 원본에 자동으로 반영합니다.
 
-**한국어** · [English](README.en.md) · [홈페이지](https://seongwon030.github.io/context-duet/) · [사용 가이드](docs/always.ko.md)
+**한국어** · [English](README.en.md) · [홈페이지](https://contextduet.pages.dev/) · [사용 가이드](docs/always.ko.md)
 
 [![npm](https://img.shields.io/npm/v/context-duet?color=cb3837)](https://www.npmjs.com/package/context-duet) ![macOS, Windows, Linux](https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-252931) [![MCP Registry](https://img.shields.io/badge/MCP-Registry-5a67d8)](https://registry.modelcontextprotocol.io/?q=ContextDuet) [![MIT License](https://img.shields.io/badge/license-MIT-16856a)](LICENSE)
 
-[![Codex와 Claude Code가 배송과 쿠폰 조건을 공유하고 같은 파일의 두 변경을 병합하는 과정](site/assets/demo-ko.gif)](https://seongwon030.github.io/context-duet/media/duet-ko.mp4)
+[![Codex와 Claude Code가 배송과 쿠폰 조건을 공유하고 같은 파일의 두 변경을 병합하는 과정](site/assets/demo-ko.gif)](https://contextduet.pages.dev/media/duet-ko.mp4)
 
-**[▶ 30초 데모 보기](https://seongwon030.github.io/context-duet/media/duet-ko.mp4)** · 7.0.2 실행 사례를 재구성한 무음 영상입니다.
+**[▶ 30초 데모 보기](https://contextduet.pages.dev/media/duet-ko.mp4)** · 7.0.2 실행 사례를 재구성한 무음 영상입니다.
 
 ## Orca와 어떻게 다른가요?
 
@@ -28,7 +28,7 @@
 | [Orca](https://orca.dev/docs) | 한 IDE에서 여러 에이전트의 변경을 비교 | Codex에 Claude의 변경을 가져와 합치도록 요청했습니다. |
 | **ContextDuet** | 기존 두 앱을 훅으로 연결 | 병합 서비스가 JSON과 CSS를 합쳤습니다. 같은 함수의 계산 충돌은 Codex가 해결하고 별도 호출로 검토했습니다. |
 
-[프로젝트 단위 병합](docs/always.ko.md#프로젝트-단위-병합)을 켜고 최종 검사를 등록하면, 검사 실패 시 최대 두 번 수정을 시도하고 다시 검사합니다. 요구사항이 모호하면 양쪽 변경을 보존하고 검토를 요청합니다. [실험 조건과 첫 실행 결과](https://seongwon030.github.io/context-duet/#comparison)
+[프로젝트 단위 병합](docs/always.ko.md#프로젝트-단위-병합)을 켜고 최종 검사를 등록하면, 검사 실패 시 최대 두 번 수정을 시도하고 다시 검사합니다. 요구사항이 모호하면 양쪽 변경을 보존하고 검토를 요청합니다. [실험 조건과 첫 실행 결과](https://contextduet.pages.dev/#comparison)
 
 ## 설치
 

@@ -262,8 +262,12 @@ class Session:
             return dict(project=self.root.name, name=self.name, branch=d["branch"], phase=d["phase"],
                         message=self.scan_error or d["message"], scanError=self.scan_error, goal=d["goal"], tested=d["tested"],
                         events=records, files=self.scan["files"], revision=self.scan["revision"], agents=agents,
+                        canRetry=(d["phase"]=="stopped" and bool(self.scan.get("project"))
+                                  and d.get("projectRevision")==self.scan.get("revision")),
+                        projectSteps=d.get('projectSteps', []), projectCalls=d.get('projectCalls', 0),
                         published=published, agentUsage=d.get("agentUsage"), resolving=self.resolving,
-                        canMerge=len(d["confirmed"])==2 and not self.scan_error and d["phase"] in ("conflict","failed"))
+                        canMerge=(len(d["confirmed"])==2 and not self.scan_error and d["phase"] in ("conflict","failed")
+                                  and (not d.get('projectRevision') or any(f['conflict'] for f in self.scan['files']))))
 
     def _background(self, work, *, stage=None):
         def execute():
@@ -300,9 +304,48 @@ class Session:
             self.data["confirmed"] = self.scan["sides"].copy()
             self._begin_merge({})
 
+    def _begin_project(self):
+        import project_merge
+        revision = self.scan["revision"]
+        previous = self.data.get("projectRevision")
+        if previous and previous != revision:
+            self._phase("conflict", "중단된 작업의 기준이 바뀌었습니다. 변경을 다시 확인하세요.")
+            return
+        approval = getattr(self, "approval", None)
+        self.data.update(projectRevision=revision, tested=False)
+        self.resolving = True
+        self._phase("merging", "프로젝트 병합 준비")
+
+        def publish_project():
+            try:
+                result, partial = project_merge.execute(self, revision, approval)
+                with self.lock:
+                    self.data["tested"] = result["tested"]
+                    for item in self.scan["files"]:
+                        if item["path"] in result.get("resolved", {}):
+                            item.update(conflict=False, composed=True, reason="프로젝트 검사 통과",
+                                        candidate=result["resolved"][item["path"]])
+                    if partial:
+                        self._phase("conflict", f'{result["count"]}개 파일을 먼저 반영했습니다. 나머지는 검토하세요.')
+                        self._refresh(True)
+                    else:
+                        self._phase("merged", f'프로젝트 최종 검사 통과 · {result["count"]}개 파일을 원본에 반영했습니다.')
+            except project_merge.Hold as exc:
+                with self.lock:
+                    self._phase("conflict", events.label(str(exc),240))
+            finally:
+                with self.lock:
+                    self.resolving = False
+        self._background(publish_project, stage="final")
+
     def _begin_merge(self, choices):
         import duet_merge
         conflicts = {f["path"] for f in self.scan["files"] if f["conflict"]}
+        if self.data.get("projectRevision") and not choices and (
+                not self.scan.get("project") or self.scan["revision"] != self.data["projectRevision"]):
+            raise ValueError("중단된 프로젝트 검사 설정 또는 작업이 변경되었습니다.")
+        if self.scan.get("project") and not choices and self.data["phase"] in ("open","running","stopped"):
+            return self._begin_project()
         automatic = bool(conflicts and not choices and (self.scan.get("agent") or self.scan.get("intent"))
                          and not self.data.get("rejected") and self.data["phase"] in ("open", "running"))
         partial = bool(conflicts and not choices and self.scan.get("independent"))
@@ -391,7 +434,14 @@ class Session:
                 return
             if self.worker and self.worker.is_alive():
                 raise ValueError("진행 중인 작업을 기다리세요.")
-            if action == "run" and phase=="open":
+            if action=="retry" and phase=="stopped" and self.data.get("projectRevision"):
+                self._refresh(True)
+                if (not self.scan.get("project") or self.scan["revision"] != payload.get("revision")
+                        or self.data["projectRevision"] != self.scan["revision"]):
+                    raise ValueError("중단된 작업의 변경과 설정을 다시 확인하세요.")
+                self.data["confirmed"] = self.scan["sides"].copy()
+                self._begin_project()
+            elif action == "run" and phase=="open":
                 goal = check_text(payload.get("goal"),4000)
                 tasks = payload.get("tasks",{})
                 if not isinstance(tasks,dict) or (tasks and set(tasks)!=set(SIDES)):
@@ -424,6 +474,8 @@ class Session:
                 if (len(self.data["confirmed"])!=2 or self.scan["revision"]!=payload.get("revision")
                         or not isinstance(payload.get("choices"),dict)):
                     raise ValueError("변경을 다시 확인하세요.")
+                if self.data.get("projectRevision") and not payload["choices"]:
+                    raise ValueError("프로젝트 보류 사유를 해결한 뒤 다시 검증하세요.")
                 self._begin_merge(payload["choices"])
             elif action=="undo" and (phase=="merged" or (phase in ("conflict","failed") and relay.checked(self.folder/".duet-partial"))):
                 def restore():

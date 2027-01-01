@@ -17,6 +17,7 @@ import portable_fs
 import protect
 import relay
 import privacy
+import project_policy
 import snapshots
 import transaction as tx
 import webcheck
@@ -186,12 +187,19 @@ def configure(root, store, args):
     with locked(store):
         current = protect.load(store, CONFIG)
         scope = backups.scope(root)
-        if args.action in ("set-partial", "off-partial", "agent-on", "agent-off", "intent-on", "intent-off", "decision") and not (
+        if args.action not in ("status", "set", "off") and not (
                 current and current["scope"] == scope and current.get("argv")):
             raise ValueError("먼저 현재 브랜치에서 verify set으로 최종 검사를 등록하세요.")
-        if args.action in ("intent-on", "intent-off", "decision"):
+        if args.action in ("project-on", "project-off") or (args.action == "decision" and current.get("project")):
+            project_policy.configure(current, args)
+            protect.save(store, current, CONFIG)
+        elif args.action in ("intent-on", "intent-off", "decision"):
             import intent_merge
-            intent_merge.configure(current, args)
+            if args.action == "intent-off" and current.get("project"):
+                # Project mode still uses the explicitly registered decisions.
+                current.pop("intent", None)
+            else:
+                intent_merge.configure(current, args)
             protect.save(store, current, CONFIG)
         elif args.action in ("agent-on", "agent-off"):
             if args.action == "agent-on":
@@ -218,12 +226,14 @@ def configure(root, store, args):
                 argv = [str(path), *command[1:]]
             privacy.check_command(argv)
             if args.action == "set-partial":
+                project_policy.disable(current)
                 protect.save(store, dict(current, partial=argv), CONFIG)
             else:
                 # Replacing the final gate must not silently inherit an older partial gate.
                 protect.save(store, dict(argv=argv, scope=scope), CONFIG)
         elif args.action == "off-partial":
-            current.pop("partial", None)
+            if current.pop("partial", None):
+                project_policy.disable(current)
             protect.save(store, current, CONFIG)
         elif args.action == "off":
             (store/CONFIG).unlink(missing_ok=True)
@@ -232,4 +242,5 @@ def configure(root, store, args):
         print("ContextDuet verify", "ON" if enabled else "OFF",
               "· partial", "ON" if enabled and data.get("partial") else "OFF",
               "· agent", "ON" if enabled and data.get("agent") else "OFF",
-              "· intent", "ON" if enabled and data.get("intent") else "OFF")
+              "· intent", "ON" if enabled and data.get("intent") else "OFF",
+              "· project", "ON" if enabled and data.get("project") else "OFF")

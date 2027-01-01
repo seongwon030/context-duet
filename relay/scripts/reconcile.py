@@ -9,6 +9,11 @@ import portable_fs
 import relay
 
 
+_NAMED_NUMBER = re.compile(
+    rb'(\s*export\s+const\s+)([a-zA-Z_$][\w$]*?(Cents|Dollars|Seconds|Ms))'
+    rb'(\s*=\s*)([0-9]{1,15})(\s*(?:;\s*)?)')
+
+
 def moves(rows):
     """Recognize one unambiguous exact move opposite a modification."""
     result = dict(rows)
@@ -27,6 +32,51 @@ def moves(rows):
         if len(new) == 1:
             result[source] = (original, None, None, mode)
             result[new[0]] = (None, edit, edit, mode)
+    return result
+
+
+def move_key(name, data):
+    # Restrict identifier moves to a single numeric export matching the file
+    # stem. Both statements must have identical punctuation, unit and value.
+    if Path(name).suffix in ('.ts', '.js', '.mjs', '.mts'):
+        match = _NAMED_NUMBER.fullmatch(data)
+        if match and match[2].decode() == Path(name).stem:
+            return match[1], match[3], match[4], match[5], match[6]
+    return data
+
+
+def project_moves(rows):
+    """Preserve exact moves, then consider one-to-one numeric export renames."""
+    result = moves(rows)
+    removed, added = {}, {}
+    for name, (old, a, b, _) in rows.items():
+        if old and None in (a,b):
+            removed.setdefault(move_key(name, old), []).append(name)
+        elif old is None and (a is None) != (b is None):
+            added.setdefault(move_key(name, a or b or b''), []).append(name)
+    for key, sources in removed.items():
+        destinations = added.get(key,[])
+        if not isinstance(key, tuple) or len(sources) != 1 or len(destinations) != 1:
+            continue
+        source, target = sources[0], destinations[0]
+        if result[source] != rows[source] or result[target] != rows[target]:
+            continue
+        original, a, b, mode = rows[source]
+        _, first, _, access = rows[target]
+        if ((a is None) == (b is None) or (a is None) != (first is not None)
+                or mode != access or Path(source).suffix != Path(target).suffix or backups.asset(source)):
+            continue
+        edit = b if a is None else a
+        if edit == original:
+            continue
+        # Only the digits may change on the non-moving side.
+        change = _NAMED_NUMBER.fullmatch(edit)
+        prior = _NAMED_NUMBER.fullmatch(original)
+        if not change or any(change[i] != prior[i] for i in (1,2,4,6)):
+            continue
+        edit = change[1] + Path(target).stem.encode() + change[4] + change[5] + change[6]
+        result[source] = (original, None, None, mode)
+        result[target] = (None, edit, edit, mode)
     return result
 
 

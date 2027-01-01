@@ -26,9 +26,29 @@ DOMAIN = f'gui/{os.getuid()}' if hasattr(os, 'getuid') else None
 
 def definition():
     bins = []
-    for binary in ('node','npm'):
-        exe = shutil.which(binary)
-        if exe and os.path.isabs(exe) and 'node_modules' not in Path(exe).parts:
+    # Node may be installed via Homebrew and Codex via a version manager.
+    here = Path.cwd()
+    root = next((p for p in (here, *here.parents) if (p/'.git').exists()), None)
+    tools = ('node','npm','codex')
+    search = []
+    for directory in os.get_exec_path():
+        path = Path(directory)
+        if not path.is_absolute() or 'node_modules' in path.parts:
+            continue
+        try:
+            folder = path.resolve()
+            if folder == here or 'node_modules' in folder.parts:
+                continue
+            # The login service reuses these directories for every project.
+            if root and (folder.is_relative_to(root) or path.is_relative_to(root)
+                         or any((folder/tool).resolve().is_relative_to(root) for tool in tools)):
+                continue
+            search.append(str(folder))
+        except (OSError, RuntimeError):
+            continue
+    for binary in tools:
+        exe = shutil.which(binary, path=os.pathsep.join(search))
+        if exe:
             bins.append(str(Path(exe).parent))
     path = os.pathsep.join(dict.fromkeys(bins+['/usr/bin','/bin','/usr/sbin','/sbin']))
     return dict(Label=LABEL,RunAtLoad=True,KeepAlive=True,ThrottleInterval=10,
@@ -139,7 +159,7 @@ def main():
     if not cfg:
         print('Always On OFF')
         return
-    print('ContextDuet 7.2.0 ·',cfg['mode'],'· web',cfg['web'],'· Live', 'on' if cfg['share'] else 'unchanged')
+    print('ContextDuet 8.0.0 ·',cfg['mode'],'· web',cfg['web'],'· Live', 'on' if cfg['share'] else 'unchanged')
     print('등록 브랜치에서 두 앱의 일반 대화를 시작하세요.')
     if sys.platform == 'darwin':
         print('macOS 메뉴바에서 상태를 볼 수 있습니다.')

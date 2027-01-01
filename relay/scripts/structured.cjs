@@ -406,9 +406,125 @@ function parse(ext, source, validate = false) {
   return javascript(source, ext, validate);
 }
 
+// Analyze a batch without opening project files or loading project modules.
+// Only local identifiers and dependency edges are returned to the Python caller.
+function projectFacts(input) {
+  const separator = input.indexOf('\n');
+  const ext = input.slice(0, separator), source = input.slice(separator + 1);
+  const facts = {imports: [], exports: [], fields: [], uses: [], classes: [], styles: [], expected: []};
+  if (ext === '.css') {
+    function visit(node) {
+      if (node.type === 'rule') {
+        for (const match of node.selector.matchAll(/\.([a-zA-Z_-][\w-]*)/g)) facts.styles.push(match[1]);
+      }
+      if (node.type === 'atrule' && node.name === 'import') {
+        const path = /^["']([^"']+)["']/.exec(node.params);
+        if (path) facts.imports.push([path[1], []]);
+      }
+      node.nodes?.forEach(visit);
+    }
+    visit(postcss.parse(source, {from: undefined}));
+    return facts;
+  }
+
+  const tree = program(source, ext);
+  const name = n => n?.name ?? n?.value;
+  const units = new Map(), cssModules = new Set();
+  function unit(n) {
+    if (!n) return;
+    if (units.has(n)) return units.get(n);
+    let value;
+    if (['Identifier','MemberExpression','OptionalMemberExpression','StringLiteral'].includes(n.type)) {
+      const label = String(name(n.property ?? n));
+      const suffix = /(?:^|_)(cents?|dollars?|ms|milliseconds?|seconds?|secs?)$/i.exec(
+        label.replace(/([a-z])([A-Z])/g, '$1_$2'));
+      if (suffix) {
+        const s = suffix[1].toLowerCase();
+        value = s.startsWith('c') ? 'cent' : s.startsWith('d') ? 'dollar' : s.startsWith('m') ? 'ms' : 'second';
+      }
+    } else if (n.type === 'BinaryExpression') {
+      const l = unit(n.left), r = unit(n.right);
+      if (['+', '-', '<', '>', '<=', '>=', '===', '!=='].includes(n.operator) && l && r && l !== r)
+        facts.units = true;
+      if (['+', '-'].includes(n.operator)) value = l ?? r;
+      if (n.operator === '/' && n.right.type === 'NumericLiteral')
+        value = ({'cent100':'dollar','ms1000':'second'})[l + n.right.value] ?? l;
+      if (n.operator === '*' && (n.right.type === 'NumericLiteral' || n.left.type === 'NumericLiteral')) {
+        const multiplier = n.right.type === 'NumericLiteral' ? n.right.value : n.left.value;
+        value = ({'dollar100':'cent','second1000':'ms'})[(l ?? r) + multiplier] ?? l ?? r;
+      }
+    } else if (n.type === 'CallExpression' && n.callee.object?.name === 'Math' &&
+               ['floor','ceil','round','trunc'].includes(n.callee.property.name)) {
+      value = unit(n.arguments[0]);
+    } else if (n.type === 'TSAsExpression') value = unit(n.expression);
+    units.set(n, value);
+    return value;
+  }
+  for (const n of tree.body) {
+    if (n.source) {
+      const imported = [];
+      for (const item of n.specifiers || []) {
+        if (item.type === 'ImportDefaultSpecifier') {
+          imported.push('default');
+          if (n.source.value.endsWith('.css')) cssModules.add(item.local.name);
+        }
+        if (['ImportSpecifier','ExportSpecifier'].includes(item.type)) imported.push(name(item.imported ?? item.local));
+      }
+      facts.imports.push([n.source.value, imported]);
+    }
+    if (n.type === 'ExportDefaultDeclaration') facts.exports.push('default');
+    if (n.type === 'ExportAllDeclaration') facts.open = true;
+    if (n.type === 'ExportNamedDeclaration') {
+      for (const item of n.specifiers) facts.exports.push(name(item.exported));
+      const decl = n.declaration;
+      if (decl?.id) facts.exports.push(decl.id.name);
+      for (const item of decl?.declarations ?? []) {
+        if (item.id.name) facts.exports.push(item.id.name);
+        else facts.open = true;
+      }
+    }
+  }
+  const types = {NumericLiteral:'number',StringLiteral:'string',BooleanLiteral:'boolean',
+    TSNumberKeyword:'number',TSStringKeyword:'string',TSBooleanKeyword:'boolean'};
+  walk(tree, n => {
+    if (n.type === 'CallExpression' && (n.callee.type === 'Import' || n.callee.name === 'require')) {
+      if (n.arguments[0]?.type === 'StringLiteral') facts.imports.push([n.arguments[0].value, []]);
+      else facts.dynamic = true;
+    }
+    if (n.type === 'JSXAttribute' && n.name.name === 'className' && n.value?.type === 'StringLiteral')
+      facts.classes.push(...n.value.value.split(/\s+/).filter(Boolean));
+    if (n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression') {
+      if (n.object.name === 'module' || n.object.name === 'exports') facts.open = true;
+      if (cssModules.has(n.object.name) && (!n.computed || n.property.type === 'StringLiteral'))
+        facts.classes.push(name(n.property));
+      if (!n.computed || n.property.type === 'StringLiteral') facts.uses.push(name(n.property));
+      const expected = {toFixed:'number', toPrecision:'number', trim:'string', toUpperCase:'string', toLowerCase:'string'};
+      if (n.object.property && Object.hasOwn(expected, n.property.name))
+        facts.expected.push([name(n.object.property), expected[n.property.name]]);
+    }
+    if (n.type === 'BinaryExpression') unit(n);
+    if (n.type === 'ObjectProperty' || n.type === 'TSPropertySignature') {
+      if (!n.computed) facts.fields.push([name(n.key), types[n.value?.type ?? n.typeAnnotation?.typeAnnotation?.type]]);
+    }
+    if (['VariableDeclarator','ObjectProperty','AssignmentExpression'].includes(n.type)) {
+      const key = n.id ?? n.key ?? n.left, value = n.init ?? n.value ?? n.right;
+      const target = unit(key), source = unit(value);
+      if (target && source && target !== source) facts.units = true;
+      if (types[key?.typeAnnotation?.typeAnnotation?.type] && types[value?.type] &&
+          types[key.typeAnnotation.typeAnnotation.type] !== types[value.type]) facts.typeError = true;
+    }
+  });
+  facts.imports = facts.imports.filter(([id]) => !require('node:module').isBuiltin(id));
+  return facts;
+}
+
 try {
   const [ext, ...versions] = JSON.parse(fs.readFileSync(0, 'utf8'));
-  if (ext === 'calculation') {
+  if (ext === 'project') {
+    process.stdout.write(JSON.stringify(versions.map(input => {
+      try { return projectFacts(input); } catch { return {invalid: true}; }
+    })));
+  } else if (ext === 'calculation') {
     const [expression, ...allowed] = versions;
     check(expression.length <= 512 && /^[\w$ .+*/%?:<>=!&|(),-]+$/.test(expression));
     check(!/\/[*\/]/.test(expression));

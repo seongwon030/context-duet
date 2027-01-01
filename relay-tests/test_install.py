@@ -40,6 +40,11 @@ class InstallerTests(unittest.TestCase):
                         for asset in ("bridge.js","manifest.json"):
                             self.assertEqual((path.parent/"skills/relay/web/extension"/asset).read_bytes(),
                                              (cli.parent/"web/extension"/asset).read_bytes())
+                    if action == 'install':
+                        scripts=path.parent/'skills/relay/scripts'
+                        subprocess.run([sys.executable,'-B','-c','import project_merge, project_policy, project_analysis, project_proposal'],
+                                       cwd=scripts,env=env,check=True)
+                        self.assertTrue((scripts/'project_validate.cjs').is_file())
                     self.assertEqual(data,original)
 
     def test_packaged_duet_validators_without_dev_dependencies(self):

@@ -56,3 +56,38 @@ class SetupTests(unittest.TestCase):
                 os.utime(module,(newer,newer))
                 setup.login()
                 start.assert_called_once_with(path)
+
+    @unittest.skipIf(os.name=='nt','macOS service paths')
+    def test_login_job_keeps_separate_codex_bin_and_skips_project_shims(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d).resolve()
+            for name in ('node_modules/.bin/codex', 'nvm/bin/codex', 'brew/bin/node'):
+                exe = folder/name
+                exe.parent.mkdir(parents=True)
+                exe.touch(mode=0o700)
+            bins = [str(folder/p) for p in ('node_modules/.bin','brew/bin','nvm/bin')]
+            with patch.dict(os.environ, PATH=os.pathsep.join(bins)):
+                actual = setup.definition()['EnvironmentVariables']['PATH'].split(os.pathsep)
+            self.assertNotIn(bins[0],actual)
+            self.assertEqual(actual[:2],bins[1:])
+
+    @unittest.skipIf(os.name=='nt','macOS service paths')
+    def test_service_excludes_project_bins_and_links_even_in_subdirectory(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d).resolve()
+            repo = folder/'repo'
+            (repo/'bin').mkdir(parents=True)
+            (repo/'.git').touch()
+            (repo/'app').mkdir()
+            (repo/'bin/codex').touch(mode=0o700)
+            (folder/'link').symlink_to(repo/'bin')
+            (folder/'bad').mkdir()
+            (folder/'bad/codex').symlink_to(repo/'bin/codex')
+            (folder/'ok').mkdir()
+            (folder/'ok/codex').touch(mode=0o700)
+            for name in ('repo/bin','link','bad'):
+                search = os.pathsep.join([str(folder/name),str(folder/'ok')])
+                with self.subTest(name=name), patch.dict(os.environ, PATH=search), patch.object(Path,'cwd',return_value=repo/'app'):
+                    self.assertEqual(setup.definition()['EnvironmentVariables']['PATH'].split(os.pathsep)[0],str(folder/'ok'))

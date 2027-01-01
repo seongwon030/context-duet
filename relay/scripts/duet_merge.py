@@ -251,11 +251,23 @@ def _rejected(record, revision, name):
     return record == revision  # Existing 6.0 sessions.
 
 
+def arrange(rows, registered):
+    if registered and registered.get('project'):
+        import project_analysis
+        return project_analysis.moves(rows)
+    return reconcile.moves(rows)
+
+
 def _plan(name, old, a, b, registered, rows, rejected):
     if name == "package-lock.json" and "package.json" in rows and all(
             v is not None and v != rows["package.json"][0] for v in rows["package.json"][1:3]):
         return old, False, False
     result = _combine(name, old, a, b, registered)
+    if result[1] and registered and registered.get("project") and not rejected:
+        import project_analysis
+        extra = project_analysis.candidate(name, old, a, b)
+        if extra is not None and len(extra) <= backups.MAX_BYTES and not relay.sensitive(extra.decode()):
+            return extra, False, True
     return (None, True, False) if rejected and result[2] else result
 
 
@@ -264,7 +276,7 @@ def scan(root: Path, base: str, trees: dict, *, rejected=None, folder=None) -> d
     prior = protect.load(folder, PARTIAL) if folder else None
     _, revision, rows, sides, registered, _ = _inputs(root, base, trees, prior)
     files = []
-    for name, (old, a, b, _) in reconcile.moves(rows).items():
+    for name, (old, a, b, _) in arrange(rows, registered).items():
         merged, conflict, composed = _plan(name, old, a, b, registered, rows, _rejected(rejected, revision, name))
         reason = ""
         if rows[name][1:3] != (a,b):
@@ -286,6 +298,7 @@ def scan(root: Path, base: str, trees: dict, *, rejected=None, folder=None) -> d
     independent = _independent(rows, conflicts, registered) if not prior else set()
     return dict(files=files, revision=revision, sides=sides, independent=sorted(independent),
                 agent=bool(registered and registered.get('agent') is True and not prior),
+                project=bool(registered and registered.get("project") is True and not prior),
                 intent=bool(registered and registered.get('intent') is True and not prior),
                 published=sorted(prior['entries']) if prior else [])
 
@@ -361,7 +374,7 @@ def _available(root, store, changes):
 
 @_checked
 def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choices: dict, *,
-          approval=None, rejected=None, partial=False, trial=False, evidence=None) -> dict:
+          approval=None, rejected=None, partial=False, trial=False, evidence=None, project=None) -> dict:
     store = _ready(root, folder)
     with autosave.locked(store):
         if approval:
@@ -376,10 +389,25 @@ def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choic
             raise ValueError("작업 내용이 바뀌었거나 이미 반영되었습니다. 다시 확인하세요.")
         if not isinstance(choices, dict):
             raise ValueError("충돌 선택을 확인하세요.")
+        if project is not None:
+            if (not registered or not registered.get('project') or prior or choices or not evidence
+                    or not project or not set(project) <= rows.keys()
+                    or (not partial and set(project) != set(rows))):
+                raise ValueError("프로젝트 병합 범위와 동의를 확인하세요.")
+            evidence()
         changes, conflicts = {}, set()
-        for name, (old, a, b, mode) in reconcile.moves(rows).items():
+        for name, (old, a, b, mode) in arrange(rows, registered).items():
             new, conflict, _ = _plan(name, old, a, b, registered, rows, _rejected(rejected, revision, name))
-            if conflict:
+            if project is not None:
+                if name not in project:
+                    continue
+                if partial and (conflict or new != project[name]):
+                    raise ValueError("부분 반영은 독립적인 원래 변경에 한합니다.")
+                new = project[name]
+                if new is not None and (not isinstance(new, bytes) or len(new)>backups.MAX_BYTES or
+                        (not backups.asset(name) and (b"\0" in new or relay.sensitive(new.decode())))):
+                    raise ValueError("프로젝트 후보가 허용 범위를 넘습니다.")
+            elif conflict:
                 conflicts.add(name)
                 if partial:
                     continue
@@ -396,7 +424,7 @@ def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choic
                 raise ValueError("부분 검사가 없어 최종 검증까지 기다립니다.")
             if prior or choices:
                 raise ValueError("이미 처리한 부분 반영입니다.")
-            independent = _independent(rows, conflicts, registered)
+            independent = set(project) if project is not None else _independent(rows, conflicts, registered)
             changes = {k:v for k,v in changes.items() if k in independent}
         elif set(choices) != conflicts:
             raise ValueError("현재 충돌 목록과 선택이 다릅니다.")
@@ -417,7 +445,12 @@ def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choic
                 raise safety.CandidateFailure(str(exc), path) from exc
         _available(root, store, changes)
         try:
-            verify = safety.validate(root, store, changes, duet=True, required_config=registered, partial=partial, trial=trial)
+            if partial and registered and registered.get("project"):
+                partial_verify = safety.validate(root, store, changes, duet=True, required_config=registered, partial=True)
+                partial_verify()
+                verify = safety.validate(root, store, changes, duet=True, required_config=registered)
+            else:
+                verify = safety.validate(root, store, changes, duet=True, required_config=registered, partial=partial, trial=trial)
         except safety.CandidateFailure as exc:
             if trial and getattr(exc, 'check_exit', None) == 1:
                 return dict(passed=False)
@@ -461,8 +494,9 @@ def merge(root: Path, base: str, trees: dict, folder: Path, revision: str, choic
         if prior:
             (folder/PARTIAL).unlink(missing_ok=True)
         result = dict(count=len(changes), tested=bool(registered))
-        if choices:
-            result["resolved"] = {p:_diff(p, changes[p][0], changes[p][1]) for p in choices if p in changes}
+        if choices or project is not None:
+            result["resolved"] = {p:_diff(p, changes[p][0], changes[p][1])
+                                  for p in (project or choices) if p in changes}
         return result
 
 

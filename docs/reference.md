@@ -17,13 +17,13 @@ Install Git, Python 3.9+, Node.js and npm under one user account. Sign in to Cod
 For Docker, run `docker pull node:20` on the local engine first. Check isolation with `doctor`. A required check that cannot run in isolation holds the merge. The optional `protect` file locks and dedicated writer for external writes are macOS-only.
 
 ```sh
-npx context-duet@7.2.0 preview
-npx context-duet@7.2.0 install
+npx context-duet@8.0.0 preview
+npx context-duet@8.0.0 install
 ```
 
 1. Review the [installer](../install.py) and [hooks](../relay/scripts/autosave.py). **Codex hooks run outside the sandbox.** Approve the five ContextDuet hooks in your terminal.
 2. For manual handoffs in Codex desktop, accept the MCP registration prompt. You can skip it for parallel editing.
-3. Run `npx context-duet@7.2.0 doctor`. Look for five trusted Codex hooks and five registered Claude Code hooks. To approve pending hooks, run `npx context-duet@7.2.0 trust`.
+3. Run `npx context-duet@8.0.0 doctor`. Look for five trusted Codex hooks and five registered Claude Code hooks. To approve pending hooks, run `npx context-duet@8.0.0 trust`.
 
 <details>
 <summary>Which five hooks should I see?</summary>
@@ -81,7 +81,7 @@ Ordinary merges can proceed without a registered project test. To combine **over
 
 ## Live dashboard
 
-Run `npx context-duet@7.2.0 always menu` and open the private local URL. On macOS you can also select your project in the menu bar and click **대시보드 열기** (Open dashboard).
+Run `npx context-duet@8.0.0 always menu` and open the private local URL. On macOS you can also select your project in the menu bar and click **대시보드 열기** (Open dashboard).
 
 - **전달** counts batches delivered to an app. **응답 표식** counts optional markers the app returned in its replies. Zero markers can still mean the work is complete.
 - Expand **병합 후보** (merge candidate) to compare the combined code with each app’s edits. After a successful update, the file row reads **원본 반영 완료** (applied).
@@ -91,7 +91,7 @@ A review-only turn can count when both apps finish normally and the files match 
 
 ## Manual handoffs and MCP
 
-When you work in one app at a time, give the task a name. If you skipped MCP registration for Codex desktop, run `npx context-duet@7.2.0 mcp-install` and open a new chat.
+When you work in one app at a time, give the task a name. If you skipped MCP registration for Codex desktop, run `npx context-duet@8.0.0 mcp-install` and open a new chat.
 
 | Step | Chat | Command |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ When you work in one app at a time, give the task a name. If you skipped MCP reg
 
 ![Codex and Claude Code pass a weekly chart and its missing Sunday test back and forth.](assets/live-en.svg)
 
-The [official MCP Registry entry](https://registry.modelcontextprotocol.io/?q=ContextDuet) exposes `send`, `list` and `resume`. For MCP alone, use `npx -y context-duet@7.2.0 mcp` as a stdio command from your Git worktree. This installs no hooks or menu bar app.
+The [official MCP Registry entry](https://registry.modelcontextprotocol.io/?q=ContextDuet) exposes `send`, `list` and `resume`. For MCP alone, use `npx -y context-duet@8.0.0 mcp` as a stdio command from your Git worktree. This installs no hooks or menu bar app.
 
 ## Stale edits in a shared folder
 
@@ -151,9 +151,9 @@ One run per task and workflow, using fresh delegated Codex app chats and fresh C
 
 | Where | Command | Purpose |
 | --- | --- | --- |
-| Terminal | `npx context-duet@7.2.0 always status` | Check project enrollment |
-| Terminal | `npx context-duet@7.2.0 always off` | Disconnect this project |
-| Terminal | `npx context-duet@7.2.0 duet booking` | Start a session with one goal for both CLIs |
+| Terminal | `npx context-duet@8.0.0 always status` | Check project enrollment |
+| Terminal | `npx context-duet@8.0.0 always off` | Disconnect this project |
+| Terminal | `npx context-duet@8.0.0 duet booking` | Start a session with one goal for both CLIs |
 | Codex / Claude Code | `$relay live on weekly` / `/relay live on weekly` | [Pair two specific chats](usage.md#pair-two-specific-chats) |
 | Codex / Claude Code | `$relay recover --list` / `/relay recover --list` | Find an interrupted chat |
 

@@ -17,13 +17,13 @@
 Docker를 쓴다면 먼저 로컬 엔진에서 `docker pull node:20`을 실행하세요. `doctor`로 격리 실행 가능 여부를 확인하세요. 격리가 필요한 검사를 실행할 수 없으면 병합을 보류합니다. 외부 앱의 직접 쓰기를 제한하는 `protect`와 전용 쓰기 서비스는 macOS 전용입니다.
 
 ```sh
-npx context-duet@7.2.0 preview
-npx context-duet@7.2.0 install
+npx context-duet@8.0.0 preview
+npx context-duet@8.0.0 install
 ```
 
 1. [설치 대상](../install.py)과 [훅](../relay/scripts/autosave.py)을 검토하세요. **Codex 훅은 샌드박스 밖에서 실행됩니다.** 터미널에서 ContextDuet 훅 5개를 승인하세요.
 2. Codex 앱에서 수동 인계도 사용하려면 이어서 MCP 등록을 승인하세요. 동시 작업만 한다면 건너뛰어도 됩니다.
-3. `npx context-duet@7.2.0 doctor`로 Codex 훅 5개가 신뢰 상태이고 Claude Code 훅 5개가 등록됐는지 확인하세요. 승인 대기 중이면 `npx context-duet@7.2.0 trust`를 실행하세요.
+3. `npx context-duet@8.0.0 doctor`로 Codex 훅 5개가 신뢰 상태이고 Claude Code 훅 5개가 등록됐는지 확인하세요. 승인 대기 중이면 `npx context-duet@8.0.0 trust`를 실행하세요.
 
 <details>
 <summary>승인할 훅 5개 확인하기</summary>
@@ -81,7 +81,7 @@ python3 -I -S -B ~/.codex/skills/relay/scripts/relay.py verify set-partial -- py
 
 ## 실시간 대시보드
 
-`npx context-duet@7.2.0 always menu`가 출력한 비공개 주소를 여세요. macOS에서는 메뉴바에서도 프로젝트를 선택하고 **대시보드 열기**를 누르세요.
+`npx context-duet@8.0.0 always menu`가 출력한 비공개 주소를 여세요. macOS에서는 메뉴바에서도 프로젝트를 선택하고 **대시보드 열기**를 누르세요.
 
 - **전달**은 앱에 보낸 자료 묶음 수입니다. **응답 표식**은 앱이 답변에 남긴 선택적 확인 표시 수입니다. 표식이 0건이어도 작업이 끝날 수 있습니다.
 - **병합 후보**를 펼치면 두 앱의 변경과 합친 코드를 비교할 수 있습니다. 검증이 끝나 원본에 반영되면 파일에 **원본 반영 완료**가 표시됩니다.
@@ -91,7 +91,7 @@ python3 -I -S -B ~/.codex/skills/relay/scripts/relay.py verify set-partial -- py
 
 ## 수동 인계와 MCP
 
-두 앱을 번갈아 쓸 때는 작업에 이름을 붙여 인계하세요. Codex 앱에서 MCP 등록을 건너뛰었다면 `npx context-duet@7.2.0 mcp-install`을 실행하고 새 대화를 여세요.
+두 앱을 번갈아 쓸 때는 작업에 이름을 붙여 인계하세요. Codex 앱에서 MCP 등록을 건너뛰었다면 `npx context-duet@8.0.0 mcp-install`을 실행하고 새 대화를 여세요.
 
 | 순서 | 채팅창 | 명령 |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ python3 -I -S -B ~/.codex/skills/relay/scripts/relay.py verify set-partial -- py
 
 ![두 앱이 주간 차트 작업과 일요일 테스트를 주고받는 과정](assets/live-ko.svg)
 
-[공식 MCP 레지스트리](https://registry.modelcontextprotocol.io/?q=ContextDuet)에서 제공하는 도구는 `send`, `list`, `resume`입니다. MCP만 사용하려면 Git 작업 폴더에서 `npx -y context-duet@7.2.0 mcp`를 stdio 명령으로 등록하세요. 이 방식은 훅이나 메뉴바를 설치하지 않습니다.
+[공식 MCP 레지스트리](https://registry.modelcontextprotocol.io/?q=ContextDuet)에서 제공하는 도구는 `send`, `list`, `resume`입니다. MCP만 사용하려면 Git 작업 폴더에서 `npx -y context-duet@8.0.0 mcp`를 stdio 명령으로 등록하세요. 이 방식은 훅이나 메뉴바를 설치하지 않습니다.
 
 ## 공유 폴더의 덮어쓰기 방지
 
@@ -151,9 +151,9 @@ macOS에서 실제 Codex 데스크톱 앱과 Claude Code CLI에 가상 프로젝
 
 | 실행 위치 | 명령 | 용도 |
 | --- | --- | --- |
-| 터미널 | `npx context-duet@7.2.0 always status` | 프로젝트 연결 상태 확인 |
-| 터미널 | `npx context-duet@7.2.0 always off` | 이 프로젝트의 자동 작업 연결 해제 |
-| 터미널 | `npx context-duet@7.2.0 duet booking` | 두 CLI에 한 목표를 맡길 세션 시작 |
+| 터미널 | `npx context-duet@8.0.0 always status` | 프로젝트 연결 상태 확인 |
+| 터미널 | `npx context-duet@8.0.0 always off` | 이 프로젝트의 자동 작업 연결 해제 |
+| 터미널 | `npx context-duet@8.0.0 duet booking` | 두 CLI에 한 목표를 맡길 세션 시작 |
 | Codex / Claude Code | `$relay live on weekly` / `/relay live on weekly` | [두 대화만 직접 연결](usage.ko.md#두-대화를-직접-지정하기) |
 | Codex / Claude Code | `$relay recover --list` / `/relay recover --list` | 중단한 대화 찾기 |
 

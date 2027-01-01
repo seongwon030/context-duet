@@ -665,7 +665,7 @@ JS = r"""
     $('#published').hidden = !published.length || phase==='restored';
     write($('#published'),'먼저 반영한 파일 · '+published.join(', '));
     write($('#active-goal'), state.goal);
-    write($('#message'), [...new Set([state.message,state.waiting].filter(Boolean))].join('\n'));
+    write($('#message'), [...new Set([state.message,state.waiting,...(state.projectSteps || []).slice(-6)].filter(Boolean))].join('\n'));
     $('#direct').hidden = Boolean(mode) || !open;
     write($('#direct'), manual
       ? '직접 작업을 시작했습니다. 각 앱에서 작업을 마치고 양쪽 모두 완료를 누르면 자동으로 병합합니다.'

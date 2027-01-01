@@ -118,6 +118,7 @@ Live의 기본 모드인 **guard**는 한 앱이 파일을 읽은 뒤 다른 앱
 
 | 관련 프로젝트 | ContextDuet과 어떻게 다른가요? |
 | --- | --- |
+| [Orca](https://orca.dev/docs) | 같은 주문 화면을 두 방식으로 구현했습니다. Orca에서는 통합을 맡은 Codex가 겹친 파일 3개를 직접 편집했습니다. ContextDuet 7.1은 JSON과 CSS를 자동으로 합쳤고, 계산 함수는 Codex가 제안한 수정안이 등록된 검사를 통과한 뒤 반영했습니다. 두 방식 모두 최종 검사 54개를 통과했습니다. |
 | [ContextRelay](https://github.com/alber70g/contextrelay#readme) | 로컬 데몬과 MCP를 통해 두 에이전트가 서로 작업을 요청하고 처리 상태를 기록합니다. ContextDuet은 상대 앱이 새 요청을 받거나 도구 실행을 마칠 때 훅으로 대화 발췌를 전달합니다. 대기 중인 앱은 깨우지 않습니다. |
 | [OpenAI Codex 플러그인](https://github.com/openai/codex-plugin-cc#readme) | Claude Code 안에서 Codex에 작업을 맡깁니다. ContextDuet에서는 각 앱에 직접 요청하고 상대의 검토 결과를 이어받습니다. |
 | [session-handoff](https://github.com/yuzushi-dev/session-handoff#readme) | 새 세션에 인계문이나 대화 기록을 넘깁니다. ContextDuet Live는 두 세션을 유지하며 연결 이후의 발췌를 전달합니다. |

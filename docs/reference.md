@@ -118,6 +118,7 @@ Default hooks can't stop external terminal writes or guarantee that a new edit p
 
 | Related tool | How does the workflow differ? |
 | --- | --- |
+| [Orca](https://orca.dev/docs) | In our checkout experiment, we assigned Codex to integrate the changes in Orca. It edited the three overlapping files directly. ContextDuet 7.1 merged the JSON and CSS automatically and ran the registered check on Codex’s proposed fix for the pricing function before applying it. Both workflows passed all 54 final checks. |
 | [ContextRelay](https://github.com/alber70g/contextrelay#readme) | Agents use MCP and a local daemon to request work from each other and track handoffs. ContextDuet hooks deliver excerpts on the next prompt or after a tool finishes. An idle chat stays idle. |
 | [OpenAI Codex plugin](https://github.com/openai/codex-plugin-cc#readme) | Delegate work to Codex from inside Claude Code. With ContextDuet, you prompt each app directly and pick up the other app's findings. |
 | [session-handoff](https://github.com/yuzushi-dev/session-handoff#readme) | Start a new session with a handoff or migrate supported chat history. ContextDuet Live keeps both sessions open and shares excerpts from the time you connect. |

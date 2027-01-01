@@ -17,6 +17,13 @@
 
 **[▶ Watch the 30-second demo](https://seongwon030.github.io/context-duet/media/duet-en.mp4)** · A silent animation based on a 7.0.2 checkout run.
 
+## How does ContextDuet compare with Orca?
+
+Both let agents work in parallel in separate Git worktrees.
+
+- **[Orca](https://orca.dev/docs)** runs multiple agents in one IDE and lets you compare their changes. For example, you can ask Codex to review and merge Claude’s work.
+- **ContextDuet** connects your existing Codex and Claude Code sessions through hooks that automatically share decisions and code excerpts as you work. Enable [project merge](docs/always.md#project-merge) to resolve conflicts across files and try up to two repairs if a registered check fails. Ambiguous conflicts stay open for review.
+
 ## Install
 
 Install Git, Python 3.9+, Node.js and npm. Sign in to both apps. The macOS menu bar also requires Xcode Command Line Tools.
@@ -36,8 +43,6 @@ Codex hooks run outside the sandbox. Review and approve the [five hooks](docs/re
 ```sh
 npx context-duet@8.0.0 setup --parallel
 ```
-
-Enable [project merge](docs/always.md#project-merge) to review conflicts across files and try up to two repairs after a failed check.
 
 For separate calculations in the same function, opt into [Codex conflict resolution](docs/always.md#resolve-conflicts-inside-a-function). Your project check must pass before publication.
 

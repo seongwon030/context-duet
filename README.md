@@ -17,6 +17,13 @@
 
 **[▶ 30초 데모 보기](https://seongwon030.github.io/context-duet/media/duet-ko.mp4)** · 7.0.2 실행 사례를 재구성한 무음 영상입니다.
 
+## Orca와 어떻게 다른가요?
+
+두 도구 모두 에이전트별로 Git 작업 폴더를 분리해 동시 작업을 지원합니다.
+
+- **[Orca](https://orca.dev/docs)**에서는 하나의 IDE에서 여러 에이전트를 실행하고 변경 사항을 비교합니다. Codex에 Claude의 작업 검토와 병합을 맡길 수도 있습니다.
+- **ContextDuet**은 기존 Codex와 Claude Code 세션을 훅으로 연결해 결정 사항과 코드 일부를 자동으로 공유합니다. [프로젝트 단위 병합](docs/always.ko.md#프로젝트-단위-병합)을 켜면 여러 파일의 충돌을 함께 처리합니다. 등록한 검사에 실패하면 최대 두 번 자동 수정을 시도하고, 판단이 모호하면 병합을 보류합니다.
+
 ## 설치
 
 Git, Python 3.9 이상, Node.js와 npm이 필요합니다. 두 앱에 로그인하세요. macOS 메뉴바에는 Xcode Command Line Tools도 필요합니다.
@@ -36,8 +43,6 @@ Codex 훅은 샌드박스 밖에서 실행됩니다. [훅 5개](docs/reference.k
 ```sh
 npx context-duet@8.0.0 setup --parallel
 ```
-
-[프로젝트 단위 병합](docs/always.ko.md#프로젝트-단위-병합)을 켜면 여러 파일의 충돌을 함께 검토하고 검사 실패 시 최대 두 번 수정을 시도합니다.
 
 같은 함수에서 서로 다른 계산을 고쳤다면 [Codex 자동 해결](docs/always.ko.md#함수-내부-충돌-자동-해결)을 켤 수 있습니다. 프로젝트 검사에 통과해야 반영됩니다.
 

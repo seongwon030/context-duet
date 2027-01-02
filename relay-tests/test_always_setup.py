@@ -91,3 +91,16 @@ class SetupTests(unittest.TestCase):
                 search = os.pathsep.join([str(folder/name),str(folder/'ok')])
                 with self.subTest(name=name), patch.dict(os.environ, PATH=search), patch.object(Path,'cwd',return_value=repo/'app'):
                     self.assertEqual(setup.definition()['EnvironmentVariables']['PATH'].split(os.pathsep)[0],str(folder/'ok'))
+
+    def test_start_ignores_identical_registration_and_rejects_changed_mode(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)):
+            root = Path(tmp)/'project'
+            cfg = dict(branch='main-id', mode='parallel', web='off', install=False, share=False)
+            with patch.object(setup.always.live,'branch_id',return_value='main-id'), \
+                    patch.object(setup.always, 'read', return_value=cfg), patch.object(setup.duet,'clean') as clean, \
+                    patch.object(setup.always.live, 'worktree_id', return_value='work-'):
+                self.assertEqual(setup.preflight(root, 'off', False, False), 'work-main-id')
+                clean.assert_not_called()
+                with self.assertRaises(ValueError):
+                    setup.preflight(root, 'off', False, True)

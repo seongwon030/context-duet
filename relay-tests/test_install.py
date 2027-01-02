@@ -75,3 +75,67 @@ class InstallerTests(unittest.TestCase):
             (home/'inputs.json').write_text(json.dumps([['test.js'],['test.js'],{}]))
             subprocess.run(['node',home/'package/relay/bundle/scripts/webcheck.cjs','inputs.json'],
                            cwd=home, env=env, check=True)
+
+
+class UpgradeTests(unittest.TestCase):
+    def test_official_mcp_upgrade_and_modified_second_app(self):
+        repo = Path(__file__).resolve().parents[1]
+        version = json.loads((repo/'package.json').read_text())['version'].encode()
+        rel = 'scripts/duet_mcp.py'
+        data = (repo/'relay'/rel).read_bytes()
+        for previous in (b'8.1.1', b'8.1.2'):
+            with self.subTest(previous=previous), tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                files = [home/app/'skills/relay'/rel for app in ('.codex', '.claude')]
+                old = data.replace(version, previous)
+                self.assertNotEqual(old, data)
+                for path in files:
+                    path.parent.mkdir(parents=True)
+                    path.write_bytes(old)
+
+                def run(action):
+                    env = dict(os.environ, HOME=directory, USERPROFILE=directory)
+                    for key in ('CODEX_HOME', 'CLAUDE_CONFIG_DIR'):
+                        env.pop(key, None)
+                    return subprocess.run([sys.executable, '-B', repo/'install.py', action],
+                                          capture_output=True, input='', text=True, env=env)
+
+                files[1].write_bytes(old + b'# local')
+                self.assertNotEqual(run('install').returncode, 0)
+                self.assertEqual([p.read_bytes() for p in files], [old, old + b'# local'])
+                self.assertFalse((home/'.codex/hooks.json').exists())
+                files[1].write_bytes(old)
+                result = run('install')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual([p.read_bytes() for p in files], [data, data])
+                preview = run('preview')
+                self.assertEqual((preview.returncode, preview.stdout), (0, ''))
+
+    def test_upgrade_check_verifies_archive_and_detects_missing_hash(self):
+        import base64
+        import hashlib
+        import io
+        import tarfile
+        from unittest.mock import patch
+        import check_upgrade
+        repo = Path(__file__).resolve().parents[1]
+        current_version = json.loads((repo/'package.json').read_text())['version'].encode()
+        files = {
+            'package/package.json': b'{"name":"context-duet","version":"8.1.2"}',
+            'package/relay/scripts/relay.py': (repo/'relay/scripts/relay.py').read_bytes().replace(current_version, b'8.1.2')
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'previous.tgz'
+            with tarfile.open(path, 'w:gz') as tar:
+                for name, data in files.items():
+                    member = tarfile.TarInfo(name)
+                    member.size = len(data)
+                    tar.addfile(member, io.BytesIO(data))
+            integrity = 'sha512-' + base64.b64encode(hashlib.sha512(path.read_bytes()).digest()).decode()
+            with self.assertRaisesRegex(ValueError, 'integrity'):
+                check_upgrade.check(path, 'bad', '8.1.2')
+            with self.assertRaisesRegex(ValueError, 'version'):
+                check_upgrade.check(path, integrity, '8.1.1')
+            self.assertGreater(check_upgrade.check(path, integrity, '8.1.2'), 0)
+            with patch.dict(check_upgrade.install.V812, clear=True), self.assertRaisesRegex(ValueError, 'relay.py'):
+                check_upgrade.check(path, integrity, '8.1.2')

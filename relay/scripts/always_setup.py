@@ -123,9 +123,25 @@ def show_menu():
     print('ContextDuet ·', link or '서비스 중지 · always menu-on 명령으로 시작하세요.')
 
 
+def preflight(root, web, install, share):
+    if install and web not in ('auto', 'vite', 'next'):
+        raise ValueError('--web-install requires --web auto, vite or next')
+    store = relay.storage(root)
+    records = relay.history(root, store)
+    branch, prior = always.registration(root, store, records, 'parallel', web, install, share)
+    if not prior:
+        try:
+            always.git(root, 'rev-parse', '--verify', 'HEAD^{commit}')
+        except subprocess.CalledProcessError as exc:
+            raise ValueError('Git 커밋이 하나 이상 필요합니다. Commit your project before start.') from exc
+        duet.clean(root)
+    return always.live.worktree_id(root) + branch
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command',choices=['peer','setup','status','off','menu','menu-on','menu-off'])
+    parser.add_argument('--expected',help=argparse.SUPPRESS)
     parser.add_argument('--parallel',action='store_true',help='Separate editor worktrees and publish after both normal Stops')
     parser.add_argument('--web',choices=['detect','off','auto','vite','next'],default='detect')
     parser.add_argument('--web-install',action='store_true',help='Allow npm ci --ignore-scripts for missing dependencies')
@@ -152,8 +168,10 @@ def main():
     if args.command=='setup':
         if args.web_install and args.web not in ('auto','vite','next'):
             parser.error('--web-install requires --web auto, vite or next')
+        if args.expected and args.expected != preflight(root,args.web,args.web_install,not args.no_share):
+            raise ValueError('작업 폴더 또는 브랜치가 변경되었습니다. start를 다시 실행하세요.')
         manage()
-        cfg=always.enable(root,'parallel' if args.parallel else 'shared',args.web,args.web_install,not args.no_share)
+        cfg=always.enable(root,'parallel' if args.parallel else 'shared',args.web,args.web_install,not args.no_share,expected=args.expected)
     else:
         cfg=always.read(relay.history(root,relay.storage(root)))
     if not cfg:
@@ -161,7 +179,12 @@ def main():
         return
     warning = always.coordination.blocked_notice(cfg)
     sharing = 'blocked' if warning else ('on' if cfg['share'] else 'unchanged')
-    print('ContextDuet 8.1.2 ·',cfg['mode'],'· web',cfg['web'],'· Live', sharing)
+    if sharing == 'on':
+        store = relay.storage(root)
+        links = always.live.Links(store, 'codex', '', autosave.read, autosave.replace, root)
+        if not links.project or links.branch != cfg['branch'] or not autosave.enabled(relay.history(root, store)):
+            sharing = 'off'
+    print('ContextDuet 8.1.3 ·',cfg['mode'],'· web',cfg['web'],'· Live', sharing)
     print(warning or '등록 브랜치에서 두 앱의 일반 대화를 시작하세요.')
     if sys.platform == 'darwin':
         print('macOS 메뉴바에서 상태를 볼 수 있습니다.')

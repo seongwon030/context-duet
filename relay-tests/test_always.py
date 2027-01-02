@@ -362,3 +362,15 @@ class AlwaysTests(unittest.TestCase):
         rt.action(dict(action='retry',revision=state['revision']))
         rt.session.join(15)
         self.assertEqual(self.file.read_text(),'first')
+
+    def test_status_respects_live_revocation_on_repeat(self):
+        import always_setup, io
+        from contextlib import redirect_stdout
+        cfg = always.enable(self.root, 'parallel', 'off')
+        self.fire('cx', '$relay live auto off')
+        with patch.object(always_setup, 'manage'), patch.object(always_setup.relay, 'repository', return_value=self.root), \
+                patch('sys.argv', ['always_setup.py', 'setup', '--parallel', '--web', 'off']), \
+                redirect_stdout(io.StringIO()) as output:
+            always_setup.main()
+        self.assertIn('Live off', output.getvalue())
+        self.assertEqual(always.read(self.records)['name'], cfg['name'])

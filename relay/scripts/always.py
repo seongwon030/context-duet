@@ -118,20 +118,29 @@ def prepare(root,name,images=None,expected=None):
         return paths,session.data['ids'],base
 
 
-def enable(root, mode='shared', web='detect', install=False, share=True):
+def registration(root, store, records, mode, web, install, share):
+    branch = live.branch_id(root)
+    if not branch or (store/protect.MARK).exists() or (store/'.transaction').exists():
+        raise ValueError('일반 Git 브랜치와 보호 상태를 확인하세요.')
+    prior = read(records)
+    if prior:
+        if (branch,mode,web,install,share) == tuple(prior[k] for k in ('branch','mode','web','install','share')):
+            return branch, prior
+        raise ValueError('기존 프로젝트의 설정을 변경하려면 먼저 off로 해제하세요.')
+    return branch, None
+
+
+def enable(root, mode='shared', web='detect', install=False, share=True, expected=None):
     root = root.resolve()
     store, records = coordinates(root)
     with autosave.locked(store):
         if mode not in ('parallel','shared') or web not in ('detect','auto','vite','next','off'):
             raise ValueError('설정 값을 확인하세요.')
-        branch = live.branch_id(root)
-        if not branch or (store/protect.MARK).exists() or (store/'.transaction').exists():
-            raise ValueError('일반 Git 브랜치와 보호 상태를 확인하세요.')
-        prior = read(records)
+        branch, prior = registration(root, store, records, mode, web, install, share)
+        if expected and expected != live.worktree_id(root) + branch:
+            raise ValueError('확인한 작업 폴더 또는 브랜치가 변경되었습니다. start를 다시 실행하세요.')
         if prior:
-            if (branch,mode,web,install,share) == tuple(prior[k] for k in ('branch','mode','web','install','share')):
-                return prior
-            raise ValueError('기존 프로젝트의 설정을 변경하려면 먼저 off로 해제하세요.')
+            return prior
         name = 'always-'+secrets.token_hex(6)
         cfg = dict(name=name, branch=branch, mode=mode, web=web, install=install, share=share,
                    root=str(root), members={}, seq=0, events=[], updated=0, trees={}, ids={})

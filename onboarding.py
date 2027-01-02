@@ -143,10 +143,10 @@ def confirm(pending, check, ask):
 def review(action, verify, cfg, command):
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     if action == "install" and not interactive:
-        print("Installed. Run npx context-duet@8.1.2 trust in a terminal.")
+        print("Installed. Run npx context-duet@8.1.3 trust in a terminal.")
         return
     if action == "trust" and not interactive:
-        raise ValueError("Interactive terminal required. Run npx context-duet@8.1.2 trust.")
+        raise ValueError("Interactive terminal required. Run npx context-duet@8.1.3 trust.")
 
     def inspect(display=False):
         verify()
@@ -231,6 +231,24 @@ def manage_mcp(action, script, verify):
             raise ValueError("MCP configuration change was not confirmed")
     print("Codex MCP · contextduet ·", state)
     if state == "absent" and action != "mcp-remove":
-        print("Optional desktop handoffs: npx context-duet@8.1.2 mcp-install")
+        print("Optional desktop handoffs: npx context-duet@8.1.3 mcp-install")
     if state == "disabled" and action == "mcp-install":
         raise ValueError("Enable the existing contextduet entry in Codex settings.")
+
+
+def consent(root, opts, interactive):
+    print("ContextDuet · Install/update user hooks for both apps and start the local background service.")
+    print("두 앱의 훅과 백그라운드 서비스를 설치하거나 업데이트합니다. Codex hooks run outside the sandbox.")
+    print("현재 브랜치 · Parallel worktrees and automatic publishing after checks ·", repr(str(root)))
+    if opts.no_share:
+        print("Live 및 자동 저장 설정 유지 · Existing sharing and autosave settings stay unchanged.")
+    else:
+        print("Live · 대화를 ~/.relay/에 암호화 없이 저장하고 대화와 코드 일부를 상대 모델과 공유합니다.")
+        print("Save chats unencrypted in ~/.relay/ and share chat and code excerpts with the other model.")
+    if opts.web_install:
+        print("Preview · npm ci --ignore-scripts")
+    if not opts.yes:
+        if not interactive:
+            raise ValueError("Run start in a terminal or pass --yes for installation and connection only.")
+        if input("신뢰하는 프로젝트에서 진행할까요? Continue in this trusted project? [y/N] ").strip().lower() not in ("y", "yes"):
+            raise ValueError("취소했습니다. No changes made.")

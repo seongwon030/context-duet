@@ -508,6 +508,24 @@ V810 = {
     "scripts/relay.py": "0638ab8ab96bf0d59dcb7cd6bdc44ae4e71d194f91742ae8d72f846f681a47e1"
 }
 
+V811 = {
+    "SKILL.md": "14ed014e50b66027c5a0f2a9d6b4bcdda4d5bf19926533861e2b942437870042",
+    "scripts/always.py": "2772ded461a66bf5bd528fd45b7eb39f83ec5f20bb0cd7747849e85e36540577",
+    "scripts/always_service.py": "a46dc53c378010ee150dadab3587d6516b632798fb75110b8f76310d9037748f",
+    "scripts/always_setup.py": "671d910761a8b479c01d0de5a7751d5afcedb4230432f15b04ef715874bde867",
+    "scripts/autosave.py": "f0052d6e1d8411c122ef0161c6f4970074f23db93424102f316526c724f6b33e",
+    "scripts/coordination.py": "83d7c79ecbc219b87d7fbe67873673a25979f3c8204ecfda162a351e5fc02a57",
+    "scripts/duet_mcp.py": "4c85f22639f5889df06310a0c209921dddfa5e7ff23df70b27165f3dd6b18ce8",
+    "scripts/live.py": "cffec947762a47f9876363c6e9037fdfb0ed0d64b07d58d29ad3239eaafb32c5",
+    "scripts/privacy.py": "2860a87d97d6ba71ea4726738ba4212c315e5dddf464ce38ceb61609f43d0a6e",
+    "scripts/relay.py": "03ee78194acd13136d6710e7497fefb29bef1d2d0f354448d0e540e1247d00f4"
+}
+V812 = {
+    "SKILL.md": "66fded4f0741e58ba45472dc42b5c31364830a9c323dc2ddfb8773d9bc86ef4c",
+    "scripts/always_setup.py": "2f8014a5a0dba5c851430ab8757daaf52f855c8485140f33f4fd93ad48c64f82",
+    "scripts/duet_mcp.py": "de98fbdfc17194a6277033bc95ca5762e8a9bbf188fb3c0929326e4f912bccd0",
+    "scripts/relay.py": "f9e6f398b20d8d91e1e45be743c8a3ed2445aa38b6f4ff4cc6c8cb54199bd4e6"
+}
 
 def current(path):
     def linked(p):
@@ -610,7 +628,7 @@ def changes(remove):
                     if not (source/rel).is_file():
                         raise ValueError("웹 검사기가 없습니다. 저장소에서 npm ci 및 npm run build를 실행하세요.")
                 new = (source/rel).read_bytes()
-                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel), V700.get(rel), V701.get(rel), V702.get(rel), V710.get(rel), V720.get(rel), V800.get(rel), V810.get(rel))
+                known = (V1.get(rel), V2.get(rel), V3.get(rel), V31.get(rel), V32.get(rel), V33.get(rel), V34.get(rel), V35.get(rel), V36.get(rel), V37.get(rel), V38.get(rel), V39.get(rel), RELAY_40.get(rel), V401.get(rel), V410.get(rel), V420.get(rel), V421.get(rel), V422.get(rel), V430.get(rel), V431.get(rel), V500.get(rel), V510.get(rel), V520.get(rel), V520_PATCH.get(rel), V530.get(rel), V531.get(rel), V532.get(rel), V600.get(rel), V610.get(rel), V700.get(rel), V701.get(rel), V702.get(rel), V710.get(rel), V720.get(rel), V800.get(rel), V810.get(rel), V811.get(rel), V812.get(rel))
                 if existing is not None and existing != new and hashlib.sha256(existing).hexdigest() not in known:
                     raise ValueError(f"로컬 수정본을 보존하기 위해 중단합니다. {path}")
                 if existing != new:
@@ -645,7 +663,7 @@ def replace(path, before, after):
         tmp.unlink(missing_ok=True)
 
 
-def apply(action):
+def apply(action, quiet=False):
     pending = list(changes(action=="remove-hooks"))
     done = []
     try:
@@ -653,7 +671,8 @@ def apply(action):
             if action != "preview":
                 replace(path,before,after)
                 done.append((path,before,after))
-            print(action,path)
+            if not quiet:
+                print(action,path)
     except Exception:
         for path, before, after in reversed(done):
             if current(path)==after:
@@ -672,11 +691,50 @@ def exec_python(script, *args):
     os.execv(sys.executable, argv)
 
 
+def start(args):
+    import onboarding
+    sys.path.insert(0, str(SOURCE/"scripts"))
+    import always_setup as setup
+
+    parser = argparse.ArgumentParser(prog="context-duet start", allow_abbrev=False)
+    parser.add_argument("--yes", action="store_true", help="Confirm installation and project connection only. Never grant hook trust.")
+    parser.add_argument("--no-share", action="store_true", help="Leave Live and autosave settings unchanged.")
+    parser.add_argument("--web", choices=("detect", "off", "auto", "vite", "next"), default="detect")
+    parser.add_argument("--web-install", action="store_true", help="Allow npm ci --ignore-scripts for preview dependencies.")
+    opts = parser.parse_args(args)
+    root = setup.relay.repository()
+    identity = setup.preflight(root, opts.web, opts.web_install, not opts.no_share)
+    interactive = sys.stdin.isatty() and sys.stdout.isatty()
+    onboarding.consent(root, opts, interactive)
+    apply("install", quiet=True)
+    home = Path.home().resolve()/".codex"
+    try:
+        onboarding.review("trust" if interactive else "doctor", lambda: verify_install(home),
+                          home/"hooks.json", hook_command(home/"skills"/"relay"/HOOK, "codex"))
+        verify_install(home)
+    except (OSError, RuntimeError, ValueError, EOFError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        hint = onboarding.MANUAL if isinstance(exc, onboarding.Unsupported) else ""
+        raise ValueError(f"{exc} {hint}\n설치 완료 · 새 연결 보류. Review hooks and rerun start with the same options.") from exc
+    flags = ["--parallel", "--web", opts.web, "--expected", identity]
+    if opts.web_install:
+        flags.append("--web-install")
+    if opts.no_share:
+        flags.append("--no-share")
+    sys.stdout.flush()
+    return exec_python(home/"skills/relay/scripts/always_setup.py", "setup", *flags)
+
+
+def verify_install(home):
+    if any(changes(False)):
+        raise ValueError("Missing or changed installation. Run preview and install first.")
+    current(home/"config.toml")
+
+
 def main():
     sys.path.insert(0, str(SOURCE.parent))
     import onboarding
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("setup", "always", "verify", "duet", "dashboard", "install", "remove-hooks", "preview", "doctor", "trust", "codex", "mcp", "mcp-install", "mcp-remove"))
+    parser.add_argument("action", choices=("start", "setup", "always", "verify", "duet", "dashboard", "install", "remove-hooks", "preview", "doctor", "trust", "codex", "mcp", "mcp-install", "mcp-remove"))
     parser.add_argument("args", nargs=argparse.REMAINDER, help="Arguments for codex")
     opts = parser.parse_args()
     if opts.action not in ("duet", "dashboard", "codex", "mcp"):
@@ -684,6 +742,8 @@ def main():
             override = os.environ.get(key)
             if override and Path(override).expanduser().resolve() != Path.home().resolve()/default:
                 raise ValueError(f"Custom {key} is not supported. Expected ~/{default}.")
+    if opts.action == "start":
+        return start(opts.args)
     if opts.action == "verify":
         return exec_python(SOURCE/"scripts"/"relay.py", "verify", *opts.args)
     if opts.action in ("setup", "always"):
@@ -707,7 +767,7 @@ def main():
     if opts.action in ("preview", "install", "remove-hooks"):
         apply(opts.action)
     if opts.action == "doctor":
-        print("ContextDuet 8.1.2 ·", sys.platform, "· Python", sys.version.split()[0])
+        print("ContextDuet 8.1.3 ·", sys.platform, "· Python", sys.version.split()[0])
         sys.path.insert(0, str(SOURCE/"scripts"))
         import portable_isolation
         ok, reason = portable_isolation.probe(Path.cwd().resolve())
@@ -716,9 +776,7 @@ def main():
     if opts.action in ("install", "doctor", "trust", "mcp-install", "mcp-remove"):
         home = Path.home().resolve()/".codex"
         def verify():
-            if any(changes(False)):
-                raise ValueError("Missing or changed installation. Run preview and install first.")
-            current(home/"config.toml")
+            verify_install(home)
         script = home/"skills"/"relay"/"scripts"/"duet_mcp.py"
         errors = (ValueError, RuntimeError, OSError, EOFError, KeyError, TypeError)
         failed = False
@@ -732,7 +790,7 @@ def main():
                 if isinstance(exc, onboarding.Unsupported):
                     print(onboarding.MANUAL, file=sys.stderr)
         if opts.action == "install" and not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("Optional desktop handoffs: npx context-duet@8.1.2 mcp-install")
+            print("Optional desktop handoffs: npx context-duet@8.1.3 mcp-install")
         elif opts.action != "trust":
             try:
                 current(home/"config.toml")

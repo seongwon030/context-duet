@@ -21,21 +21,15 @@ Codex and Claude Code work in separate Git worktrees. ContextDuet shares decisio
 
 Install Git, Python 3.9+, Node.js and npm. Sign in to both apps. The macOS menu bar also requires Xcode Command Line Tools.
 
-```sh
-npx context-duet@8.1.2 preview
-npx context-duet@8.1.2 install
-npx context-duet@8.1.2 doctor
-```
-
-Codex hooks run outside the sandbox. Review and approve the [five hooks](docs/reference.md#install). Check that `doctor` reports **5/5** for both Codex and Claude Code.
-
-**Connect the project** once per working branch. Start in the original Git folder with at least one commit and a clean working tree. For web projects, install development dependencies in the original checkout first.
+Run this in a trusted Git checkout with at least one commit and a clean working tree. Install web development dependencies first.
 
 > By default, ContextDuet saves chats unencrypted in `~/.relay/` and shares chat and code excerpts with the other model. Add `--no-share` to skip enabling sharing. [Storage and privacy](docs/reference.md#storage-and-privacy)
 
 ```sh
-npx context-duet@8.1.2 setup --parallel
+npx context-duet@8.1.3 start
 ```
+
+Use the same command to install or update. Review the [five Codex hooks](docs/reference.md#install) before approving them. They run outside the sandbox. Parallel work starts on this branch once both apps report **5/5**.
 
 **Optional** · Enable [project merge](docs/always.md#project-merge) to attempt conflict resolution and repairs, then rerun checks. This requires Live sharing and a registered check. ContextDuet may send code and requirements to Codex in up to four additional calls per task. Charges may apply.
 
@@ -43,6 +37,6 @@ npx context-duet@8.1.2 setup --parallel
 
 Open **the same original folder and branch** in both apps. Start a new chat in each and give each app a task. New chats connect automatically.
 
-Run `npx context-duet@8.1.2 always menu` for the dashboard address. ContextDuet preserves both versions of unresolved conflicts for review there. You review and commit the final changes.
+Run `npx context-duet@8.1.3 always menu` for the dashboard address. ContextDuet preserves both versions of unresolved conflicts for review there. You review and commit the final changes.
 
 [Same-variable conflicts](docs/always.md#same-variable) · [Web preview](docs/overlay.md) · [Handoffs and MCP](docs/reference.md#manual-handoffs-and-mcp) · [Conflicts and undo](docs/duet.md) · [Compare with ContextRelay and others](docs/reference.md#how-contextduet-compares) · [Troubleshooting](docs/usage.md#troubleshooting-and-removal)

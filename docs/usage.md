@@ -56,7 +56,7 @@ Each agent receives new excerpts at its next ordinary prompt or after a tool fin
 
 ## Save and recover
 
-**Codex desktop** · If you accepted MCP registration during setup, open the app normally and start a fresh chat in the same Git worktree. To register later, run `npx context-duet@8.1.2 mcp-install` once or use `python3 install.py mcp-install` from a Git installation.
+**Codex desktop** · If you accepted MCP registration during setup, open the app normally and start a fresh chat in the same Git worktree. To register later, run `npx context-duet@8.1.3 mcp-install` once or use `python3 install.py mcp-install` from a Git installation.
 
 Codex registers `contextduet` as a local stdio server in user settings. It runs outside the sandbox and only saves, lists and reads manual handoffs for the Git worktree it starts in. It accepts no arbitrary paths or shell commands. Claude Code continues to use `/relay`. Resume the latest revision before updating a task. If a save is uncertain, check `$relay list` first.
 
@@ -65,7 +65,7 @@ Check registration with `doctor`. Use `mcp-remove` to unregister this server and
 **For Codex CLI without MCP**, start a session from the Git worktree with the following command.
 
 ```sh
-npx context-duet@8.1.2 codex
+npx context-duet@8.1.3 codex
 ```
 
 The launcher grants Codex write access to this checkout’s history subdirectory under `~/.relay/` via `--add-dir` for this run only. Backup and protection settings stay in the parent directory. Use this with trusted work. Other worktrees and global settings are unchanged. If a save failed in an existing chat, copy the handoff into the new session.
@@ -111,13 +111,13 @@ Manual notes, checkpoints, backups and snapshots share credential and contact ch
 
 Setup supports the default profile locations. If `CODEX_HOME` or `CLAUDE_CONFIG_DIR` points elsewhere, setup stops before changing the wrong profile.
 
-`npx context-duet@8.1.2 doctor` checks installed files, hook registration in both apps and Codex trust. Also check that Claude Code allows hooks to run. Approval with `trust` requires an interactive terminal. Review any changed files or disabled hooks first. Git installs support `python3 install.py doctor` and `python3 install.py trust`.
+`npx context-duet@8.1.3 doctor` checks installed files, hook registration in both apps and Codex trust. Also check that Claude Code allows hooks to run. Approval with `trust` requires an interactive terminal. Review any changed files or disabled hooks first. Git installs support `python3 install.py doctor` and `python3 install.py trust`.
 
 If a chat shows no connection status, check the worktree, matching names, hook approvals and `auto status`. If you previously disabled autosave, run `auto on` before pairing. If delivery is missing, verify important decisions with a saved handoff.
 
 If worktree protection or the writer service is active, [turn it off first](protection.md#optional-worktree-protection-on-macos).
 
-To disable both integrations, run `npx context-duet@8.1.2 mcp-remove` and `npx context-duet@8.1.2 remove-hooks`. For a Git checkout, run the commands below in the checkout with the same Python interpreter you installed with.
+To disable both integrations, run `npx context-duet@8.1.3 mcp-remove` and `npx context-duet@8.1.3 remove-hooks`. For a Git checkout, run the commands below in the checkout with the same Python interpreter you installed with.
 
 ```sh
 python3 install.py mcp-remove

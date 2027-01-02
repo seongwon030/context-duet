@@ -188,3 +188,49 @@ class FirstRun(unittest.TestCase):
             self.assertEqual([group['hooks'][0]['timeout'] for group in hooks['Stop']],[3,20,3])
             self.assertEqual(hooks['PostToolUse'][-1]['hooks'][0]['timeout'],3)
         self.assertEqual(self.cli('preview'),'')
+
+    def project813(self):
+        project = self.home/'repo'
+        project.mkdir()
+        def git(*args):
+            subprocess.run(['git', '-c', 'user.email=test@example.invalid', '-c', 'user.name=Test',
+                            *args], cwd=project, env=self.env, check=True, capture_output=True)
+        git('init', '-q')
+        git('commit', '--allow-empty', '-m', 'base')
+        return project, git
+
+    def test_start_preflight_and_noninteractive_consent(self):
+        self.assertIn('Git', self.cli('start', '--yes', ok=False))
+        root, git = self.project813()
+        self.assertIn('--yes', self.cli('start', cwd=root, ok=False))
+        (root/'new.txt').write_text('test')
+        self.assertIn('커밋', self.cli('start', '--yes', cwd=root, ok=False))
+        git('checkout', '--detach')
+        self.assertIn('브랜치', self.cli('start', '--yes', cwd=root, ok=False))
+        self.assertFalse(any(p.exists() for p in self.files))
+
+    def test_start_review_gate_and_no_share(self):
+        import install, onboarding
+        root, _ = self.project813()
+        previous = Path.cwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(root)
+        with patch.object(Path, 'home', return_value=self.home), patch.object(install, 'exec_python') as launch, \
+                patch.object(onboarding, 'review', side_effect=ValueError('pending')) as review, \
+                patch.object(sys.stdin, 'isatty', return_value=False):
+            with self.assertRaisesRegex(ValueError, 'pending'):
+                install.start(['--yes'])
+            self.assertEqual(review.call_args.args[0], 'doctor')
+            self.assertTrue(all(p.exists() for p in self.files))
+            self.assertFalse((self.home/'.relay').exists())
+            launch.assert_not_called()
+            review.side_effect = None
+            install.start(['--yes', '--no-share', '--web', 'off'])
+            self.assertIn('--no-share', launch.call_args.args)
+            self.assertIn('--parallel', launch.call_args.args)
+            self.assertIn('off', launch.call_args.args)
+            with patch.object(sys.stdin, 'isatty', return_value=True), patch.object(sys.stdout, 'isatty', return_value=True), \
+                    patch('builtins.input', return_value='n'), patch.object(install, 'apply') as apply:
+                with self.assertRaises(ValueError):
+                    install.start([])
+                apply.assert_not_called()
